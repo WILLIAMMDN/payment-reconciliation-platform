@@ -1,0 +1,61 @@
+:root {
+  /* Recon base design tokens */
+  --recon-color-primary: #255DFF;
+  --recon-color-action: #B8FF00;
+  --recon-color-ink: #111827;
+  --recon-color-slate: #526078;
+  --recon-color-canvas: #F7F9FC;
+  --recon-color-surface: #FFFFFF;
+  --recon-color-border: #D6DDE8;
+  --recon-color-success: #16803A;
+  --recon-color-warning: #B76A00;
+  --recon-color-danger: #C93636;
+  --recon-color-info: #1769D2;
+
+  /* Spacing */
+  --recon-space-0: 0px;
+  --recon-space-0-5: 4px;
+  --recon-space-1: 8px;
+  --recon-space-1-5: 12px;
+  --recon-space-2: 16px;
+  --recon-space-2-5: 20px;
+  --recon-space-3: 24px;
+  --recon-space-4: 32px;
+  --recon-space-5: 40px;
+  --recon-space-6: 48px;
+  --recon-space-8: 64px;
+
+  /* Touch targets */
+  --recon-touch-target-min: 44px;
+
+  /* Restrained radiuses */
+  --recon-radius-none: 0px;
+  --recon-radius-sm: 4px;
+  --recon-radius-md: 6px;
+  --recon-radius-lg: 8px;
+
+  /* Subtle functional shadows */
+  --recon-shadow-sm: 0 1px 2px 0 rgba(17, 24, 39, 0.05);
+  --recon-shadow-md: 0 2px 4px -1px rgba(17, 24, 39, 0.06), 0 4px 6px -1px rgba(17, 24, 39, 0.08);
+  --recon-shadow-lg: 0 10px 15px -3px rgba(17, 24, 39, 0.08), 0 4px 6px -2px rgba(17, 24, 39, 0.04);
+
+  /* Typography */
+  --recon-font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+  --recon-font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
+
+  /* NG-ZORRO theme variable overrides */
+  --ant-primary-color: var(--recon-color-primary);
+  --ant-primary-color-hover: #4d7dff;
+  --ant-primary-color-active: #1a4cd4;
+  --ant-info-color: var(--recon-color-info);
+  --ant-success-color: var(--recon-color-success);
+  --ant-warning-color: var(--recon-color-warning);
+  --ant-error-color: var(--recon-color-danger);
+  --ant-text-color: var(--recon-color-ink);
+  --ant-text-color-secondary: var(--recon-color-slate);
+  --ant-border-color-base: var(--recon-color-border);
+  --ant-background-color-base: var(--recon-color-canvas);
+  --ant-component-background: var(--recon-color-surface);
+  --ant-border-radius-base: var(--recon-radius-md);
+  --ant-font-family: var(--recon-font-sans);
+}

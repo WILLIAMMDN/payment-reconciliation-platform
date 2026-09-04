@@ -1,0 +1,100 @@
+<a href="#main-content" class="skip-link">Saltar al contenido principal</a>
+
+<div class="shell-layout">
+  <!-- Desktop Sidebar (256px wide) -->
+  <aside class="desktop-sidebar" aria-label="Navegación principal">
+    <div class="sidebar-header">
+      <div class="brand-badge" aria-hidden="true">RP</div>
+      <div class="brand-meta">
+        <span class="brand-title">Recon Platform</span>
+        <span class="brand-subtitle">Friendly Precision</span>
+      </div>
+    </div>
+
+    <nav class="sidebar-navigation" aria-label="Menú principal">
+      <ul class="nav-list">
+        @for (item of navItems; track item.path) {
+          <li class="nav-item">
+            <a
+              [routerLink]="item.path"
+              routerLinkActive="active-link"
+              [routerLinkActiveOptions]="{ exact: false }"
+              class="nav-link"
+            >
+              <span nz-icon [nzType]="item.icon" class="nav-icon" aria-hidden="true"></span>
+              <span class="nav-text">{{ item.label }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="status-indicator">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span class="status-label">Sprint 0 Foundation</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Shell Main Area -->
+  <div class="shell-content-container">
+    <!-- Compact Accessible Header (56px) -->
+    <header class="app-header">
+      <div class="header-start">
+        <button
+          type="button"
+          class="mobile-toggle-btn"
+          (click)="toggleMobileMenu()"
+          [attr.aria-expanded]="isMobileMenuOpen()"
+          aria-controls="mobile-nav-drawer"
+          aria-label="Abrir menú de navegación"
+        >
+          <span nz-icon nzType="menu" aria-hidden="true"></span>
+        </button>
+        <h1 class="header-heading">Plataforma de Conciliación de Pagos</h1>
+      </div>
+
+      <div class="header-end">
+        <nz-tag nzColor="default" class="env-badge">Sprint 0 v1.1</nz-tag>
+      </div>
+    </header>
+
+    <!-- Semantic Main Landmark with Router Outlet -->
+    <main id="main-content" class="app-main-content" tabindex="-1">
+      <router-outlet></router-outlet>
+    </main>
+  </div>
+</div>
+
+<!-- Mobile Navigation Drawer -->
+<nz-drawer
+  [nzVisible]="isMobileMenuOpen()"
+  nzPlacement="left"
+  nzTitle="Navegación"
+  (nzOnClose)="closeMobileMenu()"
+  [nzBodyStyle]="{ padding: '0px' }"
+  [nzWidth]="280"
+  id="mobile-nav-drawer"
+>
+  <ng-container *nzDrawerContent>
+    <nav class="mobile-navigation" aria-label="Menú de navegación móvil">
+      <ul class="nav-list">
+        @for (item of navItems; track item.path) {
+          <li class="nav-item">
+            <a
+              [routerLink]="item.path"
+              routerLinkActive="active-link"
+              [routerLinkActiveOptions]="{ exact: false }"
+              class="nav-link mobile-touch-link"
+              (click)="closeMobileMenu()"
+            >
+              <span nz-icon [nzType]="item.icon" class="nav-icon" aria-hidden="true"></span>
+              <span class="nav-text">{{ item.label }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+    </nav>
+  </ng-container>
+</nz-drawer>

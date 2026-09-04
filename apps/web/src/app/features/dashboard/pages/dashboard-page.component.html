@@ -1,0 +1,41 @@
+<div class="dashboard-container">
+  <div class="page-intro">
+    <div class="intro-titles">
+      <h2 class="intro-heading">Dashboard Técnico</h2>
+      <p class="intro-caption">Fundación de la Plataforma Web — Sprint 0</p>
+    </div>
+    <nz-tag nzColor="processing" class="status-tag">Shell Funcional</nz-tag>
+  </div>
+
+  <div class="cards-grid">
+    <nz-card [nzBordered]="true" nzTitle="Estado de la Arquitectura Web" class="recon-card">
+      <p class="card-description">
+        La estructura base de la aplicación Angular 22 ha sido desplegada respetando las fronteras
+        de módulos canónicos (<code>core/</code>, <code>layout/</code>, <code>features/</code>, <code>shared/</code>).
+      </p>
+
+      <ul class="checklist">
+        @for (check of platformChecks; track check.title) {
+          <li class="checklist-item">
+            <span nz-icon [nzType]="check.icon" class="check-icon" aria-hidden="true"></span>
+            <span class="check-text">{{ check.title }}</span>
+            <nz-tag nzColor="success" class="check-badge">{{ check.status }}</nz-tag>
+          </li>
+        }
+      </ul>
+    </nz-card>
+
+    <nz-card [nzBordered]="true" nzTitle="Invariantes Financieras de Sprint 0" class="recon-card notice-card">
+      <div class="notice-body">
+        <span nz-icon nzType="info-circle" class="notice-icon" aria-hidden="true"></span>
+        <div class="notice-text">
+          <p class="notice-heading">Invariante activa: Cero datos financieros inventados</p>
+          <p class="notice-paragraph">
+            Este shell técnico no renderiza métricas simuladas de ventas, transacciones o montos de conciliación.
+            Los datos de negocio serán introducidos en las tareas de Vertical Slice con contratos reales.
+          </p>
+        </div>
+      </div>
+    </nz-card>
+  </div>
+</div>

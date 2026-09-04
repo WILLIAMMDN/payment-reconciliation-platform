@@ -1,0 +1,59 @@
+/* Import framework-agnostic design tokens */
+@import '../../../packages/design-tokens/src/tokens.css';
+
+/* Import NG-ZORRO CSS variable base stylesheet */
+@import 'ng-zorro-antd/ng-zorro-antd.variable.min.css';
+
+/* Global Resets & Friendly Precision Baseline */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100%;
+  font-family: var(--recon-font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--recon-color-ink);
+  background-color: var(--recon-color-canvas);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Accessible Skip Link */
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: var(--recon-space-2);
+  z-index: 10000;
+  padding: var(--recon-space-1) var(--recon-space-2);
+  background-color: var(--recon-color-primary);
+  color: var(--recon-color-surface);
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: var(--recon-radius-sm);
+  transition: top 0.2s ease-in-out;
+}
+
+.skip-link:focus {
+  top: var(--recon-space-2);
+  outline: 2px solid var(--recon-color-action);
+  outline-offset: 2px;
+}
+
+/* Focus Visible Requirement */
+:focus-visible {
+  outline: 2px solid var(--recon-color-primary);
+  outline-offset: 2px;
+}
+
+/* Global button reset */
+button {
+  font-family: inherit;
+}
