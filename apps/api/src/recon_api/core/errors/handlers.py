@@ -13,13 +13,18 @@ from recon_api.core.logging.request_id import get_request_id
 logger = logging.getLogger(__name__)
 
 
-def _problem_response(request: Request, *, application_code: str) -> JSONResponse:
-    status = HTTPStatus.INTERNAL_SERVER_ERROR
+def _problem_response(
+    request: Request,
+    *,
+    application_code: str,
+    status: HTTPStatus = HTTPStatus.INTERNAL_SERVER_ERROR,
+    detail: str = "An unexpected error occurred.",
+) -> JSONResponse:
     problem = ProblemDetail(
         type="about:blank",
         title=status.phrase,
         status=status.value,
-        detail="An unexpected error occurred.",
+        detail=detail,
         instance=request.url.path,
         request_id=get_request_id(),
         application_code=application_code,
@@ -35,11 +40,22 @@ async def application_error_handler(request: Request, exc: Exception) -> JSONRes
     """Handle known internal errors without exposing their messages."""
     application_error = exc if isinstance(exc, ApplicationError) else None
     application_code = application_error.code if application_error else "internal_error"
+    status = (
+        application_error.status_code if application_error else HTTPStatus.INTERNAL_SERVER_ERROR
+    )
+    detail = (
+        application_error.public_detail if application_error else "An unexpected error occurred."
+    )
     logger.error(
         "application_error",
         extra={"application_code": application_code, "error_type": type(exc).__name__},
     )
-    return _problem_response(request, application_code=application_code)
+    return _problem_response(
+        request,
+        application_code=application_code,
+        status=status,
+        detail=detail,
+    )
 
 
 async def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:

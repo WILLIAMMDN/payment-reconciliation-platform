@@ -1,0 +1,183 @@
+"""PostgreSQL and HTTP integration tests for membership-based business isolation."""
+
+from collections.abc import AsyncIterator
+from uuid import UUID
+
+import pytest
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient, Response
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from recon_api.bootstrap.app_factory import create_app
+from recon_api.core.config.settings import Environment, Settings
+from recon_api.core.database.dependencies import get_database_session
+from recon_api.modules.businesses.domain.enums import BusinessRole
+from recon_api.modules.businesses.infrastructure.models import BusinessRecord, MembershipRecord
+from recon_api.modules.businesses.infrastructure.repositories import (
+    SqlAlchemyBusinessContextRepository,
+)
+from recon_api.modules.identity_access.infrastructure.models import UserRecord
+
+pytestmark = [pytest.mark.integration, pytest.mark.anyio]
+
+
+async def _persist_user_and_business(
+    session: AsyncSession,
+    *,
+    role: BusinessRole | None = None,
+) -> tuple[UserRecord, BusinessRecord, MembershipRecord | None]:
+    user = UserRecord()
+    business = BusinessRecord(name="Negocio de prueba")
+    session.add_all([user, business])
+    await session.flush()
+
+    membership = None
+    if role is not None:
+        membership = MembershipRecord(
+            business_id=business.id,
+            user_id=user.id,
+            role=role,
+        )
+        session.add(membership)
+        await session.flush()
+    return user, business, membership
+
+
+def _app_using_session(session: AsyncSession) -> FastAPI:
+    app = create_app(Settings(environment=Environment.TEST))
+
+    async def use_test_session() -> AsyncIterator[AsyncSession]:
+        yield session
+
+    app.dependency_overrides[get_database_session] = use_test_session
+    return app
+
+
+async def _get_current_business(
+    app: FastAPI,
+    *,
+    user_id: UUID,
+    business_id: UUID,
+) -> Response:
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        return await client.get(
+            "/api/v1/businesses/current",
+            headers={
+                "X-Development-User-Id": str(user_id),
+                "X-Business-Id": str(business_id),
+            },
+        )
+
+
+async def test_create_business_uses_peru_defaults(business_session: AsyncSession) -> None:
+    business = BusinessRecord(name="Bodega Lima")
+    business_session.add(business)
+
+    await business_session.flush()
+
+    assert business.id is not None
+    assert business.currency == "PEN"
+    assert business.timezone == "America/Lima"
+    assert business.created_at is not None
+    assert business.updated_at is not None
+
+
+async def test_create_membership_for_business_and_user(business_session: AsyncSession) -> None:
+    user, business, membership = await _persist_user_and_business(
+        business_session,
+        role=BusinessRole.WORKER,
+    )
+
+    assert membership is not None
+    assert membership.business_id == business.id
+    assert membership.user_id == user.id
+    assert membership.role is BusinessRole.WORKER
+
+
+async def test_owner_membership_resolves_business_context(
+    business_session: AsyncSession,
+) -> None:
+    user, business, membership = await _persist_user_and_business(
+        business_session,
+        role=BusinessRole.OWNER,
+    )
+
+    context = await SqlAlchemyBusinessContextRepository(business_session).find_for_membership(
+        user_id=user.id,
+        business_id=business.id,
+    )
+
+    assert context is not None
+    assert membership is not None
+    assert context.current_business.id == business.id
+    assert context.current_user.id == user.id
+    assert context.membership.id == membership.id
+    assert context.membership.role is BusinessRole.OWNER
+
+
+async def test_user_resolves_current_business_through_request_context(
+    business_session: AsyncSession,
+) -> None:
+    user, business, _ = await _persist_user_and_business(
+        business_session,
+        role=BusinessRole.ADMIN,
+    )
+    app = _app_using_session(business_session)
+
+    response = await _get_current_business(app, user_id=user.id, business_id=business.id)
+    await app.state.database.dispose()
+
+    assert response.status_code == 200
+    assert response.json()["id"] == str(business.id)
+    assert response.json()["currency"] == "PEN"
+
+
+async def test_membership_is_unique_per_business_and_user(
+    business_session: AsyncSession,
+) -> None:
+    user, business, _ = await _persist_user_and_business(
+        business_session,
+        role=BusinessRole.OWNER,
+    )
+    business_session.add(
+        MembershipRecord(
+            business_id=business.id,
+            user_id=user.id,
+            role=BusinessRole.ADMIN,
+        )
+    )
+
+    with pytest.raises(IntegrityError):
+        await business_session.flush()
+
+
+async def test_membership_in_business_a_does_not_grant_business_b_access(
+    business_session: AsyncSession,
+) -> None:
+    user, _, _ = await _persist_user_and_business(
+        business_session,
+        role=BusinessRole.OWNER,
+    )
+    business_b = BusinessRecord(name="Negocio B")
+    business_session.add(business_b)
+    await business_session.flush()
+    app = _app_using_session(business_session)
+
+    response = await _get_current_business(app, user_id=user.id, business_id=business_b.id)
+    await app.state.database.dispose()
+
+    assert response.status_code == 403
+    assert response.json()["application_code"] == "business_access_denied"
+
+
+async def test_nonexistent_membership_is_denied(business_session: AsyncSession) -> None:
+    user, business, _ = await _persist_user_and_business(business_session)
+    app = _app_using_session(business_session)
+
+    response = await _get_current_business(app, user_id=user.id, business_id=business.id)
+    await app.state.database.dispose()
+
+    assert response.status_code == 403
+    assert response.json()["application_code"] == "business_access_denied"
