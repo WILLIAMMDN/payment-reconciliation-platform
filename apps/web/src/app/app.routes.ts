@@ -18,6 +18,30 @@ export const routes: Routes = [
             (m) => m.DASHBOARD_ROUTES
           ),
       },
+      {
+        path: 'sales',
+        loadChildren: () =>
+          import('./features/sales/sales.routes').then((m) => m.SALES_ROUTES),
+      },
+      {
+        path: 'payments',
+        loadChildren: () =>
+          import('./features/payments/payments.routes').then(
+            (m) => m.PAYMENTS_ROUTES
+          ),
+      },
+      {
+        path: 'cash',
+        loadChildren: () =>
+          import('./features/cash/cash.routes').then((m) => m.CASH_ROUTES),
+      },
+      {
+        path: 'reports',
+        loadChildren: () =>
+          import('./features/reports/reports.routes').then(
+            (m) => m.REPORTS_ROUTES
+          ),
+      },
     ],
   },
   {

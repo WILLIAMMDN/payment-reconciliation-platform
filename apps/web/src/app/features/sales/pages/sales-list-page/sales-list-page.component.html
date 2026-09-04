@@ -1,0 +1,184 @@
+<div class="sales-page-container">
+  <!-- Page Header with Primary Action -->
+  <div class="page-header">
+    <div class="header-titles">
+      <h2 class="page-title">Ventas del Turno</h2>
+      <p class="page-subtitle">Transacciones registradas durante la jornada de caja activa</p>
+    </div>
+    <div class="header-actions">
+      <a
+        routerLink="/sales/new"
+        class="cta-btn-action"
+        aria-label="Registrar nueva venta"
+      >
+        <span nz-icon nzType="plus" aria-hidden="true"></span>
+        <span>Nueva venta</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Summary Stats Bar -->
+  <div class="stats-bar">
+    <div class="stat-pill">
+      <span class="stat-label">Total ventas:</span>
+      <span class="stat-value">{{ filteredSales().length }}</span>
+    </div>
+    <div class="stat-pill highlight">
+      <span class="stat-label">Monto acumulado:</span>
+      <app-money-display
+        [amountMinor]="totalAmountMinor()"
+        size="md"
+      ></app-money-display>
+    </div>
+  </div>
+
+  <!-- Filter Controls -->
+  <div class="filter-container">
+    <span class="filter-label" id="sales-filter-label">Filtrar por método:</span>
+    <div class="filter-btn-group" role="radiogroup" aria-labelledby="sales-filter-label">
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-checked]="selectedFilter() === 'ALL'"
+        class="filter-btn"
+        [class.active]="selectedFilter() === 'ALL'"
+        (click)="selectedFilter.set('ALL')"
+      >
+        Todos
+      </button>
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-checked]="selectedFilter() === 'CASH'"
+        class="filter-btn"
+        [class.active]="selectedFilter() === 'CASH'"
+        (click)="selectedFilter.set('CASH')"
+      >
+        Efectivo
+      </button>
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-checked]="selectedFilter() === 'YAPE'"
+        class="filter-btn"
+        [class.active]="selectedFilter() === 'YAPE'"
+        (click)="selectedFilter.set('YAPE')"
+      >
+        Yape
+      </button>
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-checked]="selectedFilter() === 'PLIN'"
+        class="filter-btn"
+        [class.active]="selectedFilter() === 'PLIN'"
+        (click)="selectedFilter.set('PLIN')"
+      >
+        Plin
+      </button>
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-checked]="selectedFilter() === 'CARD'"
+        class="filter-btn"
+        [class.active]="selectedFilter() === 'CARD'"
+        (click)="selectedFilter.set('CARD')"
+      >
+        Tarjeta
+      </button>
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-checked]="selectedFilter() === 'BANK_TRANSFER'"
+        class="filter-btn"
+        [class.active]="selectedFilter() === 'BANK_TRANSFER'"
+        (click)="selectedFilter.set('BANK_TRANSFER')"
+      >
+        Transferencia
+      </button>
+    </div>
+  </div>
+
+  <!-- Desktop Table View -->
+  <div class="table-container desktop-only">
+    <nz-table
+      #salesTable
+      [nzData]="filteredSales()"
+      [nzFrontPagination]="false"
+      [nzShowPagination]="false"
+      nzSize="middle"
+      class="recon-table"
+    >
+      <thead>
+        <tr>
+          <th scope="col">Hora</th>
+          <th scope="col">Identificador</th>
+          <th scope="col">Total</th>
+          <th scope="col">Método de Pago</th>
+          <th scope="col">Estado</th>
+          <th scope="col">Responsable</th>
+          <th scope="col">Referencia / Nota</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (sale of salesTable.data; track sale.id) {
+          <tr>
+            <td class="col-time">{{ sale.createdAt | date: 'HH:mm:ss' }}</td>
+            <td class="col-id">
+              <span class="sale-tag">#{{ sale.saleNumber }}</span>
+            </td>
+            <td class="col-total">
+              <app-money-display [amountMinor]="sale.amountMinor" size="md"></app-money-display>
+            </td>
+            <td>
+              <app-payment-method-badge [method]="sale.primaryPaymentMethod"></app-payment-method-badge>
+            </td>
+            <td>
+              <app-payment-status-badge status="REGISTERED"></app-payment-status-badge>
+            </td>
+            <td class="col-cashier">{{ sale.cashierName }}</td>
+            <td class="col-note">{{ sale.customerNote || '—' }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="7" class="empty-cell">
+              No hay ventas registradas con el filtro seleccionado.
+            </td>
+          </tr>
+        }
+      </tbody>
+    </nz-table>
+  </div>
+
+  <!-- Mobile Cards View -->
+  <div class="mobile-cards-list mobile-only">
+    @for (sale of filteredSales(); track sale.id) {
+      <div class="mobile-sale-card">
+        <div class="card-row card-header-row">
+          <span class="sale-tag">#{{ sale.saleNumber }}</span>
+          <span class="col-time">{{ sale.createdAt | date: 'HH:mm:ss' }}</span>
+        </div>
+        <div class="card-row card-main-row">
+          <div class="sale-amount-box">
+            <span class="label-tiny">Total</span>
+            <app-money-display [amountMinor]="sale.amountMinor" size="lg"></app-money-display>
+          </div>
+          <div class="sale-badges-box">
+            <app-payment-method-badge [method]="sale.primaryPaymentMethod"></app-payment-method-badge>
+            <app-payment-status-badge status="REGISTERED"></app-payment-status-badge>
+          </div>
+        </div>
+        <div class="card-row card-footer-row">
+          <span class="col-cashier">{{ sale.cashierName }}</span>
+          @if (sale.customerNote) {
+            <span class="col-note">{{ sale.customerNote }}</span>
+          }
+        </div>
+      </div>
+    } @empty {
+      <div class="empty-state-box">
+        <p>No hay ventas registradas.</p>
+      </div>
+    }
+  </div>
+</div>

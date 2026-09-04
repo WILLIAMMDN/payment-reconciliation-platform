@@ -1,0 +1,146 @@
+<div class="close-page-container">
+  @if (activeClose(); as close) {
+    <app-cash-close-summary [close]="close"></app-cash-close-summary>
+  } @else {
+    <!-- ======================================================== -->
+    <!-- ESTADO 1: FORMULARIO INTERACTIVO DE CIERRE DE CAJA      -->
+    <!-- ======================================================== -->
+    <div class="closing-form-wrapper">
+      <div class="page-top-bar">
+        <a routerLink="/cash" class="back-link" aria-label="Volver al resumen de caja">
+          <span nz-icon nzType="arrow-left" aria-hidden="true"></span>
+          <span>Volver a Caja</span>
+        </a>
+        <h2 class="form-title">Cierre de Turno y Arqueo de Caja</h2>
+        <p class="form-subtitle">
+          Realiza el conteo físico de gaveta para conciliar las entradas y salidas de efectivo
+        </p>
+      </div>
+
+      <!-- Formula Breakdown Banner -->
+      <div class="formula-banner">
+        <span class="banner-title">Conciliación de Efectivo Físico</span>
+        <div class="formula-line">
+          <span class="f-item">Caja inicial: S/ {{ position().initialCashMinor / 100 | number: '1.2-2' }}</span>
+          <span class="f-op">+</span>
+          <span class="f-item">Ventas efectivo: S/ {{ position().cashSalesMinor / 100 | number: '1.2-2' }}</span>
+          <span class="f-op">+</span>
+          <span class="f-item">Entradas: S/ {{ position().cashInflowsMinor / 100 | number: '1.2-2' }}</span>
+          <span class="f-op">-</span>
+          <span class="f-item">Salidas: S/ {{ position().cashOutflowsMinor / 100 | number: '1.2-2' }}</span>
+        </div>
+        <div class="expected-highlight">
+          <span class="exp-label">Efectivo Esperado en Gaveta:</span>
+          <app-money-display
+            [amountMinor]="position().expectedCashMinor"
+            size="xl"
+            class="expected-dominant"
+          ></app-money-display>
+        </div>
+      </div>
+
+      <!-- Counting Input Card -->
+      <div class="counting-card">
+        <form (ngSubmit)="confirmCashClose()" class="closing-form" novalidate>
+          <div class="input-section">
+            <label for="counted-cash-input" class="input-label">
+              Efectivo Contado en Gaveta (Arqueo Físico) <span class="required-star">*</span>
+            </label>
+            <p class="input-helper">Ingresa el monto total de monedas y billetes presentes en caja</p>
+
+            <div class="amount-input-wrapper">
+              <span class="currency-prefix">S/</span>
+              <input
+                id="counted-cash-input"
+                type="number"
+                step="0.10"
+                min="0"
+                [ngModel]="countedInput()"
+                (ngModelChange)="countedInput.set($event)"
+                name="countedCash"
+                class="large-amount-input"
+                placeholder="0.00"
+                required
+                aria-required="true"
+              />
+            </div>
+
+            <!-- Quick helper triggers -->
+            <div class="quick-helpers-bar">
+              <span class="quick-label">Atajos de prueba:</span>
+              <button type="button" class="btn-helper" (click)="setCountedToExpected()">
+                Cuadre Exacto (Esperado)
+              </button>
+              <button type="button" class="btn-helper" (click)="setDemoDeficit()">
+                -S/ 10.00 (Faltante)
+              </button>
+              <button type="button" class="btn-helper" (click)="setDemoSurplus()">
+                +S/ 15.00 (Sobrante)
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Difference Calculation Display -->
+          @if (isInputEntered()) {
+            <div class="difference-result-box" [class]="'box-' + liveDifference().status.toLowerCase()">
+              <div class="diff-left">
+                <span class="diff-title">Diferencia Calculada (Contado - Esperado):</span>
+                <app-money-display
+                  [amountMinor]="liveDifference().differenceMinor"
+                  [variant]="liveDifference().status === 'BALANCED' ? 'success' : (liveDifference().status === 'DEFICIT' ? 'danger' : 'warning')"
+                  [showSign]="true"
+                  size="xl"
+                ></app-money-display>
+              </div>
+              <div class="diff-right">
+                <app-cash-difference-badge
+                  [status]="liveDifference().status"
+                  [differenceMinor]="liveDifference().differenceMinor"
+                ></app-cash-difference-badge>
+              </div>
+            </div>
+          }
+
+          <!-- Digital Reference Summary -->
+          <div class="digital-reference-box">
+            <span class="ref-title">Pagos Digitales Registrados en Turno (No afectan gaveta física):</span>
+            <div class="digital-chips-row">
+              <span class="d-chip yape">Yape: S/ {{ position().digitalTotals.YAPE / 100 | number: '1.2-2' }}</span>
+              <span class="d-chip plin">Plin: S/ {{ position().digitalTotals.PLIN / 100 | number: '1.2-2' }}</span>
+              <span class="d-chip card">Tarjetas: S/ {{ position().digitalTotals.CARD / 100 | number: '1.2-2' }}</span>
+              <span class="d-chip transfer">Transf: S/ {{ position().digitalTotals.BANK_TRANSFER / 100 | number: '1.2-2' }}</span>
+              <span class="d-chip total">Total Digital: S/ {{ position().totalDigitalMinor / 100 | number: '1.2-2' }}</span>
+            </div>
+          </div>
+
+          <!-- Notes -->
+          <div class="input-section">
+            <label for="closing-notes" class="input-label">Observaciones de Cierre (opcional)</label>
+            <textarea
+              id="closing-notes"
+              rows="3"
+              [ngModel]="notesInput()"
+              (ngModelChange)="notesInput.set($event)"
+              name="notes"
+              class="notes-textarea"
+              placeholder="Detalles sobre faltantes, sobrantes, billetes deteriorados o incidencias del turno"
+            ></textarea>
+          </div>
+
+          <!-- Actions -->
+          <div class="form-actions">
+            <a routerLink="/cash" class="btn-cancel">Cancelar</a>
+            <button
+              type="submit"
+              class="btn-confirm-close"
+              [disabled]="!isInputEntered() || isSubmitting()"
+            >
+              <span nz-icon nzType="wallet" aria-hidden="true"></span>
+              <span>{{ isSubmitting() ? 'Cerrando Turno...' : 'Confirmar Cierre de Caja' }}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+</div>

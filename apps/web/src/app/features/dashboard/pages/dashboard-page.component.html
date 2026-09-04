@@ -1,41 +1,220 @@
 <div class="dashboard-container">
-  <div class="page-intro">
-    <div class="intro-titles">
-      <h2 class="intro-heading">Dashboard Técnico</h2>
-      <p class="intro-caption">Fundación de la Plataforma Web — Sprint 0</p>
+  <!-- Top Bar with Primary CTA -->
+  <div class="dashboard-header">
+    <div class="header-titles">
+      <div class="title-row">
+        <h2 class="page-title">Panel de Operaciones</h2>
+        @if (activeClose()) {
+          <nz-tag nzColor="default" class="shift-badge">Turno Cerrado</nz-tag>
+        } @else {
+          <nz-tag nzColor="success" class="shift-badge">Turno Activo</nz-tag>
+        }
+      </div>
+      <p class="page-subtitle">Monitoreo en tiempo real de ventas, cobranzas y estado de caja física</p>
     </div>
-    <nz-tag nzColor="processing" class="status-tag">Shell Funcional</nz-tag>
+
+    <div class="header-actions">
+      <a
+        routerLink="/sales/new"
+        class="cta-btn-action"
+        aria-label="Registrar nueva venta"
+      >
+        <span nz-icon nzType="plus" aria-hidden="true"></span>
+        <span>Nueva venta</span>
+      </a>
+      <a
+        routerLink="/cash"
+        class="btn-secondary-action"
+        aria-label="Ir a la posición de caja"
+      >
+        <span nz-icon nzType="wallet" aria-hidden="true"></span>
+        <span>Arqueo de Caja</span>
+      </a>
+    </div>
   </div>
 
-  <div class="cards-grid">
-    <nz-card [nzBordered]="true" nzTitle="Estado de la Arquitectura Web" class="recon-card">
-      <p class="card-description">
-        La estructura base de la aplicación Angular 22 ha sido desplegada respetando las fronteras
-        de módulos canónicos (<code>core/</code>, <code>layout/</code>, <code>features/</code>, <code>shared/</code>).
-      </p>
-
-      <ul class="checklist">
-        @for (check of platformChecks; track check.title) {
-          <li class="checklist-item">
-            <span nz-icon [nzType]="check.icon" class="check-icon" aria-hidden="true"></span>
-            <span class="check-text">{{ check.title }}</span>
-            <nz-tag nzColor="success" class="check-badge">{{ check.status }}</nz-tag>
-          </li>
-        }
-      </ul>
-    </nz-card>
-
-    <nz-card [nzBordered]="true" nzTitle="Invariantes Financieras de Sprint 0" class="recon-card notice-card">
-      <div class="notice-body">
-        <span nz-icon nzType="info-circle" class="notice-icon" aria-hidden="true"></span>
-        <div class="notice-text">
-          <p class="notice-heading">Invariante activa: Cero datos financieros inventados</p>
-          <p class="notice-paragraph">
-            Este shell técnico no renderiza métricas simuladas de ventas, transacciones o montos de conciliación.
-            Los datos de negocio serán introducidos en las tareas de Vertical Slice con contratos reales.
-          </p>
-        </div>
+  <!-- Primary 5 KPI Metrics Grid -->
+  <div class="kpi-grid">
+    <!-- 1. Ventas de Hoy -->
+    <div class="kpi-card">
+      <div class="kpi-header">
+        <span class="kpi-title">Ventas de hoy</span>
+        <span nz-icon nzType="shopping-cart" class="kpi-icon" aria-hidden="true"></span>
       </div>
-    </nz-card>
+      <div class="kpi-body">
+        <app-money-display [amountMinor]="todaySalesTotalMinor()" size="xl"></app-money-display>
+        <span class="kpi-sub">{{ todaySalesCount() }} transacciones realizadas</span>
+      </div>
+    </div>
+
+    <!-- 2. Total Cobrado -->
+    <div class="kpi-card">
+      <div class="kpi-header">
+        <span class="kpi-title">Total cobrado</span>
+        <span nz-icon nzType="credit-card" class="kpi-icon" aria-hidden="true"></span>
+      </div>
+      <div class="kpi-body">
+        <app-money-display [amountMinor]="totalCollectedMinor()" size="xl"></app-money-display>
+        <span class="kpi-sub">Efectivo vendido + cobros digitales</span>
+      </div>
+    </div>
+
+    <!-- 3. Efectivo en Caja -->
+    <div class="kpi-card highlight-cash">
+      <div class="kpi-header">
+        <span class="kpi-title">Efectivo en caja</span>
+        <span nz-icon nzType="dollar" class="kpi-icon cash-icon" aria-hidden="true"></span>
+      </div>
+      <div class="kpi-body">
+        <app-money-display
+          [amountMinor]="cashPosition().expectedCashMinor"
+          size="xl"
+          class="cash-display"
+        ></app-money-display>
+        <span class="kpi-sub">Saldo esperado en gaveta física</span>
+      </div>
+    </div>
+
+    <!-- 4. Pagos Digitales -->
+    <div class="kpi-card">
+      <div class="kpi-header">
+        <span class="kpi-title">Pagos digitales</span>
+        <span nz-icon nzType="mobile" class="kpi-icon digital-icon" aria-hidden="true"></span>
+      </div>
+      <div class="kpi-body">
+        <app-money-display [amountMinor]="cashPosition().totalDigitalMinor" size="xl"></app-money-display>
+        <span class="kpi-sub">Yape, Plin, Tarjetas, Transf.</span>
+      </div>
+    </div>
+
+    <!-- 5. Diferencia Actual de Caja -->
+    <div class="kpi-card diff-kpi">
+      <div class="kpi-header">
+        <span class="kpi-title">Diferencia de caja</span>
+        <span nz-icon nzType="check-circle" class="kpi-icon" aria-hidden="true"></span>
+      </div>
+      <div class="kpi-body">
+        @if (activeClose(); as close) {
+          <div class="diff-badge-container">
+            <app-cash-difference-badge
+              [status]="close.differenceStatus"
+              [differenceMinor]="close.differenceMinor"
+            ></app-cash-difference-badge>
+          </div>
+          <span class="kpi-sub">Arqueo finalizado</span>
+        } @else {
+          <div class="open-status-box">
+            <span class="open-label">Turno en curso</span>
+          </div>
+          <span class="kpi-sub">Arqueo físico al cerrar caja</span>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- Digital Channels Live Summary Row -->
+  <div class="channels-strip">
+    <span class="strip-label">Desglose de canales digitales en turno:</span>
+    <div class="strip-items">
+      <div class="channel-pill yape">
+        <span class="c-name">Yape:</span>
+        <app-money-display [amountMinor]="cashPosition().digitalTotals.YAPE" size="sm"></app-money-display>
+      </div>
+      <div class="channel-pill plin">
+        <span class="c-name">Plin:</span>
+        <app-money-display [amountMinor]="cashPosition().digitalTotals.PLIN" size="sm"></app-money-display>
+      </div>
+      <div class="channel-pill card">
+        <span class="c-name">Tarjetas:</span>
+        <app-money-display [amountMinor]="cashPosition().digitalTotals.CARD" size="sm"></app-money-display>
+      </div>
+      <div class="channel-pill transfer">
+        <span class="c-name">Transferencias:</span>
+        <app-money-display [amountMinor]="cashPosition().digitalTotals.BANK_TRANSFER" size="sm"></app-money-display>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Activity Section -->
+  <div class="recent-activity-section">
+    <div class="section-header">
+      <div class="activity-title-group">
+        <h3 class="section-title">Actividad Reciente</h3>
+        <span class="activity-subtitle">Últimas transacciones registradas durante la sesión</span>
+      </div>
+      <a routerLink="/sales" class="view-all-link">
+        <span>Ver todas las ventas</span>
+        <span nz-icon nzType="arrow-right" aria-hidden="true"></span>
+      </a>
+    </div>
+
+    <!-- Desktop Table -->
+    <div class="table-container desktop-only">
+      <nz-table
+        #recentTable
+        [nzData]="recentSales()"
+        [nzFrontPagination]="false"
+        [nzShowPagination]="false"
+        nzSize="middle"
+        class="recon-table"
+      >
+        <thead>
+          <tr>
+            <th scope="col">Hora</th>
+            <th scope="col">Identificador</th>
+            <th scope="col">Total</th>
+            <th scope="col">Método de Pago</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Responsable</th>
+            <th scope="col">Nota / Detalle</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (sale of recentTable.data; track sale.id) {
+            <tr>
+              <td class="col-time">{{ sale.createdAt | date: 'HH:mm:ss' }}</td>
+              <td class="col-id">
+                <span class="sale-tag">#{{ sale.saleNumber }}</span>
+              </td>
+              <td class="col-total">
+                <app-money-display [amountMinor]="sale.amountMinor" size="md"></app-money-display>
+              </td>
+              <td>
+                <app-payment-method-badge [method]="sale.primaryPaymentMethod"></app-payment-method-badge>
+              </td>
+              <td>
+                <app-payment-status-badge status="REGISTERED"></app-payment-status-badge>
+              </td>
+              <td class="col-cashier">{{ sale.cashierName }}</td>
+              <td class="col-note">{{ sale.customerNote || '—' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="7" class="empty-cell">No hay transacciones recientes.</td>
+            </tr>
+          }
+        </tbody>
+      </nz-table>
+    </div>
+
+    <!-- Mobile Cards View -->
+    <div class="mobile-cards-list mobile-only">
+      @for (sale of recentSales(); track sale.id) {
+        <div class="mobile-sale-card">
+          <div class="card-row">
+            <span class="sale-tag">#{{ sale.saleNumber }}</span>
+            <span class="col-time">{{ sale.createdAt | date: 'HH:mm:ss' }}</span>
+          </div>
+          <div class="card-row">
+            <app-money-display [amountMinor]="sale.amountMinor" size="lg"></app-money-display>
+            <app-payment-method-badge [method]="sale.primaryPaymentMethod"></app-payment-method-badge>
+          </div>
+          <div class="card-row card-sub">
+            <span class="col-cashier">{{ sale.cashierName }}</span>
+            <app-payment-status-badge status="REGISTERED"></app-payment-status-badge>
+          </div>
+        </div>
+      }
+    </div>
   </div>
 </div>

@@ -1,0 +1,151 @@
+<div class="payments-page-container">
+  <!-- Page Header -->
+  <div class="page-header">
+    <div class="header-titles">
+      <h2 class="page-title">Registro de Pagos y Cobranzas</h2>
+      <p class="page-subtitle">Transacciones recibidas y clasificadas por medio de cobro</p>
+    </div>
+    <div class="stats-bar">
+      <div class="stat-pill">
+        <span class="stat-label">Movimientos:</span>
+        <span class="stat-value">{{ totalCount() }}</span>
+      </div>
+      <div class="stat-pill highlight">
+        <span class="stat-label">Total cobrado:</span>
+        <app-money-display [amountMinor]="totalMinor()" size="md"></app-money-display>
+      </div>
+    </div>
+  </div>
+
+  <!-- Financial Invariant Notice Card -->
+  <div class="audit-notice-card" role="note" aria-label="Aviso de conciliación y evidencia">
+    <span nz-icon nzType="info-circle" class="notice-icon" aria-hidden="true"></span>
+    <div class="notice-content">
+      <span class="notice-title">Invariante Contable: Registro manual ≠ Fondo bancario confirmado</span>
+      <p class="notice-text">
+        Los pagos de medios digitales (Yape, Plin, Tarjeta, Transferencia) registrados en este terminal
+        permanecen en estado <strong>Registrado</strong> o <strong>Pendiente</strong>. No se consideran
+        confirmados hasta recibir la evidencia o conciliación bancaria autoritativa correspondiente.
+      </p>
+    </div>
+  </div>
+
+  <!-- Filter Bar -->
+  <div class="filter-bar">
+    <span class="filter-label" id="payments-filter-label">Tipo de medio:</span>
+    <div class="filter-btn-group" role="radiogroup" aria-labelledby="payments-filter-label">
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-checked]="filterType() === 'ALL'"
+        class="filter-btn"
+        [class.active]="filterType() === 'ALL'"
+        (click)="filterType.set('ALL')"
+      >
+        Todos los medios
+      </button>
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-checked]="filterType() === 'CASH'"
+        class="filter-btn"
+        [class.active]="filterType() === 'CASH'"
+        (click)="filterType.set('CASH')"
+      >
+        Efectivo
+      </button>
+      <button
+        type="button"
+        role="radio"
+        [attr.aria-checked]="filterType() === 'DIGITAL'"
+        class="filter-btn"
+        [class.active]="filterType() === 'DIGITAL'"
+        (click)="filterType.set('DIGITAL')"
+      >
+        Medios Digitales (Yape/Plin/...)
+      </button>
+    </div>
+  </div>
+
+  <!-- Desktop Table -->
+  <div class="table-container desktop-only">
+    <nz-table
+      #paymentsTable
+      [nzData]="filteredPayments()"
+      [nzFrontPagination]="false"
+      [nzShowPagination]="false"
+      nzSize="middle"
+      class="recon-table"
+    >
+      <thead>
+        <tr>
+          <th scope="col">Hora</th>
+          <th scope="col">Monto</th>
+          <th scope="col">Método</th>
+          <th scope="col">Venta Relacionada</th>
+          <th scope="col">Estado</th>
+          <th scope="col">Referencia / Comprobante</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (payment of paymentsTable.data; track payment.id) {
+          <tr>
+            <td class="col-time">{{ payment.createdAt | date: 'HH:mm:ss' }}</td>
+            <td class="col-amount">
+              <app-money-display [amountMinor]="payment.amountMinor" size="md"></app-money-display>
+            </td>
+            <td>
+              <app-payment-method-badge [method]="payment.method"></app-payment-method-badge>
+            </td>
+            <td>
+              <a routerLink="/sales" class="sale-link">
+                #{{ payment.saleNumber }}
+              </a>
+            </td>
+            <td>
+              <app-payment-status-badge [status]="payment.status"></app-payment-status-badge>
+            </td>
+            <td class="col-reference">{{ payment.reference || payment.note || '—' }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="6" class="empty-cell">
+              No se encontraron pagos con el filtro aplicado.
+            </td>
+          </tr>
+        }
+      </tbody>
+    </nz-table>
+  </div>
+
+  <!-- Mobile Cards View -->
+  <div class="mobile-cards-list mobile-only">
+    @for (payment of filteredPayments(); track payment.id) {
+      <div class="mobile-payment-card">
+        <div class="card-row card-header-row">
+          <app-payment-method-badge [method]="payment.method"></app-payment-method-badge>
+          <span class="col-time">{{ payment.createdAt | date: 'HH:mm:ss' }}</span>
+        </div>
+        <div class="card-row card-main-row">
+          <div class="payment-amount-box">
+            <span class="label-tiny">Importe</span>
+            <app-money-display [amountMinor]="payment.amountMinor" size="lg"></app-money-display>
+          </div>
+          <div class="payment-state-box">
+            <app-payment-status-badge [status]="payment.status"></app-payment-status-badge>
+          </div>
+        </div>
+        <div class="card-row card-footer-row">
+          <span class="label-sub">Venta: #{{ payment.saleNumber }}</span>
+          @if (payment.reference) {
+            <span class="label-ref">{{ payment.reference }}</span>
+          }
+        </div>
+      </div>
+    } @empty {
+      <div class="empty-state-box">
+        <p>No hay pagos registrados.</p>
+      </div>
+    }
+  </div>
+</div>

@@ -9,9 +9,24 @@ import {
   CloseOutline,
   CheckCircleOutline,
   InfoCircleOutline,
+  ShoppingCartOutline,
+  CreditCardOutline,
+  WalletOutline,
+  BarChartOutline,
+  PlusOutline,
+  DollarOutline,
+  MobileOutline,
+  BankOutline,
+  ClockCircleOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { routes } from './app.routes';
+import { SalesRepository } from './features/sales/data-access/sales.repository';
+import { InMemorySalesRepository } from './features/sales/data-access/in-memory-sales.repository';
+import { PaymentsRepository } from './features/payments/data-access/payments.repository';
+import { InMemoryPaymentsRepository } from './features/payments/data-access/in-memory-payments.repository';
+import { CashRepository } from './features/cash/data-access/cash.repository';
+import { InMemoryCashRepository } from './features/cash/data-access/in-memory-cash.repository';
 
 describe('AppRoutes', () => {
   let router: Router;
@@ -28,7 +43,19 @@ describe('AppRoutes', () => {
           CloseOutline,
           CheckCircleOutline,
           InfoCircleOutline,
+          ShoppingCartOutline,
+          CreditCardOutline,
+          WalletOutline,
+          BarChartOutline,
+          PlusOutline,
+          DollarOutline,
+          MobileOutline,
+          BankOutline,
+          ClockCircleOutline,
         ]),
+        { provide: SalesRepository, useClass: InMemorySalesRepository },
+        { provide: PaymentsRepository, useClass: InMemoryPaymentsRepository },
+        { provide: CashRepository, useClass: InMemoryCashRepository },
       ],
     });
 
