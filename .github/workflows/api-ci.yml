@@ -1,0 +1,53 @@
+name: API CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  api-ci:
+    name: API Quality Gates
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Sync dependencies (locked)
+        run: uv sync --locked --all-packages
+
+      - name: Verify lockfile integrity
+        run: uv lock --check
+
+      - name: Run pytest
+        run: uv run --package recon-api pytest apps/api/tests
+
+      - name: Run Ruff check
+        run: uv run --package recon-api ruff check apps/api
+
+      - name: Run Ruff format check
+        run: uv run --package recon-api ruff format --check apps/api
+
+      - name: Run mypy typecheck
+        run: uv run --package recon-api mypy --config-file apps/api/pyproject.toml apps/api/src apps/api/tests
+
+      - name: API startup smoke check
+        run: uv run --package recon-api python3 -c "from recon_api.bootstrap.app_factory import create_app; app = create_app(); assert app is not None"
