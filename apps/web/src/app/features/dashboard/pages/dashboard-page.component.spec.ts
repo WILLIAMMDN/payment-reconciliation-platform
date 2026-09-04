@@ -1,11 +1,25 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { provideNzIcons } from 'ng-zorro-antd/icon';
 import {
   CheckCircleOutline,
   InfoCircleOutline,
+  ShoppingCartOutline,
+  CreditCardOutline,
+  DollarOutline,
+  MobileOutline,
+  PlusOutline,
+  WalletOutline,
+  ArrowRightOutline,
+  BankOutline,
+  ClockCircleOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { DashboardPageComponent } from './dashboard-page.component';
+import { SalesRepository } from '../../sales/data-access/sales.repository';
+import { InMemorySalesRepository } from '../../sales/data-access/in-memory-sales.repository';
+import { CashRepository } from '../../cash/data-access/cash.repository';
+import { InMemoryCashRepository } from '../../cash/data-access/in-memory-cash.repository';
 
 describe('DashboardPageComponent', () => {
   let component: DashboardPageComponent;
@@ -14,7 +28,24 @@ describe('DashboardPageComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [DashboardPageComponent],
-      providers: [provideNzIcons([CheckCircleOutline, InfoCircleOutline])],
+      providers: [
+        provideRouter([]),
+        provideNzIcons([
+          CheckCircleOutline,
+          InfoCircleOutline,
+          ShoppingCartOutline,
+          CreditCardOutline,
+          DollarOutline,
+          MobileOutline,
+          PlusOutline,
+          WalletOutline,
+          ArrowRightOutline,
+          BankOutline,
+          ClockCircleOutline,
+        ]),
+        { provide: SalesRepository, useClass: InMemorySalesRepository },
+        { provide: CashRepository, useClass: InMemoryCashRepository },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(DashboardPageComponent);
@@ -26,15 +57,27 @@ describe('DashboardPageComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should display architecture verification checklist', () => {
+  it('should display the 5 operational KPI metrics', () => {
     const el = fixture.nativeElement as HTMLElement;
-    const checklistItems = el.querySelectorAll('.checklist-item');
-    expect(checklistItems.length).toBe(4);
-    expect(el.textContent).toContain('Angular 22 Core & Standalone APIs');
+    expect(el.textContent).toContain('Ventas de hoy');
+    expect(el.textContent).toContain('Total cobrado');
+    expect(el.textContent).toContain('Efectivo en caja');
+    expect(el.textContent).toContain('Pagos digitales');
+    expect(el.textContent).toContain('Diferencia de caja');
   });
 
-  it('should explicitly display the financial invariant notice', () => {
+  it('should display visible CTA for Nueva venta', () => {
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Cero datos financieros inventados');
+    const cta = el.querySelector('a.cta-btn-action');
+    expect(cta).not.toBeNull();
+    expect(cta?.textContent).toContain('Nueva venta');
+    expect(cta?.getAttribute('href')).toBe('/sales/new');
+  });
+
+  it('should display recent activity section with transaction rows', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Actividad Reciente');
+    const tableRows = el.querySelectorAll('.desktop-only tbody tr');
+    expect(tableRows.length).toBeGreaterThan(0);
   });
 });

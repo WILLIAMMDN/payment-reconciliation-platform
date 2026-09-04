@@ -1,0 +1,220 @@
+<div class="cash-page-container">
+  <!-- Page Header -->
+  <div class="page-header">
+    <div class="header-titles">
+      <h2 class="page-title">Posición de Caja & Arqueo</h2>
+      <p class="page-subtitle">Segregación estricta entre efectivo en gaveta y medios de cobro electrónicos</p>
+    </div>
+
+    <div class="header-actions">
+      @if (activeClose(); as close) {
+        <div class="closed-status-banner">
+          <nz-tag nzColor="default" class="badge-closed">Turno Cerrado</nz-tag>
+          <app-cash-difference-badge
+            [status]="close.differenceStatus"
+            [differenceMinor]="close.differenceMinor"
+          ></app-cash-difference-badge>
+          <a routerLink="/cash/close" class="btn-secondary-view">Ver Resumen de Cierre</a>
+        </div>
+      } @else {
+        <a
+          routerLink="/cash/close"
+          class="cta-btn-action"
+          aria-label="Abrir formulario de cierre de caja"
+        >
+          <span nz-icon nzType="wallet" aria-hidden="true"></span>
+          <span>Cerrar Caja del Turno</span>
+        </a>
+      }
+    </div>
+  </div>
+
+  <!-- Physical Cash Section -->
+  <div class="section-card physical-cash-section">
+    <div class="section-header">
+      <div class="section-badge-icon cash-icon">
+        <span nz-icon nzType="dollar" aria-hidden="true"></span>
+      </div>
+      <div>
+        <h3 class="section-title">Efectivo en Gaveta Física</h3>
+        <p class="section-caption">Dinero tangible custodiado en el cajón durante el turno</p>
+      </div>
+    </div>
+
+    <div class="cash-formula-grid">
+      <div class="metric-box">
+        <span class="metric-label">Caja inicial</span>
+        <app-money-display [amountMinor]="position().initialCashMinor" size="lg"></app-money-display>
+        <span class="metric-note">Apertura del turno</span>
+      </div>
+
+      <div class="operator-sign">+</div>
+
+      <div class="metric-box">
+        <span class="metric-label">Ventas en efectivo</span>
+        <app-money-display [amountMinor]="position().cashSalesMinor" size="lg"></app-money-display>
+        <span class="metric-note">Cobros en papel/moneda</span>
+      </div>
+
+      <div class="operator-sign">+</div>
+
+      <div class="metric-box">
+        <span class="metric-label">Entradas extra</span>
+        <app-money-display [amountMinor]="position().cashInflowsMinor" size="lg"></app-money-display>
+        <span class="metric-note">Aportes manuales</span>
+      </div>
+
+      <div class="operator-sign">-</div>
+
+      <div class="metric-box">
+        <span class="metric-label">Salidas extra</span>
+        <app-money-display [amountMinor]="position().cashOutflowsMinor" size="lg"></app-money-display>
+        <span class="metric-note">Gastos menores/retiros</span>
+      </div>
+
+      <div class="operator-sign equals">=</div>
+
+      <div class="metric-box result-box">
+        <span class="metric-label expected-label">Efectivo esperado</span>
+        <app-money-display
+          [amountMinor]="position().expectedCashMinor"
+          size="xl"
+          class="expected-money"
+        ></app-money-display>
+        <span class="metric-note highlight">Saldo físico a comprobar</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Digital Payments Section -->
+  <div class="section-card digital-payments-section">
+    <div class="section-header">
+      <div class="section-badge-icon digital-icon">
+        <span nz-icon nzType="mobile" aria-hidden="true"></span>
+      </div>
+      <div>
+        <h3 class="section-title">Pagos Digitales Registrados</h3>
+        <p class="section-caption">
+          Cobros electrónicos no depositados en la gaveta física (pendientes de confirmación bancaria)
+        </p>
+      </div>
+    </div>
+
+    <div class="digital-grid">
+      <div class="digital-channel-card">
+        <div class="channel-header">
+          <span class="channel-name yape-color">Yape</span>
+          <span nz-icon nzType="mobile" class="channel-icon" aria-hidden="true"></span>
+        </div>
+        <app-money-display
+          [amountMinor]="position().digitalTotals.YAPE"
+          size="lg"
+        ></app-money-display>
+      </div>
+
+      <div class="digital-channel-card">
+        <div class="channel-header">
+          <span class="channel-name plin-color">Plin</span>
+          <span nz-icon nzType="mobile" class="channel-icon" aria-hidden="true"></span>
+        </div>
+        <app-money-display
+          [amountMinor]="position().digitalTotals.PLIN"
+          size="lg"
+        ></app-money-display>
+      </div>
+
+      <div class="digital-channel-card">
+        <div class="channel-header">
+          <span class="channel-name transfer-color">Transferencias</span>
+          <span nz-icon nzType="bank" class="channel-icon" aria-hidden="true"></span>
+        </div>
+        <app-money-display
+          [amountMinor]="position().digitalTotals.BANK_TRANSFER"
+          size="lg"
+        ></app-money-display>
+      </div>
+
+      <div class="digital-channel-card">
+        <div class="channel-header">
+          <span class="channel-name card-color">Tarjetas</span>
+          <span nz-icon nzType="credit-card" class="channel-icon" aria-hidden="true"></span>
+        </div>
+        <app-money-display
+          [amountMinor]="position().digitalTotals.CARD"
+          size="lg"
+        ></app-money-display>
+      </div>
+
+      <div class="digital-channel-card total-digital-card">
+        <div class="channel-header">
+          <span class="channel-name">Total Digital</span>
+          <span nz-icon nzType="check-circle" class="channel-icon" aria-hidden="true"></span>
+        </div>
+        <app-money-display
+          [amountMinor]="position().totalDigitalMinor"
+          size="xl"
+          class="total-digital-display"
+        ></app-money-display>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Movements Table -->
+  <div class="section-card movements-section">
+    <div class="movements-header">
+      <h3 class="section-title">Movimientos en Gaveta de Efectivo</h3>
+      <span class="sub-counter">{{ movements().length }} registros</span>
+    </div>
+
+    <div class="table-container">
+      <nz-table
+        #movementsTable
+        [nzData]="movements()"
+        [nzFrontPagination]="false"
+        [nzShowPagination]="false"
+        nzSize="middle"
+        class="recon-table"
+      >
+        <thead>
+          <tr>
+            <th scope="col">Hora</th>
+            <th scope="col">Tipo de Movimiento</th>
+            <th scope="col">Descripción</th>
+            <th scope="col">Importe</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (mov of movementsTable.data; track mov.id) {
+            <tr>
+              <td class="col-time">{{ mov.createdAt | date: 'HH:mm:ss' }}</td>
+              <td>
+                @switch (mov.type) {
+                  @case ('INITIAL') {
+                    <nz-tag nzColor="blue">Apertura</nz-tag>
+                  }
+                  @case ('SALE') {
+                    <nz-tag nzColor="green">Venta Efectivo</nz-tag>
+                  }
+                  @case ('INFLOW') {
+                    <nz-tag nzColor="cyan">Ingreso Extra</nz-tag>
+                  }
+                  @case ('OUTFLOW') {
+                    <nz-tag nzColor="red">Egreso Extra</nz-tag>
+                  }
+                }
+              </td>
+              <td class="col-desc">{{ mov.description }}</td>
+              <td class="col-amount">
+                <app-money-display
+                  [amountMinor]="mov.amountMinor"
+                  [variant]="mov.type === 'OUTFLOW' ? 'danger' : 'default'"
+                  size="md"
+                ></app-money-display>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </nz-table>
+    </div>
+  </div>
+</div>

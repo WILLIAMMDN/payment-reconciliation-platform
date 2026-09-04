@@ -1,20 +1,52 @@
-import { Component } from '@angular/core';
-import { NzCardComponent } from 'ng-zorro-antd/card';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { DatePipe } from '@angular/common';
 import { NzTagComponent } from 'ng-zorro-antd/tag';
 import { NzIconDirective } from 'ng-zorro-antd/icon';
+import { NzTableModule } from 'ng-zorro-antd/table';
+
+import { SalesRepository } from '../../sales/data-access/sales.repository';
+import { CashRepository } from '../../cash/data-access/cash.repository';
+import { MoneyDisplayComponent } from '../../../shared/ui/money-display/money-display.component';
+import { PaymentMethodBadgeComponent } from '../../../shared/ui/payment-method-badge/payment-method-badge.component';
+import { PaymentStatusBadgeComponent } from '../../../shared/ui/payment-status-badge/payment-status-badge.component';
+import { CashDifferenceBadgeComponent } from '../../../shared/ui/cash-difference-badge/cash-difference-badge.component';
 
 @Component({
   selector: 'app-dashboard-page',
   standalone: true,
-  imports: [NzCardComponent, NzTagComponent, NzIconDirective],
+  imports: [
+    RouterLink,
+    DatePipe,
+    NzTagComponent,
+    NzIconDirective,
+    NzTableModule,
+    MoneyDisplayComponent,
+    PaymentMethodBadgeComponent,
+    PaymentStatusBadgeComponent,
+    CashDifferenceBadgeComponent,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dashboard-page.component.html',
   styleUrl: './dashboard-page.component.css',
 })
 export class DashboardPageComponent {
-  readonly platformChecks = [
-    { title: 'Angular 22 Core & Standalone APIs', status: 'Verificado', icon: 'check-circle' },
-    { title: 'NG-ZORRO 22 + Design Tokens Centralizados', status: 'Verificado', icon: 'check-circle' },
-    { title: 'TypeScript Strict Mode & pnpm Monorepo', status: 'Verificado', icon: 'check-circle' },
-    { title: 'Friendly Precision (Light Only v1.1)', status: 'Verificado', icon: 'check-circle' },
-  ] as const;
+  private readonly salesRepo = inject(SalesRepository);
+  private readonly cashRepo = inject(CashRepository);
+
+  readonly allSales = this.salesRepo.getSales();
+  readonly cashPosition = this.cashRepo.getCashPosition();
+  readonly activeClose = this.cashRepo.getActiveClose();
+
+  readonly todaySalesCount = computed(() => this.allSales().length);
+
+  readonly todaySalesTotalMinor = computed(() =>
+    this.allSales().reduce((acc, s) => acc + s.amountMinor, 0)
+  );
+
+  readonly totalCollectedMinor = computed(() =>
+    this.cashPosition().cashSalesMinor + this.cashPosition().totalDigitalMinor
+  );
+
+  readonly recentSales = computed(() => this.allSales().slice(0, 5));
 }

@@ -30,6 +30,10 @@ export class ShellComponent {
 
   readonly navItems: readonly NavItem[] = [
     { label: 'Dashboard', path: '/dashboard', icon: 'dashboard' },
+    { label: 'Ventas', path: '/sales', icon: 'shopping-cart' },
+    { label: 'Pagos', path: '/payments', icon: 'credit-card' },
+    { label: 'Caja', path: '/cash', icon: 'wallet' },
+    { label: 'Reportes', path: '/reports', icon: 'bar-chart' },
   ];
 
   toggleMobileMenu(): void {

@@ -1,4 +1,4 @@
-import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
+import { ApplicationConfig, provideZonelessChangeDetection } from '@angular/core';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideHttpClient } from '@angular/common/http';
@@ -13,9 +13,31 @@ import {
   CloseOutline,
   CheckCircleOutline,
   InfoCircleOutline,
+  ShoppingCartOutline,
+  CreditCardOutline,
+  WalletOutline,
+  BarChartOutline,
+  PlusOutline,
+  DollarOutline,
+  MobileOutline,
+  BankOutline,
+  ClockCircleOutline,
+  ExclamationCircleOutline,
+  CloseCircleOutline,
+  CheckOutline,
+  ArrowRightOutline,
+  ArrowLeftOutline,
+  PrinterOutline,
+  SyncOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { routes } from './app.routes';
+import { SalesRepository } from './features/sales/data-access/sales.repository';
+import { InMemorySalesRepository } from './features/sales/data-access/in-memory-sales.repository';
+import { PaymentsRepository } from './features/payments/data-access/payments.repository';
+import { InMemoryPaymentsRepository } from './features/payments/data-access/in-memory-payments.repository';
+import { CashRepository } from './features/cash/data-access/cash.repository';
+import { InMemoryCashRepository } from './features/cash/data-access/in-memory-cash.repository';
 
 registerLocaleData(es);
 
@@ -25,15 +47,34 @@ const icons = [
   CloseOutline,
   CheckCircleOutline,
   InfoCircleOutline,
+  ShoppingCartOutline,
+  CreditCardOutline,
+  WalletOutline,
+  BarChartOutline,
+  PlusOutline,
+  DollarOutline,
+  MobileOutline,
+  BankOutline,
+  ClockCircleOutline,
+  ExclamationCircleOutline,
+  CloseCircleOutline,
+  CheckOutline,
+  ArrowRightOutline,
+  ArrowLeftOutline,
+  PrinterOutline,
+  SyncOutline,
 ];
 
 export const appConfig: ApplicationConfig = {
   providers: [
-    provideZoneChangeDetection({ eventCoalescing: true }),
+    provideZonelessChangeDetection(),
     provideRouter(routes, withComponentInputBinding()),
     provideAnimationsAsync(),
     provideHttpClient(),
     provideNzI18n(es_ES),
     provideNzIcons(icons),
+    { provide: SalesRepository, useClass: InMemorySalesRepository },
+    { provide: PaymentsRepository, useClass: InMemoryPaymentsRepository },
+    { provide: CashRepository, useClass: InMemoryCashRepository },
   ],
 };

@@ -1,0 +1,114 @@
+<div class="summary-wrapper">
+  <div class="page-top-bar">
+    <div class="status-strip closed">
+      <span nz-icon nzType="check-circle" class="strip-icon" aria-hidden="true"></span>
+      <div class="strip-text">
+        <span class="strip-title">Turno de Caja Cerrado Oficialmente</span>
+        <span class="strip-subtitle">
+          Hora de cierre: {{ close().closedAt | date: 'dd/MM/yyyy HH:mm:ss' }} — Responsable: {{ close().cashierName }}
+        </span>
+      </div>
+      <nz-tag nzColor="default" class="badge-locked">Solo Lectura / Auditado</nz-tag>
+    </div>
+  </div>
+
+  <!-- KPI Summary Cards -->
+  <div class="summary-kpis-grid">
+    <!-- Ventas Totales -->
+    <div class="kpi-summary-card">
+      <span class="kpi-label">Ventas Totales</span>
+      <app-money-display [amountMinor]="close().totalSalesAmountMinor" size="lg"></app-money-display>
+      <span class="kpi-subtext">{{ close().totalSalesCount }} operaciones registradas</span>
+    </div>
+
+    <!-- Efectivo Esperado -->
+    <div class="kpi-summary-card">
+      <span class="kpi-label">Efectivo Esperado</span>
+      <app-money-display [amountMinor]="close().expectedCashMinor" size="lg"></app-money-display>
+      <span class="kpi-subtext">Calculado en gaveta</span>
+    </div>
+
+    <!-- Efectivo Contado -->
+    <div class="kpi-summary-card">
+      <span class="kpi-label">Efectivo Contado</span>
+      <app-money-display [amountMinor]="close().countedCashMinor" size="lg"></app-money-display>
+      <span class="kpi-subtext">Arqueo físico declarado</span>
+    </div>
+
+    <!-- Diferencia Final -->
+    <div class="kpi-summary-card diff-card">
+      <span class="kpi-label">Diferencia de Caja</span>
+      <div class="diff-badge-wrapper">
+        <app-cash-difference-badge
+          [status]="close().differenceStatus"
+          [differenceMinor]="close().differenceMinor"
+        ></app-cash-difference-badge>
+      </div>
+      <span class="kpi-subtext">
+        @switch (close().differenceStatus) {
+          @case ('BALANCED') { El efectivo físico cuadra con precisión. }
+          @case ('DEFICIT') { Faltante de dinero en gaveta física. }
+          @case ('SURPLUS') { Excedente de dinero en gaveta física. }
+        }
+      </span>
+    </div>
+  </div>
+
+  <!-- Digital Channels Breakdown -->
+  <div class="digital-breakdown-card">
+    <div class="breakdown-header">
+      <h3 class="breakdown-title">Medios Digitales Registrados en Turno</h3>
+      <div class="digital-total-badge">
+        <span class="digital-total-label">Total Digital:</span>
+        <app-money-display [amountMinor]="close().totalDigitalMinor" size="md"></app-money-display>
+      </div>
+    </div>
+
+    <div class="channels-list-grid">
+      <div class="channel-row">
+        <span class="ch-name yape-name">Yape</span>
+        <app-money-display [amountMinor]="close().digitalTotals.YAPE" size="md"></app-money-display>
+      </div>
+      <div class="channel-row">
+        <span class="ch-name plin-name">Plin</span>
+        <app-money-display [amountMinor]="close().digitalTotals.PLIN" size="md"></app-money-display>
+      </div>
+      <div class="channel-row">
+        <span class="ch-name card-name">Tarjetas</span>
+        <app-money-display [amountMinor]="close().digitalTotals.CARD" size="md"></app-money-display>
+      </div>
+      <div class="channel-row">
+        <span class="ch-name transfer-name">Transferencias</span>
+        <app-money-display [amountMinor]="close().digitalTotals.BANK_TRANSFER" size="md"></app-money-display>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notes / Audit Information -->
+  @if (close().notes) {
+    <div class="notes-card">
+      <span class="notes-heading">Observaciones del Cajero:</span>
+      <p class="notes-content">{{ close().notes }}</p>
+    </div>
+  }
+
+  <!-- Immutability Guarantee Notice -->
+  <div class="lock-notice">
+    <span nz-icon nzType="info-circle" class="lock-icon" aria-hidden="true"></span>
+    <span class="lock-text">
+      Este arqueo ha quedado formalizado en sesión. Las anulaciones o reaperturas requieren
+      privilegios de supervisión y generan eventos de auditoría inmutables.
+    </span>
+  </div>
+
+  <!-- Bottom Navigation Actions -->
+  <div class="bottom-actions">
+    <a routerLink="/dashboard" class="btn-primary-nav">
+      <span nz-icon nzType="dashboard" aria-hidden="true"></span>
+      <span>Volver al Dashboard</span>
+    </a>
+    <a routerLink="/sales" class="btn-secondary-nav">
+      <span>Ver Ventas del Turno</span>
+    </a>
+  </div>
+</div>

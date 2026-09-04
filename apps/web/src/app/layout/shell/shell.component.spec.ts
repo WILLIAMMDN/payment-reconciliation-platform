@@ -6,6 +6,10 @@ import {
   DashboardOutline,
   MenuOutline,
   CloseOutline,
+  ShoppingCartOutline,
+  CreditCardOutline,
+  WalletOutline,
+  BarChartOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { ShellComponent } from './shell.component';
@@ -20,7 +24,15 @@ describe('ShellComponent', () => {
       providers: [
         provideRouter([]),
         provideAnimationsAsync(),
-        provideNzIcons([DashboardOutline, MenuOutline, CloseOutline]),
+        provideNzIcons([
+          DashboardOutline,
+          MenuOutline,
+          CloseOutline,
+          ShoppingCartOutline,
+          CreditCardOutline,
+          WalletOutline,
+          BarChartOutline,
+        ]),
       ],
     }).compileComponents();
 

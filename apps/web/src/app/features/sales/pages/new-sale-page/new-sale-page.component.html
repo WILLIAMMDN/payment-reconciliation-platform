@@ -1,0 +1,140 @@
+<div class="new-sale-container">
+  <!-- Top Navigation & Title -->
+  <div class="page-top-bar">
+    <a routerLink="/sales" class="back-link" aria-label="Volver a la lista de ventas">
+      <span nz-icon nzType="arrow-left" aria-hidden="true"></span>
+      <span>Volver a Ventas</span>
+    </a>
+    <h2 class="form-title">Registrar Nueva Venta</h2>
+    <p class="form-subtitle">Ingresa el importe y selecciona el medio de cobro correspondiente</p>
+  </div>
+
+  <div class="sale-form-card">
+    <form (ngSubmit)="submitSale()" class="sale-form" novalidate>
+      <!-- Section 1: Monto -->
+      <div class="form-section">
+        <label for="sale-amount" class="section-label">
+          Monto Total <span class="required-star">*</span>
+        </label>
+
+        <div class="amount-input-wrapper">
+          <span class="currency-prefix">S/</span>
+          <input
+            id="sale-amount"
+            type="number"
+            step="0.10"
+            min="0.10"
+            [ngModel]="amountInput()"
+            (ngModelChange)="amountInput.set($event)"
+            name="amount"
+            class="large-amount-input"
+            placeholder="0.00"
+            required
+            aria-required="true"
+          />
+        </div>
+
+        <div class="quick-amounts-bar" aria-label="Montos rápidos">
+          <span class="quick-label">Montos rápidos:</span>
+          <div class="chips-group">
+            @for (val of quickAmounts; track val) {
+              <button
+                type="button"
+                class="amount-chip"
+                [class.active]="amountInput() === val.toFixed(2)"
+                (click)="setQuickAmount(val)"
+              >
+                S/ {{ val }}.00
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 2: Medio de Pago -->
+      <div class="form-section">
+        <span class="section-label" id="payment-methods-heading">
+          Método de Pago <span class="required-star">*</span>
+        </span>
+        <div class="payment-methods-grid" role="radiogroup" aria-labelledby="payment-methods-heading">
+          @for (method of paymentMethods; track method.key) {
+            <button
+              type="button"
+              role="radio"
+              [attr.aria-checked]="selectedMethod() === method.key"
+              class="method-tile"
+              [class.selected]="selectedMethod() === method.key"
+              (click)="selectMethod(method.key)"
+            >
+              <span nz-icon [nzType]="method.icon" class="tile-icon" aria-hidden="true"></span>
+              <span class="tile-label">{{ method.label }}</span>
+              @if (selectedMethod() === method.key) {
+                <span nz-icon nzType="check" class="check-indicator" aria-hidden="true"></span>
+              }
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Section 3: Referencia y Datos Adicionales -->
+      <div class="form-section extra-fields-grid">
+        <div class="field-item">
+          <label for="sale-reference" class="sub-label">
+            @if (selectedMethod() === 'CASH') {
+              Referencia / Comentario de caja (opcional)
+            } @else {
+              Nro. de Operación / Referencia (opcional)
+            }
+          </label>
+          <input
+            id="sale-reference"
+            type="text"
+            [ngModel]="reference()"
+            (ngModelChange)="reference.set($event)"
+            name="reference"
+            class="standard-input"
+            placeholder="Ej. Op #489201"
+          />
+        </div>
+
+        <div class="field-item">
+          <label for="customer-note" class="sub-label">Nota o Descripción (opcional)</label>
+          <input
+            id="customer-note"
+            type="text"
+            [ngModel]="customerNote()"
+            (ngModelChange)="customerNote.set($event)"
+            name="note"
+            class="standard-input"
+            placeholder="Ej. Consumo salón / ticket mesa 3"
+          />
+        </div>
+      </div>
+
+      <!-- Live Summary Banner -->
+      <div class="confirmation-summary-box">
+        <div class="summary-details">
+          <span class="summary-caption">Total a registrar:</span>
+          <span class="summary-amount">{{ formattedPreview() }}</span>
+        </div>
+        <div class="summary-method">
+          <span class="summary-caption">Medio:</span>
+          <span class="summary-method-name">{{ selectedMethod() }}</span>
+        </div>
+      </div>
+
+      <!-- Form Actions -->
+      <div class="form-actions">
+        <a routerLink="/sales" class="btn-cancel">Cancelar</a>
+        <button
+          type="submit"
+          class="btn-confirm-sale"
+          [disabled]="!isValidAmount() || isSubmitting()"
+        >
+          <span nz-icon nzType="check" aria-hidden="true"></span>
+          <span>{{ isSubmitting() ? 'Registrando...' : 'Confirmar Venta' }}</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
