@@ -30,7 +30,9 @@ Keep the monorepo understandable, enforce module boundaries, prevent giant files
 ├── compose.yaml
 ├── pnpm-workspace.yaml
 ├── package.json
+├── pnpm-lock.yaml
 ├── pyproject.toml
+├── uv.lock
 └── .env.example
 ```
 
