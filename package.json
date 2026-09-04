@@ -4,11 +4,19 @@
   "private": true,
   "packageManager": "pnpm@10.5.2",
   "description": "Financial SaaS platform for sales, payments, evidence, reconciliation and cash closing",
+  "engines": {
+    "node": ">=24.15.0 <25",
+    "pnpm": "10.5.2"
+  },
   "scripts": {
     "build:web": "pnpm --filter web build",
     "test:web": "pnpm --filter web test",
     "typecheck:web": "pnpm --filter web typecheck",
-    "lint": "echo \"Root lint script placeholder - configured per app in future tasks\"",
-    "test": "pnpm --filter web test"
+    "lint:web": "pnpm --filter web lint",
+    "lint": "pnpm run lint:web",
+    "typecheck": "pnpm run typecheck:web",
+    "test": "pnpm run test:web",
+    "build": "pnpm run build:web",
+    "check": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build"
   }
 }
