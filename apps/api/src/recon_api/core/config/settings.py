@@ -4,7 +4,7 @@ from enum import StrEnum
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, PostgresDsn, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,12 +29,21 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
         frozen=True,
+        validate_default=True,
     )
 
     environment: Environment = Environment.DEVELOPMENT
     application_name: str = Field(default="Payment Reconciliation API", min_length=1)
     log_level: LogLevel = "INFO"
     api_prefix: str = Field(default="/api/v1", pattern=r"^(/[A-Za-z0-9_-]+)*$")
+    database_url: PostgresDsn = PostgresDsn(
+        "postgresql+asyncpg://recon_user:recon_dev_password_change_me@localhost:5432/recon_db"
+    )
+    database_pool_size: int = Field(default=5, ge=1)
+    database_max_overflow: int = Field(default=10, ge=0)
+    database_pool_timeout_seconds: float = Field(default=30.0, gt=0)
+    database_pool_recycle_seconds: int = Field(default=1800, ge=0)
+    database_connect_timeout_seconds: float = Field(default=10.0, gt=0)
 
     @field_validator("log_level", mode="before")
     @classmethod
@@ -50,6 +59,14 @@ class Settings(BaseSettings):
             return value
         segments = value.strip().strip("/")
         return f"/{segments}" if segments else ""
+
+    @field_validator("database_url")
+    @classmethod
+    def require_asyncpg_driver(cls, value: PostgresDsn) -> PostgresDsn:
+        """Keep runtime and migration connections on the supported async driver."""
+        if value.scheme != "postgresql+asyncpg":
+            raise ValueError("DATABASE_URL must use the postgresql+asyncpg scheme")
+        return value
 
 
 @lru_cache

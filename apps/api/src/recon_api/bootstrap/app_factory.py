@@ -3,7 +3,9 @@
 from fastapi import FastAPI
 
 from recon_api import __version__
+from recon_api.bootstrap.lifecycle import application_lifespan
 from recon_api.core.config.settings import Settings, get_settings
+from recon_api.core.database.boundary import Database
 from recon_api.core.errors.handlers import register_error_handlers
 from recon_api.core.logging.configuration import configure_logging
 from recon_api.core.logging.request_id import RequestIdMiddleware
@@ -18,12 +20,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title=resolved_settings.application_name,
         version=__version__,
+        lifespan=application_lifespan,
         docs_url=f"{resolved_settings.api_prefix}/docs",
         openapi_url=f"{resolved_settings.api_prefix}/openapi.json",
         swagger_ui_oauth2_redirect_url=(f"{resolved_settings.api_prefix}/docs/oauth2-redirect"),
         redoc_url=None,
     )
     app.state.settings = resolved_settings
+    app.state.database = Database.from_settings(resolved_settings)
 
     register_error_handlers(app)
     app.add_middleware(RequestIdMiddleware)
