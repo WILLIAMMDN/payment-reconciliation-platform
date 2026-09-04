@@ -1,0 +1,59 @@
+openapi: 3.1.0
+info:
+  title: Conciliacion API
+  version: 0.1.0
+paths:
+  /health:
+    get:
+      responses:
+        '200': {description: OK}
+  /v1/businesses/me:
+    get:
+      responses:
+        '200': {description: Current tenant profile}
+  /v1/registers:
+    get:
+      responses: {'200': {description: List registers}}
+    post:
+      responses: {'201': {description: Register created}}
+  /v1/shifts/open:
+    post:
+      responses: {'201': {description: Shift opened}}
+  /v1/shifts/{shiftId}/close:
+    post:
+      parameters:
+        - in: path
+          name: shiftId
+          required: true
+          schema: {type: string, format: uuid}
+      responses: {'200': {description: Shift closed/reconciliation returned}}
+  /v1/sales:
+    post:
+      responses: {'201': {description: Sale created}}
+    get:
+      responses: {'200': {description: Sales list}}
+  /v1/sales/{saleId}:
+    get:
+      parameters:
+        - in: path
+          name: saleId
+          required: true
+          schema: {type: string, format: uuid}
+      responses: {'200': {description: Sale detail}}
+  /v1/payments:
+    post:
+      description: Idempotency-Key required for client retries.
+      responses: {'201': {description: Payment recorded}}
+  /v1/payments/{paymentId}/evidence/upload-url:
+    post:
+      responses: {'200': {description: Presigned upload URL}}
+  /v1/payments/{paymentId}/evidence/complete:
+    post:
+      responses: {'202': {description: Evidence accepted for processing}}
+  /v1/reconciliations/shifts/{shiftId}:
+    get:
+      responses: {'200': {description: Reconciliation detail}}
+  /v1/anomalies/{anomalyId}/resolve:
+    post:
+      responses: {'200': {description: Anomaly resolved}}
+components: {}

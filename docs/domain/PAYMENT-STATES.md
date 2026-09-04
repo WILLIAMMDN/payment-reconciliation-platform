@@ -1,0 +1,23 @@
+# Payment & Evidence States
+
+## Evidence status
+UPLOADED → PROCESSING → EXTRACTED | FAILED → REVIEWED
+
+## Payment verification status
+RECORDED
+ANALYZED
+CONSISTENT
+VERIFIED
+CONFIRMED
+REVIEW_REQUIRED
+SUSPICIOUS
+REJECTED
+REVERSED
+
+Regla: CONFIRMED exige fuente autoritativa financiera; OCR por sí solo nunca produce CONFIRMED.
+
+## Duplicate status
+NONE
+POSSIBLE_DUPLICATE
+CONFIRMED_DUPLICATE
+RESOLVED_NOT_DUPLICATE
