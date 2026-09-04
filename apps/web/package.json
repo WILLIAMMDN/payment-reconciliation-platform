@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@angular/animations": "^22.1.5",
     "@angular/cdk": "^22.1.5",
     "@angular/common": "^22.1.5",
     "@angular/compiler": "^22.1.5",

@@ -1,0 +1,131 @@
+.dashboard-container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--recon-space-3);
+  max-width: 1080px;
+}
+
+.page-intro {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--recon-space-2);
+}
+
+.intro-titles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--recon-space-0-5);
+}
+
+.intro-heading {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--recon-color-ink);
+  line-height: 1.2;
+}
+
+.intro-caption {
+  margin: 0;
+  font-size: 13px;
+  color: var(--recon-color-slate);
+}
+
+.status-tag {
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.cards-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--recon-space-2-5);
+}
+
+.recon-card {
+  border-radius: var(--recon-radius-md);
+  border-color: var(--recon-color-border);
+  box-shadow: var(--recon-shadow-sm);
+}
+
+.card-description {
+  margin: 0 0 var(--recon-space-2) 0;
+  font-size: 13px;
+  color: var(--recon-color-slate);
+  line-height: 1.5;
+}
+
+.checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--recon-space-1);
+}
+
+.checklist-item {
+  display: flex;
+  align-items: center;
+  gap: var(--recon-space-1-5);
+  padding: var(--recon-space-1) 0;
+  border-bottom: 1px solid var(--recon-color-canvas);
+  font-size: 13px;
+}
+
+.checklist-item:last-child {
+  border-bottom: none;
+}
+
+.check-icon {
+  color: var(--recon-color-success);
+  font-size: 16px;
+}
+
+.check-text {
+  flex: 1;
+  color: var(--recon-color-ink);
+  font-weight: 500;
+}
+
+.check-badge {
+  font-size: 11px;
+}
+
+.notice-card {
+  background-color: #f7faff;
+  border-color: #c9d8ff;
+}
+
+.notice-body {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--recon-space-1-5);
+}
+
+.notice-icon {
+  font-size: 20px;
+  color: var(--recon-color-primary);
+  margin-top: 2px;
+}
+
+.notice-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--recon-space-0-5);
+}
+
+.notice-heading {
+  margin: 0;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--recon-color-ink);
+}
+
+.notice-paragraph {
+  margin: 0;
+  font-size: 13px;
+  color: var(--recon-color-slate);
+  line-height: 1.5;
+}

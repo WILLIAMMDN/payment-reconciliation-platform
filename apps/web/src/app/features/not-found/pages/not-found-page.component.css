@@ -1,0 +1,16 @@
+.not-found-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  padding: var(--recon-space-4);
+}
+
+.return-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--recon-touch-target-min);
+  border-radius: var(--recon-radius-md);
+  font-weight: 600;
+}
