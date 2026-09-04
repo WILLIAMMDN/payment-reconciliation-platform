@@ -1,19 +1,23 @@
 # ==============================================================================
 # GitHub CODEOWNERS
 # Operating model: Coordinator (Architect), Antigravity (Frontend), Codex (Backend)
+#
+# NOTA: Los handles reales de GitHub deben especificarse una vez autenticado
+# el repositorio remoto y definidos los miembros de la organización.
+# No utilizar handles ficticios o que no pertenezcan al proyecto.
 # ==============================================================================
 
-# Global fallback
-* @admin
+# Asignación global por defecto (descomentar y definir al vincular organización):
+# * @<github-owner>
 
-# Frontend lane (Antigravity primary)
-/apps/web/ @antigravity
-/packages/design-tokens/ @antigravity
+# Frontend lane (Antigravity):
+# /apps/web/ @<frontend-maintainer>
+# /packages/design-tokens/ @<frontend-maintainer>
 
-# Backend & domain lane (Codex primary)
-/apps/api/ @codex
-/apps/worker/ @codex
+# Backend & domain lane (Codex):
+# /apps/api/ @<backend-maintainer>
+# /apps/worker/ @<backend-maintainer>
 
-# Engineering documentation & task contracts
-/docs/ @architect
-/.agent/ @architect
+# Engineering documentation & task contracts:
+# /docs/ @<architect-maintainer>
+# /.agent/ @<architect-maintainer>

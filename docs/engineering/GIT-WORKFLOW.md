@@ -30,12 +30,29 @@ Naming:
 ## Agent isolation
 If both agents work simultaneously on the same machine, use Git worktrees or separate clones. Never let two agents edit the same working tree concurrently.
 
-Recommended:
+Recommended layout:
 ```text
 project-main/
 project-antigravity/
 project-codex/
 ```
+
+### Worktree operational procedure
+When a task branch starts:
+```bash
+# Create Antigravity worktree with dedicated branch:
+git worktree add ../project-antigravity -b feat/ag-<task-id>-<slug> main
+
+# Create Codex worktree with dedicated branch:
+git worktree add ../project-codex -b feat/cx-<task-id>-<slug> main
+
+# List active worktrees:
+git worktree list
+
+# Remove worktree once task branch is merged:
+git worktree remove ../project-antigravity
+```
+
 
 ## Commits
 Use Conventional Commits. Each commit should represent one coherent change. Agents may make multiple commits within one task if each is independently coherent.
