@@ -5,7 +5,10 @@
   "packageManager": "pnpm@10.5.2",
   "description": "Financial SaaS platform for sales, payments, evidence, reconciliation and cash closing",
   "scripts": {
+    "build:web": "pnpm --filter web build",
+    "test:web": "pnpm --filter web test",
+    "typecheck:web": "pnpm --filter web typecheck",
     "lint": "echo \"Root lint script placeholder - configured per app in future tasks\"",
-    "test": "echo \"Root test script placeholder - configured per app in future tasks\""
+    "test": "pnpm --filter web test"
   }
 }
