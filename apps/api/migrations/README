@@ -1,0 +1,4 @@
+Single-database Alembic migration environment for recon-api.
+
+Product tables remain owned by their future domain modules. Import module-owned
+SQLAlchemy models in env.py only when those modules are implemented.

@@ -14,8 +14,9 @@ class HealthResponse(BaseModel):
 
 
 class ReadinessResponse(BaseModel):
-    """Readiness response for currently configured dependencies."""
+    """Readiness response for required application dependencies."""
 
     model_config = ConfigDict(extra="forbid")
 
-    status: Literal["ready"] = "ready"
+    status: Literal["ready", "not_ready"] = "ready"
+    database: Literal["available", "unavailable"] = "available"

@@ -4,9 +4,12 @@ version = "0.1.0"
 description = "API platform for the payment reconciliation SaaS"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic==1.19.1",
+    "asyncpg==0.31.0",
     "fastapi==0.141.1",
     "pydantic==2.13.5",
     "pydantic-settings==2.15.0",
+    "sqlalchemy==2.0.52",
     "uvicorn==0.52.4",
 ]
 
@@ -24,6 +27,9 @@ dev = [
 
 [tool.pytest.ini_options]
 addopts = ["--strict-config", "--strict-markers"]
+markers = [
+    "integration: requires the local PostgreSQL service and RUN_DATABASE_INTEGRATION_TESTS=1",
+]
 testpaths = ["tests"]
 
 [tool.mypy]
@@ -44,3 +50,4 @@ select = ["B", "E", "F", "I", "RUF", "S", "SIM", "UP"]
 "tests/test_errors.py" = ["RUF029"]
 "tests/test_request_id.py" = ["RUF029"]
 "tests/**/*.py" = ["S101"]
+"tests/integration/test_migrations.py" = ["S608"]
