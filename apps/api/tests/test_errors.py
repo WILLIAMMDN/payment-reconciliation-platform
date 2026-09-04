@@ -1,10 +1,8 @@
 """HTTP error boundary tests."""
 
-import asyncio
-
-import httpx2
 import pytest
 from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from recon_api.core.errors.exceptions import ApplicationError
 from recon_api.core.errors.handlers import application_error_handler, register_error_handlers
@@ -14,7 +12,10 @@ from recon_api.core.logging.request_id import RequestIdMiddleware
 _SENSITIVE_INTERNAL_MESSAGE = "token=must-never-reach-the-client"
 
 
-async def _request_error() -> httpx2.Response:
+def test_application_error_is_translated_without_sensitive_detail(
+    app: FastAPI,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     test_app = FastAPI()
     register_error_handlers(test_app)
     test_app.add_middleware(RequestIdMiddleware)
@@ -26,19 +27,13 @@ async def _request_error() -> httpx2.Response:
             message=_SENSITIVE_INTERNAL_MESSAGE,
         )
 
-    transport = httpx2.ASGITransport(app=test_app)
-    async with httpx2.AsyncClient(transport=transport, base_url="http://test") as client:
-        return await client.get(
-            "/test/error",
-            headers={"X-Request-ID": "error-test-1234"},
-        )
+    client = TestClient(test_app)
+    response = client.get(
+        "/test/error",
+        headers={"X-Request-ID": "error-test-1234"},
+    )
+    client.close()
 
-
-def test_application_error_is_translated_without_sensitive_detail(
-    app: FastAPI,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    response = asyncio.run(_request_error())
     problem = ProblemDetail.model_validate(response.json())
 
     assert app.exception_handlers[ApplicationError] is application_error_handler

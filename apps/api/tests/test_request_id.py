@@ -1,10 +1,9 @@
 """Request correlation policy tests."""
 
-import asyncio
 from uuid import UUID
 
-import httpx2
 from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
 from recon_api.core.logging.request_id import get_request_id
 
@@ -16,42 +15,31 @@ def _add_context_probe(app: FastAPI) -> None:
     app.add_api_route("/test/request-context", request_context)
 
 
-async def _get(
+def test_valid_incoming_request_id_is_reused_and_bound_to_context(
     app: FastAPI,
-    path: str,
-    *,
-    headers: dict[str, str] | None = None,
-) -> httpx2.Response:
-    transport = httpx2.ASGITransport(app=app)
-    async with httpx2.AsyncClient(transport=transport, base_url="http://test") as client:
-        return await client.get(path, headers=headers)
-
-
-def test_valid_incoming_request_id_is_reused_and_bound_to_context(app: FastAPI) -> None:
+    client: TestClient,
+) -> None:
     _add_context_probe(app)
     incoming_request_id = "client-request-1234"
 
-    response = asyncio.run(
-        _get(
-            app,
-            "/test/request-context",
-            headers={"X-Request-ID": incoming_request_id},
-        )
+    response = client.get(
+        "/test/request-context",
+        headers={"X-Request-ID": incoming_request_id},
     )
 
     assert response.headers["X-Request-ID"] == incoming_request_id
     assert response.json() == {"request_id": incoming_request_id}
 
 
-def test_invalid_incoming_request_id_is_replaced_with_opaque_id(app: FastAPI) -> None:
+def test_invalid_incoming_request_id_is_replaced_with_opaque_id(
+    app: FastAPI,
+    client: TestClient,
+) -> None:
     _add_context_probe(app)
 
-    response = asyncio.run(
-        _get(
-            app,
-            "/test/request-context",
-            headers={"X-Request-ID": "contains spaces and is invalid"},
-        )
+    response = client.get(
+        "/test/request-context",
+        headers={"X-Request-ID": "contains spaces and is invalid"},
     )
 
     generated_request_id = response.headers["X-Request-ID"]
@@ -59,7 +47,7 @@ def test_invalid_incoming_request_id_is_replaced_with_opaque_id(app: FastAPI) ->
     assert response.json() == {"request_id": generated_request_id}
 
 
-def test_request_without_incoming_id_receives_generated_id(app: FastAPI) -> None:
-    response = asyncio.run(_get(app, "/health"))
+def test_request_without_incoming_id_receives_generated_id(client: TestClient) -> None:
+    response = client.get("/health")
 
     assert UUID(response.headers["X-Request-ID"]).hex == response.headers["X-Request-ID"]
