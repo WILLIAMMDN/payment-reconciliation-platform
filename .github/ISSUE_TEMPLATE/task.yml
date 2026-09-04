@@ -1,0 +1,25 @@
+name: Task Issue
+description: Track an engineering task or feature slice
+labels: ["task"]
+body:
+  - type: input
+    id: task_id
+    attributes:
+      label: Task ID
+      description: Identifier from roadmap or agent task (e.g. S0-02, FOUNDATION-002)
+    validations:
+      required: true
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objective
+      description: What this task accomplishes
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance_criteria
+    attributes:
+      label: Acceptance Criteria
+      description: Specific acceptance conditions
+    validations:
+      required: true

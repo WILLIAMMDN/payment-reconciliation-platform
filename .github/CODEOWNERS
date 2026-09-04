@@ -1,0 +1,19 @@
+# ==============================================================================
+# GitHub CODEOWNERS
+# Operating model: Coordinator (Architect), Antigravity (Frontend), Codex (Backend)
+# ==============================================================================
+
+# Global fallback
+* @admin
+
+# Frontend lane (Antigravity primary)
+/apps/web/ @antigravity
+/packages/design-tokens/ @antigravity
+
+# Backend & domain lane (Codex primary)
+/apps/api/ @codex
+/apps/worker/ @codex
+
+# Engineering documentation & task contracts
+/docs/ @architect
+/.agent/ @architect

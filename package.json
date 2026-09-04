@@ -1,0 +1,11 @@
+{
+  "name": "recon-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.5.2",
+  "description": "Financial SaaS platform for sales, payments, evidence, reconciliation and cash closing",
+  "scripts": {
+    "lint": "echo \"Root lint script placeholder - configured per app in future tasks\"",
+    "test": "echo \"Root test script placeholder - configured per app in future tasks\""
+  }
+}
