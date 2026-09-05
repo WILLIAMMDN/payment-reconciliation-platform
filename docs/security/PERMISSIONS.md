@@ -1,0 +1,125 @@
+# Canonical Permission Matrix & Access Control Specification
+
+Status: Frozen by **AUTHZ-001** for MVP operations and future financial slices (`FIN-001`, `FIN-002`).
+
+This document defines the formal authorization policy, role definitions, permission matrix, operational enforcement, and denial semantics for the platform.
+
+---
+
+## 1. Roles
+
+The platform models multi-tenant authorization through explicit business memberships. Within any business, an authenticated user holds exactly one active role:
+
+| Role | Definition | Intended Actor |
+| :--- | :--- | :--- |
+| `OWNER` | Full operational, financial, and governance authority over the business. Sole operator in *"Trabajo solo"* or business owner in *"Tengo equipo"*. | Business owner, proprietor, sole trader. |
+| `ADMIN` | Administrative, supervisory, and operational management within the business. Can configure infrastructure (branches, registers) and supervise/audit operations. | General manager, store supervisor, head administrator. |
+| `WORKER` | Frontline operational execution under the principle of least privilege. Limited to daily register operation, shift execution, and cashier duties. | Cashier, sales clerk, store associate. |
+
+---
+
+## 2. Core Principles
+
+1. **Principle of Least Privilege**: Frontline workers (`WORKER`) receive only permissions required for cashier duties. Infrastructure configuration, movement reversal, and financial audit logs are restricted to management.
+2. **Separation of Duties**: Operational cash corrections (such as movement reversals) require supervisory authorization (`ADMIN` or `OWNER`) to eliminate unauthorized drawer alterations and fraud vectors.
+3. **Multi-Tenant Business Isolation**: Authorization is strictly evaluated within the active validated `BusinessContext`. Privileges in Business A never grant access to Business B.
+4. **Autonomous Solo Operator (*"Trabajo solo"*)**: An `OWNER` can execute every operational and financial capability directly. The platform never requires an artificial `WORKER` account to run daily sales or shifts.
+5. **Team Delegation (*"Tengo equipo"*)**: In multi-user stores, `WORKER` users independently open shifts, record sales, take cash payments, record authorized operational movements, and close their own shifts without administrative bottlenecking.
+
+---
+
+## 3. Canonical RBAC Matrix
+
+Allowed values:
+- `ALLOW`: Permitted unconditionally within the validated business context.
+- `DENY`: Strictly forbidden for this role.
+- `CONDITIONAL`: Permitted only when specific operational/domain invariants are satisfied (detailed below).
+
+| ACTION | OWNER | ADMIN | WORKER | RATIONALE |
+| :--- | :---: | :---: | :---: | :--- |
+| **Operational Actions (Enforced v1)** | | | | |
+| `create_branch` | `ALLOW` | `ALLOW` | `DENY` | Establishing physical branch locations is an administrative/ownership governance task. Frontline workers must not create branches. |
+| `view_branch` | `ALLOW` | `ALLOW` | `ALLOW` | All business members require visibility of branches to operate registers and verify location context. |
+| `create_register` | `ALLOW` | `ALLOW` | `DENY` | Provisioning points of sale and cash drawers is an administrative setup task. Workers must not create registers. |
+| `view_register` | `ALLOW` | `ALLOW` | `ALLOW` | Cashiers and managers need to view registers to monitor operational state, select drawers, and open shifts. |
+| `open_shift` | `ALLOW` | `ALLOW` | `ALLOW` | Cashiers open shifts as part of daily operations. Owners and admins can also open shifts (*"Trabajo solo"* or shift coverage). |
+| `view_shift` | `ALLOW` | `ALLOW` | `ALLOW` | All roles need visibility into shift state (e.g., active shift on register) to operate and supervise. |
+| **Future Financial Actions (Frozen for FIN-001 / FIN-002)** | | | | |
+| `create_sale` | `ALLOW` | `ALLOW` | `ALLOW` | Recording commercial sales obligations is a core cashier activity, also executable by owners/admins. |
+| `create_cash_payment` | `ALLOW` | `ALLOW` | `ALLOW` | Receiving physical cash and recording payment tender is performed at the point of sale. |
+| `create_cash_movement` | `ALLOW` | `ALLOW` | `CONDITIONAL` | **Condition**: In *"Tengo equipo"*, allowed only for routine movements (`CASH_IN`, `PAYOUT`, `CASH_DROP`) on an active shift operated by the worker, with a mandatory reason. `REVERSAL` is strictly prohibited under this action. Owners/Admins may record movements on any open shift in the business. |
+| `reverse_cash_movement` | `ALLOW` | `ALLOW` | `DENY` | Reversals negate previous cash movements. Separation of duties requires supervisor (`ADMIN`) or `OWNER` authorization to prevent drawer fraud. |
+| `declare_observed_cash` | `ALLOW` | `ALLOW` | `CONDITIONAL` | **Condition**: In *"Tengo equipo"*, workers declare physical cash count only for the shift they operated upon closing. Owners and Admins can declare observed cash for any shift. |
+| `close_shift` | `ALLOW` | `ALLOW` | `CONDITIONAL` | **Condition**: Workers may close only the shift they opened/operated, provided counted cash is declared atomically as required by `FIN-SPEC-001`. Owners and admins may close any shift. |
+| `view_financial_audit` | `ALLOW` | `ALLOW` | `DENY` | Audit logs contain sensitive before/after transaction snapshots, actor history, and discrepancy details. Principle of least privilege restricts access to management. |
+
+---
+
+## 4. Operational Contexts
+
+### 4.1 "Trabajo solo" (Solo Owner Operator)
+- Single actor holding `OWNER` membership.
+- Operates branches, registers, shifts, sales, payments, movements, and closing without restrictions.
+- Can reverse mistaken movements, view financial audit trails, and declare closing cash directly.
+- **Invariant**: No secondary or artificial user creation is required.
+
+### 4.2 "Tengo equipo" (Team Operations)
+- **Store Associate (`WORKER`)**:
+  - Views branch and register list.
+  - Opens own shift with physical opening cash.
+  - Records sales and cash payments.
+  - Drops excess cash to the safe (`CASH_DROP`) or records urgent store supply payout (`PAYOUT`) with reason.
+  - Counts cash and closes own shift at end of day.
+  - Cannot create registers, reverse past movements, or inspect sensitive audit logs.
+- **Supervisor / Manager (`ADMIN`)**:
+  - Configures branches and registers.
+  - Authorizes and performs compensating reversals for erroneous movements.
+  - Closes abandoned or disputed shifts if necessary.
+  - Reviews financial audit trails and cash discrepancy reports.
+- **Owner (`OWNER`)**:
+  - Master authority over all branches, personnel roles, audit logs, and reconciliations.
+
+---
+
+## 5. Denial Semantics & Boundary Errors
+
+The platform strictly differentiates three access failure layers to preserve security and multi-tenant isolation:
+
+```text
+Request
+  │
+  ├─ 1. Identity & Membership Gate (get_business_context)
+  │      User has NO membership in requested business?
+  │      ──> HTTP 403 Forbidden [application_code: "business_access_denied"]
+  │
+  ├─ 2. Permission Gate (RequirePermission)
+  │      User has membership, but role lacks required action?
+  │      ──> HTTP 403 Forbidden [application_code: "permission_denied"]
+  │
+  └─ 3. Domain Entity Scoping Gate (use_cases / queries)
+         Entity ID does not exist within validated business?
+         ──> HTTP 404 Not Found [application_code: "*_not_found"]
+```
+
+### Critical Rules:
+1. **Never leak resource existence across tenants**: If User B (Business B) queries a branch ID belonging to Business A, the response must be `HTTP 404 Not Found` (`branch_not_found`), **never** `403 Forbidden`.
+2. **Missing Membership vs Insufficient Permission**:
+   - Lack of tenant membership yields `HTTP 403` with `application_code: "business_access_denied"`.
+   - Valid membership with insufficient role permissions yields `HTTP 403` with `application_code: "permission_denied"`.
+
+---
+
+## 6. BusinessContext and RBAC Implementation Architecture
+
+Authorization is centralized and decoupled from router handlers:
+
+1. **Domain Permission Enum** (`recon_api.modules.businesses.domain.permissions.Permission`):
+   Codifies all 13 canonical operational and financial permissions.
+2. **Policy Evaluator** (`recon_api.modules.businesses.domain.permissions.AuthorizationPolicy`):
+   Contains the canonical `ROLE_PERMISSIONS` dictionary and `has_permission(role, permission)` logic.
+3. **Reusable FastAPI Dependency** (`recon_api.modules.businesses.presentation.dependencies.RequirePermission`):
+   Callable dependency class taking a `Permission` and resolving `get_business_context`. Routers declare:
+   ```python
+   context: Annotated[BusinessContext, Depends(require_permission(Permission.CREATE_BRANCH))]
+   ```
+4. **No Router Logic Leaks**: Routers never inspect `context.membership.role` directly using `if/else` statements.

@@ -426,21 +426,19 @@ is the contract after FIN-SPEC-001.
 | Close concurrency | `DOCUMENTED_BUT_AMBIGUOUS` | roadmap invariant, PostgreSQL ADR | Shift row lock + one transaction + unique close constraint | Deterministic ordering with current architecture | no | no |
 | Append-only | `DOCUMENTED_BUT_AMBIGUOUS` | AGENTS, DB conventions | Sale/Movement/Close immutable; AuditEvent append-only; operational controls classified separately | Avoids over-declaring entire DB append-only | no | no |
 | Audit events | `DOCUMENTED_BUT_AMBIGUOUS` | Domain, schema, VS01 | Audit successful create/reverse/close actions atomically | Covers committed critical mutations | no | no |
-| Actor authorization | `UNDEFINED` | membership roles only | Remains open; actor is server-derived but permitted roles are not inferred | Authorization ambiguity must stop implementation | **yes** | **yes** |
+| Actor authorization | `FROZEN` | AUTHZ-001, PERMISSIONS | Canonical matrix frozen for `OWNER`, `ADMIN`, `WORKER` in `docs/security/PERMISSIONS.md` | Explicit least privilege and solo/team support | no | no |
 
 ## Open questions
 
 ### Blocking before FIN-001
 
-1. Which membership roles may create a Sale, create a CashMovement, and reverse a
-   CashMovement? The reviewed sources name `OWNER`, `ADMIN`, and `WORKER` but do
-   not define a permission matrix. CORE-002 or a product/security contract must
-   answer this before endpoints are exposed.
+1. **RESOLVED by AUTHZ-001**: Role permissions for creating Sales, creating CashMovements,
+   and reversing CashMovements are frozen in `docs/security/PERMISSIONS.md`.
 
 ### Blocking before FIN-002
 
-1. Which membership roles may submit observed cash and close a Shift? The closing
-   actor must be server-derived, but the allowed role set is undefined.
+1. **RESOLVED by AUTHZ-001**: Role permissions for submitting observed cash and closing a
+   Shift are frozen in `docs/security/PERMISSIONS.md`.
 2. FIN-002 may consume cash sales only after the cash Payment + allocation write
    contract exists. This specification freezes the boundary, not the Payment
    lifecycle or implementation.

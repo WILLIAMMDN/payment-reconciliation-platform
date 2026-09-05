@@ -10,7 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from recon_api.core.database.dependencies import get_database_session
 from recon_api.core.errors.exceptions import ApplicationError
 from recon_api.modules.businesses.domain.entities import BusinessContext
-from recon_api.modules.businesses.presentation.dependencies import get_business_context
+from recon_api.modules.businesses.domain.permissions import Permission
+from recon_api.modules.businesses.presentation.dependencies import require_permission
 from recon_api.modules.shifts.application.use_cases import (
     GetCurrentShift,
     GetShift,
@@ -30,7 +31,7 @@ router = APIRouter(prefix="/shifts", tags=["shifts"])
 )
 async def open_shift(
     payload: OpenShiftRequest,
-    context: Annotated[BusinessContext, Depends(get_business_context)],
+    context: Annotated[BusinessContext, Depends(require_permission(Permission.OPEN_SHIFT))],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> ShiftRead:
     """Open a new shift on a register belonging to the active business."""
@@ -52,7 +53,7 @@ async def open_shift(
 )
 async def get_current_shift(
     register_id: Annotated[UUID, Query(description="The register ID")],
-    context: Annotated[BusinessContext, Depends(get_business_context)],
+    context: Annotated[BusinessContext, Depends(require_permission(Permission.VIEW_SHIFT))],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> ShiftRead:
     """Retrieve the currently open shift for a given register in the active business."""
@@ -79,7 +80,7 @@ async def get_current_shift(
 )
 async def get_shift(
     shift_id: UUID,
-    context: Annotated[BusinessContext, Depends(get_business_context)],
+    context: Annotated[BusinessContext, Depends(require_permission(Permission.VIEW_SHIFT))],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> ShiftRead:
     """Retrieve a shift by ID within the active business context."""

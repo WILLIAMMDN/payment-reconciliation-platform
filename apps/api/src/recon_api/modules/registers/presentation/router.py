@@ -8,7 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recon_api.core.database.dependencies import get_database_session
 from recon_api.modules.businesses.domain.entities import BusinessContext
-from recon_api.modules.businesses.presentation.dependencies import get_business_context
+from recon_api.modules.businesses.domain.permissions import Permission
+from recon_api.modules.businesses.presentation.dependencies import require_permission
 from recon_api.modules.registers.application.use_cases import (
     CreateRegister,
     GetRegister,
@@ -28,7 +29,7 @@ router = APIRouter(prefix="/registers", tags=["registers"])
 )
 async def create_register(
     payload: RegisterCreate,
-    context: Annotated[BusinessContext, Depends(get_business_context)],
+    context: Annotated[BusinessContext, Depends(require_permission(Permission.CREATE_REGISTER))],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> RegisterRead:
     """Create a new register associated with a branch in the active business."""
@@ -49,7 +50,7 @@ async def create_register(
     summary="List registers",
 )
 async def list_registers(
-    context: Annotated[BusinessContext, Depends(get_business_context)],
+    context: Annotated[BusinessContext, Depends(require_permission(Permission.VIEW_REGISTER))],
     session: Annotated[AsyncSession, Depends(get_database_session)],
     branch_id: Annotated[UUID | None, Query(description="Filter by branch ID")] = None,
 ) -> list[RegisterRead]:
@@ -70,7 +71,7 @@ async def list_registers(
 )
 async def get_register(
     register_id: UUID,
-    context: Annotated[BusinessContext, Depends(get_business_context)],
+    context: Annotated[BusinessContext, Depends(require_permission(Permission.VIEW_REGISTER))],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> RegisterRead:
     """Retrieve a register by ID within the active business context."""

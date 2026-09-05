@@ -11,7 +11,8 @@ from recon_api.modules.branches.application.use_cases import CreateBranch, GetBr
 from recon_api.modules.branches.infrastructure.repositories import SqlAlchemyBranchRepository
 from recon_api.modules.branches.presentation.schemas import BranchCreate, BranchRead
 from recon_api.modules.businesses.domain.entities import BusinessContext
-from recon_api.modules.businesses.presentation.dependencies import get_business_context
+from recon_api.modules.businesses.domain.permissions import Permission
+from recon_api.modules.businesses.presentation.dependencies import require_permission
 
 router = APIRouter(prefix="/branches", tags=["branches"])
 
@@ -24,7 +25,7 @@ router = APIRouter(prefix="/branches", tags=["branches"])
 )
 async def create_branch(
     payload: BranchCreate,
-    context: Annotated[BusinessContext, Depends(get_business_context)],
+    context: Annotated[BusinessContext, Depends(require_permission(Permission.CREATE_BRANCH))],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> BranchRead:
     """Create a new branch scoped to the active business context."""
@@ -44,7 +45,7 @@ async def create_branch(
     summary="List branches",
 )
 async def list_branches(
-    context: Annotated[BusinessContext, Depends(get_business_context)],
+    context: Annotated[BusinessContext, Depends(require_permission(Permission.VIEW_BRANCH))],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> list[BranchRead]:
     """List all branches visible to the active business."""
@@ -63,7 +64,7 @@ async def list_branches(
 )
 async def get_branch(
     branch_id: UUID,
-    context: Annotated[BusinessContext, Depends(get_business_context)],
+    context: Annotated[BusinessContext, Depends(require_permission(Permission.VIEW_BRANCH))],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> BranchRead:
     """Retrieve a branch by ID within the active business context."""
