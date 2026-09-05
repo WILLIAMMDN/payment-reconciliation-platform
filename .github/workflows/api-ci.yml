@@ -17,6 +17,23 @@ jobs:
   api-ci:
     name: API Quality Gates
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: recon_db
+          POSTGRES_USER: recon_user
+          POSTGRES_PASSWORD: recon_dev_password_change_me
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U recon_user -d recon_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://recon_user:recon_dev_password_change_me@localhost:5432/recon_db
+      RUN_DATABASE_INTEGRATION_TESTS: 1
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -36,6 +53,9 @@ jobs:
 
       - name: Verify lockfile integrity
         run: uv lock --check
+
+      - name: Run Alembic migrations
+        run: uv run --package recon-api alembic --config apps/api/alembic.ini upgrade head
 
       - name: Run pytest
         run: uv run --package recon-api pytest apps/api/tests
