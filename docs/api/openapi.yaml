@@ -11,14 +11,73 @@ paths:
     get:
       responses:
         '200': {description: Current membership-validated business profile}
-  /v1/registers:
+  /api/v1/branches:
     get:
-      responses: {'200': {description: List registers}}
+      responses:
+        '200': {description: List branches belonging to the active business}
     post:
-      responses: {'201': {description: Register created}}
-  /v1/shifts/open:
+      responses:
+        '201': {description: Branch created}
+  /api/v1/branches/{branchId}:
+    get:
+      parameters:
+        - in: path
+          name: branchId
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200': {description: Branch detail}
+        '404': {description: Branch not found}
+  /api/v1/registers:
+    get:
+      parameters:
+        - in: query
+          name: branch_id
+          required: false
+          schema: {type: string, format: uuid}
+      responses:
+        '200': {description: List registers belonging to the active business}
     post:
-      responses: {'201': {description: Shift opened}}
+      responses:
+        '201': {description: Register created}
+        '404': {description: Branch not found in business}
+        '409': {description: Register code already exists}
+  /api/v1/registers/{registerId}:
+    get:
+      parameters:
+        - in: path
+          name: registerId
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200': {description: Register detail}
+        '404': {description: Register not found}
+  /api/v1/shifts/open:
+    post:
+      responses:
+        '201': {description: Shift opened}
+        '404': {description: Register not found in business}
+        '409': {description: Active shift already exists on register}
+  /api/v1/shifts/current:
+    get:
+      parameters:
+        - in: query
+          name: register_id
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200': {description: Currently open shift}
+        '404': {description: Active shift not found}
+  /api/v1/shifts/{shiftId}:
+    get:
+      parameters:
+        - in: path
+          name: shiftId
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200': {description: Shift detail}
+        '404': {description: Shift not found}
   /v1/shifts/{shiftId}/close:
     post:
       parameters:

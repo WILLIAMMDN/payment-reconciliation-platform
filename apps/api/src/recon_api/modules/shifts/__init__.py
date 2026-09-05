@@ -1,0 +1,1 @@
+"""Shifts operational module."""

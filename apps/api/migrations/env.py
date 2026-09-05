@@ -9,8 +9,11 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from recon_api.core.config.settings import get_settings
 from recon_api.core.database.base import Base
+from recon_api.modules.branches.infrastructure.models import BranchRecord
 from recon_api.modules.businesses.infrastructure.models import BusinessRecord, MembershipRecord
 from recon_api.modules.identity_access.infrastructure.models import UserRecord
+from recon_api.modules.registers.infrastructure.models import RegisterRecord
+from recon_api.modules.shifts.infrastructure.models import ShiftRecord
 
 config = context.config
 
@@ -18,7 +21,14 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 target_metadata = Base.metadata
-_MAPPED_MODELS = (BusinessRecord, MembershipRecord, UserRecord)
+_MAPPED_MODELS = (
+    BusinessRecord,
+    MembershipRecord,
+    UserRecord,
+    BranchRecord,
+    RegisterRecord,
+    ShiftRecord,
+)
 
 
 def _database_url() -> str:

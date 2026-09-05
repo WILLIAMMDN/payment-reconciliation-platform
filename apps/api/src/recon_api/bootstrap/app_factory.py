@@ -10,11 +10,14 @@ from recon_api.core.database.boundary import Database
 from recon_api.core.errors.handlers import register_error_handlers
 from recon_api.core.logging.configuration import configure_logging
 from recon_api.core.logging.request_id import RequestIdMiddleware
+from recon_api.modules.branches.presentation.router import router as branches_router
 from recon_api.modules.businesses.presentation.router import router as businesses_router
 from recon_api.modules.identity_access.infrastructure.development_identity import (
     DevelopmentIdentityProvider,
 )
 from recon_api.modules.platform.presentation.router import router as platform_router
+from recon_api.modules.registers.presentation.router import router as registers_router
+from recon_api.modules.shifts.presentation.router import router as shifts_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -55,5 +58,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(platform_router)
     app.include_router(businesses_router, prefix=resolved_settings.api_prefix)
+    app.include_router(branches_router, prefix=resolved_settings.api_prefix)
+    app.include_router(registers_router, prefix=resolved_settings.api_prefix)
+    app.include_router(shifts_router, prefix=resolved_settings.api_prefix)
 
     return app
