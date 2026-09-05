@@ -1,118 +1,608 @@
 openapi: 3.1.0
 info:
-  title: Conciliacion API
+  title: Payment Reconciliation API
   version: 0.1.0
+  description: |
+    Documented public surface implemented by the FastAPI application at the
+    API-CONTRACT-001 baseline. Financial target endpoints are intentionally not
+    included here; see `docs/api/FINANCIAL-API-CONTRACT.md`.
+x-document-state: IMPLEMENTED
 paths:
   /health:
     get:
+      tags: [platform]
+      operationId: health_health_get
+      summary: Report process liveness
       responses:
-        '200': {description: OK}
+        '200':
+          description: The API process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /ready:
+    get:
+      tags: [platform]
+      operationId: readiness_ready_get
+      summary: Report application readiness
+      responses:
+        '200':
+          description: Required dependencies are available.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadinessResponse'
+        '503':
+          description: A required dependency is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadinessResponse'
   /api/v1/businesses/current:
     get:
+      tags: [businesses]
+      operationId: current_business_api_v1_businesses_current_get
+      summary: Get the membership-validated active business
+      parameters:
+        - $ref: '#/components/parameters/XBusinessId'
       responses:
-        '200': {description: Current membership-validated business profile}
+        '200':
+          description: Active business profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentBusinessResponse'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/BusinessAccessDenied'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /api/v1/branches:
-    get:
-      responses:
-        '200': {description: List branches belonging to the active business}
     post:
-      responses:
-        '201': {description: Branch created}
-  /api/v1/branches/{branchId}:
-    get:
+      tags: [branches]
+      operationId: create_branch_api_v1_branches_post
+      summary: Create a branch
       parameters:
-        - in: path
-          name: branchId
-          required: true
-          schema: {type: string, format: uuid}
+        - $ref: '#/components/parameters/XBusinessId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BranchCreate'
       responses:
-        '200': {description: Branch detail}
-        '404': {description: Branch not found}
+        '201':
+          description: Branch created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchRead'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/BusinessAccessDenied'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    get:
+      tags: [branches]
+      operationId: list_branches_api_v1_branches_get
+      summary: List branches in the active business
+      parameters:
+        - $ref: '#/components/parameters/XBusinessId'
+      responses:
+        '200':
+          description: Branches visible in the active business.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BranchRead'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/BusinessAccessDenied'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/branches/{branch_id}:
+    get:
+      tags: [branches]
+      operationId: get_branch_api_v1_branches__branch_id__get
+      summary: Get a branch in the active business
+      parameters:
+        - $ref: '#/components/parameters/BranchId'
+        - $ref: '#/components/parameters/XBusinessId'
+      responses:
+        '200':
+          description: Branch detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchRead'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/BusinessAccessDenied'
+        '404':
+          $ref: '#/components/responses/BranchNotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /api/v1/registers:
-    get:
+    post:
+      tags: [registers]
+      operationId: create_register_api_v1_registers_post
+      summary: Create a register
       parameters:
+        - $ref: '#/components/parameters/XBusinessId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterCreate'
+      responses:
+        '201':
+          description: Register created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterRead'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/BusinessAccessDenied'
+        '404':
+          $ref: '#/components/responses/BranchNotFound'
+        '409':
+          $ref: '#/components/responses/RegisterCodeConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    get:
+      tags: [registers]
+      operationId: list_registers_api_v1_registers_get
+      summary: List registers in the active business
+      parameters:
+        - $ref: '#/components/parameters/XBusinessId'
         - in: query
           name: branch_id
           required: false
-          schema: {type: string, format: uuid}
+          description: Filter by branch ID.
+          schema:
+            type: string
+            format: uuid
       responses:
-        '200': {description: List registers belonging to the active business}
-    post:
-      responses:
-        '201': {description: Register created}
-        '404': {description: Branch not found in business}
-        '409': {description: Register code already exists}
-  /api/v1/registers/{registerId}:
+        '200':
+          description: Registers visible in the active business.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RegisterRead'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/BusinessAccessDenied'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/registers/{register_id}:
     get:
+      tags: [registers]
+      operationId: get_register_api_v1_registers__register_id__get
+      summary: Get a register in the active business
       parameters:
-        - in: path
-          name: registerId
-          required: true
-          schema: {type: string, format: uuid}
+        - $ref: '#/components/parameters/RegisterId'
+        - $ref: '#/components/parameters/XBusinessId'
       responses:
-        '200': {description: Register detail}
-        '404': {description: Register not found}
+        '200':
+          description: Register detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterRead'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/BusinessAccessDenied'
+        '404':
+          $ref: '#/components/responses/RegisterNotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /api/v1/shifts/open:
     post:
+      tags: [shifts]
+      operationId: open_shift_api_v1_shifts_open_post
+      summary: Open a shift on a register
+      description: |
+        Opens a shift in the active business. `opening_cash` is advertised only
+        as an exact decimal string. The current runtime also accepts a JSON
+        number through Pydantic Decimal coercion; that broader behavior is a
+        known implementation deviation and is not part of the public contract.
+      parameters:
+        - $ref: '#/components/parameters/XBusinessId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpenShiftRequest'
       responses:
-        '201': {description: Shift opened}
-        '404': {description: Register not found in business}
-        '409': {description: Active shift already exists on register}
+        '201':
+          description: Shift opened.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftRead'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/BusinessAccessDenied'
+        '404':
+          $ref: '#/components/responses/RegisterNotFound'
+        '409':
+          $ref: '#/components/responses/ActiveShiftConflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
   /api/v1/shifts/current:
     get:
+      tags: [shifts]
+      operationId: get_current_shift_api_v1_shifts_current_get
+      summary: Get the open shift for a register
       parameters:
+        - $ref: '#/components/parameters/XBusinessId'
         - in: query
           name: register_id
           required: true
-          schema: {type: string, format: uuid}
+          description: Register whose current shift is requested.
+          schema:
+            type: string
+            format: uuid
       responses:
-        '200': {description: Currently open shift}
-        '404': {description: Active shift not found}
-  /api/v1/shifts/{shiftId}:
+        '200':
+          description: Currently open shift.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftRead'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/BusinessAccessDenied'
+        '404':
+          $ref: '#/components/responses/ActiveShiftNotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/v1/shifts/{shift_id}:
     get:
+      tags: [shifts]
+      operationId: get_shift_api_v1_shifts__shift_id__get
+      summary: Get a shift in the active business
       parameters:
-        - in: path
-          name: shiftId
-          required: true
-          schema: {type: string, format: uuid}
+        - $ref: '#/components/parameters/ShiftId'
+        - $ref: '#/components/parameters/XBusinessId'
       responses:
-        '200': {description: Shift detail}
-        '404': {description: Shift not found}
-  /v1/shifts/{shiftId}/close:
-    post:
-      parameters:
-        - in: path
-          name: shiftId
-          required: true
-          schema: {type: string, format: uuid}
-      responses: {'200': {description: Shift closed/reconciliation returned}}
-  /v1/sales:
-    post:
-      responses: {'201': {description: Sale created}}
-    get:
-      responses: {'200': {description: Sales list}}
-  /v1/sales/{saleId}:
-    get:
-      parameters:
-        - in: path
-          name: saleId
-          required: true
-          schema: {type: string, format: uuid}
-      responses: {'200': {description: Sale detail}}
-  /v1/payments:
-    post:
-      description: Idempotency-Key required for client retries.
-      responses: {'201': {description: Payment recorded}}
-  /v1/payments/{paymentId}/evidence/upload-url:
-    post:
-      responses: {'200': {description: Presigned upload URL}}
-  /v1/payments/{paymentId}/evidence/complete:
-    post:
-      responses: {'202': {description: Evidence accepted for processing}}
-  /v1/reconciliations/shifts/{shiftId}:
-    get:
-      responses: {'200': {description: Reconciliation detail}}
-  /v1/anomalies/{anomalyId}/resolve:
-    post:
-      responses: {'200': {description: Anomaly resolved}}
-components: {}
+        '200':
+          description: Shift detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftRead'
+        '401':
+          $ref: '#/components/responses/AuthenticationRequired'
+        '403':
+          $ref: '#/components/responses/BusinessAccessDenied'
+        '404':
+          $ref: '#/components/responses/ShiftNotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+components:
+  parameters:
+    XBusinessId:
+      in: header
+      name: X-Business-Id
+      required: true
+      description: Business selected for the authenticated request; membership is validated server-side.
+      schema:
+        type: string
+        format: uuid
+    BranchId:
+      in: path
+      name: branch_id
+      required: true
+      schema:
+        type: string
+        format: uuid
+    RegisterId:
+      in: path
+      name: register_id
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ShiftId:
+      in: path
+      name: shift_id
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    AuthenticationRequired:
+      description: Authentication is required.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    BusinessAccessDenied:
+      description: The authenticated user has no membership in the selected business.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    BranchNotFound:
+      description: The branch was not found in the active business.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    RegisterNotFound:
+      description: The register was not found in the active business.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    ShiftNotFound:
+      description: The shift was not found in the active business.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    ActiveShiftNotFound:
+      description: No open shift exists for the requested register.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    RegisterCodeConflict:
+      description: A register with the requested code already exists in the business.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    ActiveShiftConflict:
+      description: An open shift already exists on the register.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    ValidationError:
+      description: Request validation failed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/HTTPValidationError'
+  schemas:
+    ExactNonNegativeMoney:
+      type: string
+      pattern: '^[0-9]+\.[0-9]{2}$'
+      examples: ['150.50']
+      description: Exact non-negative major-unit amount with exactly two fractional digits; JSON numbers are invalid.
+    HealthResponse:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          const: alive
+    ReadinessResponse:
+      type: object
+      additionalProperties: false
+      required: [status, database]
+      properties:
+        status:
+          type: string
+          enum: [ready, not_ready]
+        database:
+          type: string
+          enum: [available, unavailable]
+    CurrentBusinessResponse:
+      type: object
+      additionalProperties: false
+      required: [id, name, currency, timezone, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          examples: [PEN]
+        timezone:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    BranchCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        address_text:
+          type: [string, 'null']
+          maxLength: 500
+    BranchRead:
+      type: object
+      additionalProperties: false
+      required: [id, business_id, name, address_text, status, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        business_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        address_text:
+          type: [string, 'null']
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE]
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    RegisterCreate:
+      type: object
+      additionalProperties: false
+      required: [branch_id, name, code]
+      properties:
+        branch_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+        code:
+          type: string
+          minLength: 1
+          maxLength: 50
+    RegisterRead:
+      type: object
+      additionalProperties: false
+      required: [id, business_id, branch_id, name, code, status, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        business_id:
+          type: string
+          format: uuid
+        branch_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        code:
+          type: string
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE]
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    OpenShiftRequest:
+      type: object
+      additionalProperties: false
+      required: [register_id, opening_cash]
+      properties:
+        register_id:
+          type: string
+          format: uuid
+        opening_cash:
+          $ref: '#/components/schemas/ExactNonNegativeMoney'
+    ShiftRead:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - business_id
+        - register_id
+        - opened_by_user_id
+        - closed_by_user_id
+        - opened_at
+        - closed_at
+        - opening_cash
+        - status
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        business_id:
+          type: string
+          format: uuid
+        register_id:
+          type: string
+          format: uuid
+        opened_by_user_id:
+          type: string
+          format: uuid
+        closed_by_user_id:
+          type: [string, 'null']
+          format: uuid
+        opened_at:
+          type: string
+          format: date-time
+        closed_at:
+          type: [string, 'null']
+          format: date-time
+        opening_cash:
+          $ref: '#/components/schemas/ExactNonNegativeMoney'
+        status:
+          type: string
+          enum: [OPEN, CLOSED]
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ProblemDetail:
+      type: object
+      additionalProperties: false
+      required: [type, title, status, detail, instance, request_id, application_code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        request_id:
+          type: string
+        application_code:
+          type: string
+    HTTPValidationError:
+      type: object
+      properties:
+        detail:
+          type: array
+          items:
+            $ref: '#/components/schemas/ValidationError'
+    ValidationError:
+      type: object
+      required: [loc, msg, type]
+      properties:
+        loc:
+          type: array
+          items:
+            oneOf:
+              - type: string
+              - type: integer
+        msg:
+          type: string
+        type:
+          type: string
