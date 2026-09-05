@@ -1,6 +1,7 @@
 """FastAPI application factory and composition root."""
 
 from fastapi import FastAPI
+from starlette.middleware.cors import CORSMiddleware
 
 from recon_api import __version__
 from recon_api.bootstrap.lifecycle import application_lifespan
@@ -36,6 +37,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     register_error_handlers(app)
     app.add_middleware(RequestIdMiddleware)
+    if resolved_settings.cors_allowed_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=list(resolved_settings.cors_allowed_origins),
+            allow_credentials=True,
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+            allow_headers=[
+                "Authorization",
+                "Content-Type",
+                "X-Business-Id",
+                "X-Development-User-Id",
+                "X-Request-Id",
+                "Idempotency-Key",
+            ],
+        )
+
     app.include_router(platform_router)
     app.include_router(businesses_router, prefix=resolved_settings.api_prefix)
 

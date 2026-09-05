@@ -7,7 +7,7 @@
       <div class="brand-badge" aria-hidden="true">RP</div>
       <div class="brand-meta">
         <span class="brand-title">Recon Platform</span>
-        <span class="brand-subtitle">Friendly Precision</span>
+        <span class="brand-subtitle" data-testid="sidebar-business-name">{{ businessDisplayName() }}</span>
       </div>
     </div>
 
@@ -52,7 +52,22 @@
         >
           <span nz-icon nzType="menu" aria-hidden="true"></span>
         </button>
-        <h1 class="header-heading">Plataforma de Conciliación de Pagos</h1>
+        <div class="header-business-info" data-testid="header-business-info">
+          <h1 class="header-heading" data-testid="business-name">{{ businessDisplayName() }}</h1>
+          @if (businessState().status === 'loading') {
+            <span class="business-status-badge status-loading" aria-label="Cargando">
+              <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+            </span>
+          } @else if (businessState().status === 'success') {
+            <span class="business-status-badge status-success" aria-label="Negocio verificado">
+              <span nz-icon nzType="check-circle" aria-hidden="true"></span>
+            </span>
+          } @else if (businessState().status === 'error') {
+            <span class="business-status-badge status-error" aria-label="Modo desconectado">
+              <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
+            </span>
+          }
+        </div>
       </div>
 
       <div class="header-end">

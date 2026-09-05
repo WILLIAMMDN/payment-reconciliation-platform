@@ -183,6 +183,30 @@
   color: var(--recon-color-ink);
 }
 
+.header-business-info {
+  display: flex;
+  align-items: center;
+  gap: var(--recon-space-1);
+}
+
+.business-status-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 14px;
+}
+
+.business-status-badge.status-loading {
+  color: var(--recon-color-primary);
+}
+
+.business-status-badge.status-success {
+  color: var(--recon-color-success);
+}
+
+.business-status-badge.status-error {
+  color: var(--recon-color-warning);
+}
+
 .header-end {
   display: flex;
   align-items: center;

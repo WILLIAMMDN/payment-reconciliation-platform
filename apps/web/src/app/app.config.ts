@@ -1,7 +1,7 @@
 import { ApplicationConfig, provideZonelessChangeDetection } from '@angular/core';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { registerLocaleData } from '@angular/common';
 import es from '@angular/common/locales/es';
 
@@ -32,6 +32,7 @@ import {
 } from '@ant-design/icons-angular/icons';
 
 import { routes } from './app.routes';
+import { businessContextInterceptor } from './core/interceptors/business-context.interceptor';
 import { SalesRepository } from './features/sales/data-access/sales.repository';
 import { InMemorySalesRepository } from './features/sales/data-access/in-memory-sales.repository';
 import { PaymentsRepository } from './features/payments/data-access/payments.repository';
@@ -70,7 +71,7 @@ export const appConfig: ApplicationConfig = {
     provideZonelessChangeDetection(),
     provideRouter(routes, withComponentInputBinding()),
     provideAnimationsAsync(),
-    provideHttpClient(),
+    provideHttpClient(withInterceptors([businessContextInterceptor])),
     provideNzI18n(es_ES),
     provideNzIcons(icons),
     { provide: SalesRepository, useClass: InMemorySalesRepository },

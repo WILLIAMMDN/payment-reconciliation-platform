@@ -44,6 +44,22 @@ class Settings(BaseSettings):
     database_pool_timeout_seconds: float = Field(default=30.0, gt=0)
     database_pool_recycle_seconds: int = Field(default=1800, ge=0)
     database_connect_timeout_seconds: float = Field(default=10.0, gt=0)
+    cors_allowed_origins: tuple[str, ...] = Field(
+        default=("http://localhost:4200", "http://127.0.0.1:4200")
+    )
+
+    @field_validator("cors_allowed_origins", mode="before")
+    @classmethod
+    def normalize_cors_allowed_origins(cls, value: object) -> object:
+        """Parse comma-separated string or sequence into a tuple of origins."""
+        if isinstance(value, str):
+            trimmed = value.strip()
+            if not trimmed:
+                return ()
+            return tuple(origin.strip() for origin in trimmed.split(",") if origin.strip())
+        if isinstance(value, (list, tuple)):
+            return tuple(str(origin).strip() for origin in value if str(origin).strip())
+        return value
 
     @field_validator("log_level", mode="before")
     @classmethod
