@@ -9,6 +9,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from recon_api.core.database.dependencies import get_database_session
 from recon_api.modules.businesses.application.resolve_context import ResolveBusinessContext
 from recon_api.modules.businesses.domain.entities import Business, BusinessContext
+from recon_api.modules.businesses.domain.errors import PermissionDeniedError
+from recon_api.modules.businesses.domain.permissions import Permission, has_permission
 from recon_api.modules.businesses.infrastructure.repositories import (
     SqlAlchemyBusinessContextRepository,
 )
@@ -34,3 +36,26 @@ async def get_current_business(
 ) -> Business:
     """Expose the validated current business to protected endpoints."""
     return context.current_business
+
+
+class RequirePermission:
+    """FastAPI dependency to enforce business permissions on the active BusinessContext."""
+
+    def __init__(self, permission: Permission) -> None:
+        self.permission = permission
+
+    async def __call__(
+        self,
+        context: Annotated[BusinessContext, Depends(get_business_context)],
+    ) -> BusinessContext:
+        if not has_permission(context.membership.role, self.permission):
+            raise PermissionDeniedError(
+                action=self.permission.value,
+                role=context.membership.role.value,
+            )
+        return context
+
+
+def require_permission(permission: Permission) -> RequirePermission:
+    """Convenience factory returning a RequirePermission dependency callable."""
+    return RequirePermission(permission)

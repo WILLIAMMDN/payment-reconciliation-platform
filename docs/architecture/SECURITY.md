@@ -1,7 +1,7 @@
 # Security v1
 
 - OIDC/OAuth2; Keycloak es candidato OSS preferido si se auto-hospeda.
-- Autorización inicial por business membership; roles: `OWNER`, `ADMIN`, `WORKER`.
+- Autorización inicial por business membership; roles: `OWNER`, `ADMIN`, `WORKER`. Matriz canónica de permisos en [PERMISSIONS.md](../security/PERMISSIONS.md).
 - Principle of least privilege.
 - Business ID seleccionado por el request y validado contra la identidad y membership; nunca se
   confía ciegamente desde el body o un header.

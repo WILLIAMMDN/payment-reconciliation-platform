@@ -1,0 +1,68 @@
+"""Unit tests for RBAC permissions and authorization policy."""
+
+from http import HTTPStatus
+
+import pytest
+
+from recon_api.modules.businesses.domain.enums import BusinessRole
+from recon_api.modules.businesses.domain.errors import PermissionDeniedError
+from recon_api.modules.businesses.domain.permissions import (
+    AuthorizationPolicy,
+    Permission,
+    has_permission,
+)
+
+
+def test_owner_has_all_operational_and_financial_permissions() -> None:
+    for perm in Permission:
+        assert has_permission(BusinessRole.OWNER, perm) is True
+        assert AuthorizationPolicy.has_permission(BusinessRole.OWNER, perm) is True
+
+
+def test_admin_has_all_operational_and_financial_permissions() -> None:
+    for perm in Permission:
+        assert has_permission(BusinessRole.ADMIN, perm) is True
+        assert AuthorizationPolicy.has_permission(BusinessRole.ADMIN, perm) is True
+
+
+@pytest.mark.parametrize(
+    "permission",
+    [
+        Permission.VIEW_BRANCH,
+        Permission.VIEW_REGISTER,
+        Permission.OPEN_SHIFT,
+        Permission.VIEW_SHIFT,
+        Permission.CREATE_SALE,
+        Permission.CREATE_CASH_PAYMENT,
+        Permission.CREATE_CASH_MOVEMENT,
+        Permission.DECLARE_OBSERVED_CASH,
+        Permission.CLOSE_SHIFT,
+    ],
+)
+def test_worker_allowed_permissions(permission: Permission) -> None:
+    assert has_permission(BusinessRole.WORKER, permission) is True
+
+
+@pytest.mark.parametrize(
+    "permission",
+    [
+        Permission.CREATE_BRANCH,
+        Permission.CREATE_REGISTER,
+        Permission.REVERSE_CASH_MOVEMENT,
+        Permission.VIEW_FINANCIAL_AUDIT,
+    ],
+)
+def test_worker_denied_permissions(permission: Permission) -> None:
+    assert has_permission(BusinessRole.WORKER, permission) is False
+
+
+def test_permission_denied_error_structure() -> None:
+    err = PermissionDeniedError(
+        action=Permission.CREATE_BRANCH.value,
+        role=BusinessRole.WORKER.value,
+    )
+    assert err.code == "permission_denied"
+    assert err.status_code == HTTPStatus.FORBIDDEN
+    assert err.public_detail == "Operation not permitted for the active role."
+    assert "WORKER" in str(err)
+    assert "create_branch" in str(err)

@@ -1,0 +1,103 @@
+"""Canonical permissions and role-based authorization policy."""
+
+from enum import StrEnum
+from typing import Final
+
+from recon_api.modules.businesses.domain.enums import BusinessRole
+
+
+class Permission(StrEnum):
+    """Canonical actions protected by role-based authorization."""
+
+    # Operational permissions (enforced in v1)
+    CREATE_BRANCH = "create_branch"
+    VIEW_BRANCH = "view_branch"
+    CREATE_REGISTER = "create_register"
+    VIEW_REGISTER = "view_register"
+    OPEN_SHIFT = "open_shift"
+    VIEW_SHIFT = "view_shift"
+
+    # Future financial permissions (frozen for FIN-001 / FIN-002)
+    CREATE_SALE = "create_sale"
+    CREATE_CASH_PAYMENT = "create_cash_payment"
+    CREATE_CASH_MOVEMENT = "create_cash_movement"
+    REVERSE_CASH_MOVEMENT = "reverse_cash_movement"
+    DECLARE_OBSERVED_CASH = "declare_observed_cash"
+    CLOSE_SHIFT = "close_shift"
+    VIEW_FINANCIAL_AUDIT = "view_financial_audit"
+
+
+# Base static permissions granted by membership role.
+# Note on CONDITIONAL actions for WORKER:
+# - CREATE_CASH_MOVEMENT: allowed only for routine movements (CASH_IN, PAYOUT, CASH_DROP)
+#   on an open shift operated by the worker; REVERSAL is strictly prohibited.
+# - DECLARE_OBSERVED_CASH: allowed only for the shift opened/operated by the worker.
+# - CLOSE_SHIFT: allowed only for the shift opened/operated by the worker, with counted
+#   cash submitted atomically.
+# At the route gate level, the worker is granted access so the domain operation can
+# evaluate the condition. Actions marked DENY (e.g. REVERSE_CASH_MOVEMENT, CREATE_BRANCH)
+# are rejected unconditionally at the gate.
+ROLE_PERMISSIONS: Final[dict[BusinessRole, frozenset[Permission]]] = {
+    BusinessRole.OWNER: frozenset(
+        {
+            Permission.CREATE_BRANCH,
+            Permission.VIEW_BRANCH,
+            Permission.CREATE_REGISTER,
+            Permission.VIEW_REGISTER,
+            Permission.OPEN_SHIFT,
+            Permission.VIEW_SHIFT,
+            Permission.CREATE_SALE,
+            Permission.CREATE_CASH_PAYMENT,
+            Permission.CREATE_CASH_MOVEMENT,
+            Permission.REVERSE_CASH_MOVEMENT,
+            Permission.DECLARE_OBSERVED_CASH,
+            Permission.CLOSE_SHIFT,
+            Permission.VIEW_FINANCIAL_AUDIT,
+        }
+    ),
+    BusinessRole.ADMIN: frozenset(
+        {
+            Permission.CREATE_BRANCH,
+            Permission.VIEW_BRANCH,
+            Permission.CREATE_REGISTER,
+            Permission.VIEW_REGISTER,
+            Permission.OPEN_SHIFT,
+            Permission.VIEW_SHIFT,
+            Permission.CREATE_SALE,
+            Permission.CREATE_CASH_PAYMENT,
+            Permission.CREATE_CASH_MOVEMENT,
+            Permission.REVERSE_CASH_MOVEMENT,
+            Permission.DECLARE_OBSERVED_CASH,
+            Permission.CLOSE_SHIFT,
+            Permission.VIEW_FINANCIAL_AUDIT,
+        }
+    ),
+    BusinessRole.WORKER: frozenset(
+        {
+            Permission.VIEW_BRANCH,
+            Permission.VIEW_REGISTER,
+            Permission.OPEN_SHIFT,
+            Permission.VIEW_SHIFT,
+            Permission.CREATE_SALE,
+            Permission.CREATE_CASH_PAYMENT,
+            Permission.CREATE_CASH_MOVEMENT,
+            Permission.DECLARE_OBSERVED_CASH,
+            Permission.CLOSE_SHIFT,
+        }
+    ),
+}
+
+
+class AuthorizationPolicy:
+    """Evaluates role-based permission decisions."""
+
+    @staticmethod
+    def has_permission(role: BusinessRole, permission: Permission) -> bool:
+        """Check whether a role is granted the given permission."""
+        allowed = ROLE_PERMISSIONS.get(role, frozenset())
+        return permission in allowed
+
+
+def has_permission(role: BusinessRole, permission: Permission) -> bool:
+    """Convenience function to check whether a role has a permission."""
+    return AuthorizationPolicy.has_permission(role, permission)
