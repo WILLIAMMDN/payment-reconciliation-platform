@@ -1,0 +1,428 @@
+# Financial API Contract — Vertical Slice 01
+
+Status: Target contract for API-CONTRACT-001. No endpoint in this document is
+implemented at this baseline.
+
+This document defines the HTTP boundary for FIN-001 and prepares the read and
+close boundary for FIN-002. The implemented API remains documented separately
+in [`openapi.yaml`](openapi.yaml). Domain invariants take precedence over any
+example in this document.
+
+## Contract states
+
+- `FROZEN`: the HTTP choice is fixed for FIN-001/FIN-002 by the reviewed sources
+  and this contract.
+- `PROPOSED`: the resource is in scope, but an unresolved domain decision means
+  the HTTP choice must be frozen by a follow-up contract before implementation.
+- `DEFERRED`: intentionally unavailable in VS01.
+- `IMPLEMENTED`: present in the FastAPI application. No financial endpoint has
+  this state at the API-CONTRACT-001 baseline.
+
+## Sources reviewed
+
+- [`AGENTS.md`](../../AGENTS.md)
+- [`REPOSITORY-ARCHITECTURE.md`](../engineering/REPOSITORY-ARCHITECTURE.md)
+- [`GIT-WORKFLOW.md`](../engineering/GIT-WORKFLOW.md)
+- [`CODE-QUALITY.md`](../engineering/CODE-QUALITY.md)
+- [`FINANCIAL-INVARIANTS.md`](../domain/FINANCIAL-INVARIANTS.md)
+- [`DOMAIN.md`](../domain/DOMAIN.md)
+- [`PAYMENT-STATES.md`](../domain/PAYMENT-STATES.md)
+- [`RECONCILIATION.md`](../domain/RECONCILIATION.md)
+- [`SCHEMA.md`](../database/SCHEMA.md)
+- [`CONVENTIONS.md`](../database/CONVENTIONS.md)
+- [`MVP.md`](../product/MVP.md)
+- [`VERTICAL-SLICE-01.md`](../roadmap/VERTICAL-SLICE-01.md)
+- [`ADR-004-money.md`](../adr/ADR-004-money.md)
+- [`ADR-005-outbox-idempotency.md`](../adr/ADR-005-outbox-idempotency.md)
+- Implemented Business, Branch, Register, and Shift routers, schemas, domain
+  errors, and integration tests under `apps/api/`
+- [`openapi.yaml`](openapi.yaml) as it existed at base commit
+  `55aa1ec183ddd8e8fdbe532846915facecbb50b0`
+
+## Common HTTP boundary
+
+All target paths use `/api/v1`. Requests are authenticated. `X-Business-Id` is
+a selector for the active Business; the server derives the actor from the
+authenticated identity and verifies membership and ownership. Request IDs never
+prove tenancy or authorization.
+
+Financial authorization is stated only as: **requires the corresponding
+permission defined by AUTHZ-001**. This contract does not assign permissions to
+roles.
+
+Unknown JSON properties are rejected. UUIDs are lowercase or uppercase textual
+UUID representations accepted by the framework. Server timestamps are RFC 3339
+UTC date-times. Server-derived fields (`business_id`, actor IDs, creation time,
+close time) are never accepted from request bodies.
+
+### Exact money
+
+Every monetary value in JSON is a string matching:
+
+```text
+^[0-9]+\.[0-9]{2}$
+```
+
+Signed differences match:
+
+```text
+^-?[0-9]+\.[0-9]{2}$
+```
+
+Examples are `"150.50"` and, only for a signed difference, `"-5.00"`. JSON
+numbers, grouping separators, currency symbols, commas, exponents, leading `+`,
+and more or fewer than two fractional digits are invalid. Input is rejected,
+never silently rounded.
+
+Every request containing money also contains `currency`, a three-letter ISO
+4217 uppercase string such as `"PEN"`. It must equal the Business, Shift, and
+related financial-record currency. No conversion occurs.
+
+### Idempotency
+
+`Idempotency-Key` is required on create Sale, create cash Payment, create
+CashMovement, reverse CashMovement, and close Shift. It is an opaque, non-empty
+header value.
+
+The key is unique by `(business_id, key)` across financial command types. The
+canonical request hash includes command identity, target, validated payload,
+and server-derived actor. Financial keys do not expire in MVP.
+
+| Retry | Required behavior |
+| --- | --- |
+| Same Business, key, command, target, actor, and payload | Replay the stored HTTP status and body. Do not run the command again. |
+| Same Business and key with a different command, target, actor, or payload | Return `409` with the proposed `idempotency_conflict` application code. Perform no mutation. |
+| Concurrent identical requests | Serialize on the database uniqueness boundary; one mutation commits and every duplicate replays it. |
+
+Pre-transaction validation or authorization failures are not replayable
+successes. The idempotency record, domain mutation, audit event, and required
+outbox event commit atomically.
+
+## Endpoint matrix
+
+| Endpoint | Method | State | Request | Response | Idempotency | Authorization | Implementation |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `/api/v1/sales` | POST | FROZEN | `SaleCreate` | `201 SaleRead` | REQUIRED | Corresponding AUTHZ-001 permission | NOT IMPLEMENTED |
+| `/api/v1/sales` | GET | PROPOSED | Query contract not frozen | `200 SaleRead[]` shape only | N/A | Corresponding AUTHZ-001 permission | NOT IMPLEMENTED |
+| `/api/v1/sales/{sale_id}` | GET | FROZEN | `sale_id` path UUID | `200 SaleRead` | N/A | Corresponding AUTHZ-001 permission | NOT IMPLEMENTED |
+| `/api/v1/payments` | POST | PROPOSED | `CashPaymentCreate` | `201 CashPaymentRead` | REQUIRED by API-CONTRACT-001 | Corresponding AUTHZ-001 permission | NOT IMPLEMENTED |
+| `/api/v1/payments/{payment_id}/allocations` | POST | DEFERRED | None in VS01 | None in VS01 | N/A | Not exposed | NOT IMPLEMENTED |
+| `/api/v1/cash-movements` | POST | FROZEN | `CashMovementCreate` | `201 CashMovementRead` | REQUIRED | Corresponding AUTHZ-001 permission | NOT IMPLEMENTED |
+| `/api/v1/cash-movements/{movement_id}/reverse` | POST | FROZEN | `CashMovementReversalCreate` | `201 CashMovementRead` | REQUIRED | Corresponding AUTHZ-001 permission | NOT IMPLEMENTED |
+| `/api/v1/shifts/{shift_id}/cash-position` | GET | FROZEN | `shift_id` path UUID | `200 CashPositionRead` | N/A | Corresponding AUTHZ-001 permission | NOT IMPLEMENTED |
+| `/api/v1/shifts/{shift_id}/close` | POST | FROZEN | `CashCloseRequest` | `201 CashCloseRead` | REQUIRED | Corresponding AUTHZ-001 permission | NOT IMPLEMENTED |
+| `/api/v1/shifts/{shift_id}/cash-close` | GET | FROZEN | `shift_id` path UUID | `200 CashCloseRead` | N/A | Corresponding AUTHZ-001 permission | NOT IMPLEMENTED |
+
+The Sale collection read remains `PROPOSED` because filtering, ordering,
+pagination, and bounded result behavior have no frozen source. A separate
+allocation command is `DEFERRED`: VS01 supports only a cash Payment and its one
+allocation created atomically. Exposing a later allocation write would invent
+an unallocated/partial lifecycle.
+
+The cash Payment command remains `PROPOSED` because the sources freeze the
+atomic cash-payment boundary but do not freeze an initial Payment verification
+state or source value. The request and response below are the narrowest usable
+shape and intentionally omit those unresolved fields.
+
+## Schema matrix
+
+| Schema | Fields | Money format | Currency | Status | Source | State |
+| --- | --- | --- | --- | --- | --- | --- |
+| `SaleCreate` | `branch_id`, `register_id`, `shift_id`, `sale_number`, `total_amount`, `currency` | Positive exact decimal string | Explicit ISO 4217; must match Business and Shift | N/A | Financial invariants: Sale | FROZEN |
+| `SaleRead` | SaleCreate fields + `id`, `business_id`, `created_by_user_id`, `status`, `occurred_at`, `created_at` | Same | Historical snapshot | `RECORDED` only | Financial invariants: Sale | FROZEN |
+| `CashPaymentCreate` | `shift_id`, `sale_id`, `method`, `amount`, `currency` | Positive exact decimal string | Explicit; must match Sale, Shift, Business | Unresolved and omitted | Financial invariants: Payment boundary; VS01 | PROPOSED |
+| `CashPaymentRead` | `id`, `business_id`, `shift_id`, `created_by_user_id`, `method`, `amount`, `currency`, `occurred_at`, `created_at`, `allocation` | Same | Historical snapshot | Unresolved and omitted | Logical schema; Payment boundary | PROPOSED |
+| `PaymentAllocationRead` | `payment_id`, `sale_id`, `allocated_amount`, `currency` | Positive exact decimal string | Same as Payment and Sale | N/A | Task contract; Payment boundary | PROPOSED |
+| `CashMovementCreate` | `shift_id`, `type`, `amount`, `currency`, `reason` | Positive exact decimal string | Explicit; must match Shift and Business | N/A | Financial invariants: CashMovement | FROZEN |
+| `CashMovementReversalCreate` | `reason` | No client amount | Derived from target | N/A | Financial invariants: linked compensation | FROZEN |
+| `CashMovementRead` | `id`, `business_id`, `shift_id`, `type`, `amount`, `currency`, `reason`, `reverses_cash_movement_id`, `created_by_user_id`, `occurred_at`, `created_at` | Positive exact decimal string | Historical snapshot | N/A | Financial invariants: CashMovement | FROZEN |
+| `CashPositionRead` | `shift_id`, `currency`, `opening_cash`, `cash_payments`, `cash_in`, `payout`, `cash_drop`, `reversals`, `expected_cash`, `calculated_at` | Non-negative exact decimal strings | One common currency | N/A | Reconciliation formula; financial invariants | FROZEN |
+| `CashMovementReversalBreakdown` | `cash_in`, `payout`, `cash_drop` | Non-negative exact decimal strings | Inherited from CashPosition | N/A | Reversal contribution to formula | FROZEN |
+| `CashCloseRequest` | `observed_cash`, `currency` | Non-negative exact decimal string | Explicit; must match Shift and Business | N/A | Financial invariants: observed cash | FROZEN |
+| `CashCloseRead` | Identity, actor/time, component breakdown, expected, observed, difference, status | Components non-negative; difference signed | Historical snapshot | `BALANCED` or `DIFFERENCE` | Financial invariants: CashClose | FROZEN |
+| `ProblemDetail` | `type`, `title`, `status`, `detail`, `instance`, `request_id`, `application_code` | N/A | N/A | N/A | Implemented error envelope | FROZEN |
+
+## Financial schemas
+
+All object fields shown are required unless explicitly nullable. All objects
+reject additional properties.
+
+### SaleCreate
+
+| Field | Type | Constraint |
+| --- | --- | --- |
+| `branch_id` | UUID string | Must belong to active Business. |
+| `register_id` | UUID string | Must belong to `branch_id` and active Business. |
+| `shift_id` | UUID string | Must be open and belong to `register_id` and active Business. |
+| `sale_number` | string | Non-empty; unique in active Business. Normalization and length remain an implementation-contract follow-up. |
+| `total_amount` | money string | Strictly greater than `"0.00"`. |
+| `currency` | currency string | Must equal Business and Shift currency. |
+
+Example:
+
+```json
+{
+  "branch_id": "018f01b5-5fc8-7d9d-a062-4e1ed10de327",
+  "register_id": "018f01b5-7f17-73b2-99df-a8bbd165710a",
+  "shift_id": "018f01b5-a2db-7cb6-9d62-a6bed3b2d425",
+  "sale_number": "V-000001",
+  "total_amount": "150.50",
+  "currency": "PEN"
+}
+```
+
+### SaleRead
+
+`SaleRead` contains every `SaleCreate` field plus:
+
+| Field | Type | Constraint |
+| --- | --- | --- |
+| `id` | UUID string | Server-generated. |
+| `business_id` | UUID string | Server-derived ownership snapshot. |
+| `created_by_user_id` | UUID string | Authenticated actor. |
+| `status` | string | Constant `RECORDED`. |
+| `occurred_at` | UTC date-time string | Server-generated for FIN-001. |
+| `created_at` | UTC date-time string | Server-generated. |
+
+Creation records a commercial obligation only. Every Sale field is immutable.
+There is no generic update or delete endpoint and no lifecycle transition in
+FIN-001.
+
+### CashPaymentCreate and PaymentAllocationRead
+
+The only VS01 payment shape is one cash Payment and one allocation created in
+the same transaction. The narrow proposed request is:
+
+| Field | Type | Constraint |
+| --- | --- | --- |
+| `shift_id` | UUID string | Open Shift in active Business. |
+| `sale_id` | UUID string | `RECORDED` Sale in the same Shift and Business. |
+| `method` | string | Constant `CASH`. |
+| `amount` | money string | Strictly positive. |
+| `currency` | currency string | Must equal Sale, Shift, and Business currency. |
+
+The proposed command accepts only the single-payment happy path:
+`Payment.amount`, `PaymentAllocation.allocated_amount`, and
+`Sale.total_amount` are equal. It creates exactly one allocation. This narrow
+rule avoids exposing any unspecified allocation lifecycle; it must be confirmed
+with the missing initial Payment state before FIN-002 implementation.
+
+`CashPaymentRead` contains `id`, `business_id`, `shift_id`,
+`created_by_user_id`, `method`, `amount`, `currency`, `occurred_at`, `created_at`,
+and one nested `allocation`. The nested `PaymentAllocationRead` contains exactly
+`payment_id`, `sale_id`, `allocated_amount`, and `currency`.
+
+Cash tender contributes once to `cash_payments` through the persisted Payment
+and allocation. It does not create a second drawer movement.
+
+### CashMovementCreate
+
+| Field | Type | Constraint |
+| --- | --- | --- |
+| `shift_id` | UUID string | Open Shift in active Business. |
+| `type` | string | One of `CASH_IN`, `PAYOUT`, `CASH_DROP`. |
+| `amount` | money string | Strictly greater than `"0.00"`. |
+| `currency` | currency string | Must equal Shift and Business currency. |
+| `reason` | string | Required, non-blank explanation. Catalog and maximum length remain an implementation-contract follow-up. |
+
+Opening cash exists only on Shift. Sale tender exists only as Payment plus
+allocation. CashMovement is reserved for independent physical-drawer facts.
+
+### CashMovementReversalCreate and CashMovementRead
+
+The reversal request contains only a required non-blank `reason`; the target is
+the `{movement_id}` path parameter. Amount, currency, Shift, and opposite effect
+are derived from the target and cannot be supplied by the client.
+
+`CashMovementRead.type` is one of `CASH_IN`, `PAYOUT`, `CASH_DROP`, `REVERSAL`.
+`reverses_cash_movement_id` is null for the first three types and the target UUID
+for `REVERSAL`.
+
+A reversal:
+
+- targets one unreversed `CASH_IN`, `PAYOUT`, or `CASH_DROP` in the same Business
+  and open Shift;
+- copies the target amount and currency;
+- contributes the exact opposite effect;
+- is unique per target and cannot itself be reversed;
+- creates a new immutable record and leaves its target unchanged.
+
+No CashMovement update or delete endpoint exists.
+
+### CashPositionRead
+
+CashPosition is a derived, recalculable read model for an open Shift. It is not
+a mutable accumulator and is not the official close snapshot.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `shift_id` | UUID string | Source Shift. |
+| `currency` | currency string | Common currency of every component. |
+| `opening_cash` | money string | Shift opening snapshot. |
+| `cash_payments` | money string | Gross qualifying cash Payments allocated to Sales. |
+| `cash_in` | money string | Gross `CASH_IN` movements. |
+| `payout` | money string | Gross `PAYOUT` movements. |
+| `cash_drop` | money string | Gross `CASH_DROP` movements. |
+| `reversals.cash_in` | money string | Gross amount of reversed cash-in targets. |
+| `reversals.payout` | money string | Gross amount of reversed payout targets. |
+| `reversals.cash_drop` | money string | Gross amount of reversed cash-drop targets. |
+| `expected_cash` | money string | Derived result of the formula below. |
+| `calculated_at` | UTC date-time string | Time the read model was calculated. |
+
+```text
+expected_cash =
+    opening_cash
+  + cash_payments
+  + cash_in
+  - reversals.cash_in
+  - payout
+  + reversals.payout
+  - cash_drop
+  + reversals.cash_drop
+```
+
+The refund component is zero in VS01 because no refund command exists. It is
+preserved explicitly only in the immutable close snapshot below.
+
+### CashCloseRequest and CashCloseRead
+
+`CashCloseRequest` contains:
+
+| Field | Type | Constraint |
+| --- | --- | --- |
+| `observed_cash` | money string | Non-negative physical count entered once by the closing actor. |
+| `currency` | currency string | Must equal Shift and Business currency. |
+
+The `shift_id` comes only from the path. Actor and close time are server-derived.
+
+`CashCloseRead` is the immutable, one-per-Shift snapshot:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `id` | UUID string | CashClose identity. |
+| `business_id` | UUID string | Ownership snapshot. |
+| `shift_id` | UUID string | Unique closed Shift. |
+| `currency` | currency string | Historical currency snapshot. |
+| `opening_cash` | money string | Opening component. |
+| `cash_payments` | money string | Gross allocated cash-sale component. |
+| `net_cash_in` | money string | Cash-in after exact linked reversals. |
+| `net_payouts` | money string | Payouts after exact linked reversals. |
+| `net_cash_drops` | money string | Cash drops after exact linked reversals. |
+| `cash_refunds` | money string | Constant `"0.00"` in VS01. |
+| `expected_cash` | money string | Frozen derived expectation. |
+| `observed_cash` | money string | Frozen physical count. |
+| `difference_amount` | signed money string | `observed_cash - expected_cash`. |
+| `status` | string | `BALANCED` when difference is zero; otherwise `DIFFERENCE`. |
+| `closed_by_user_id` | UUID string | Server-derived closing actor. |
+| `closed_at` | UTC date-time string | Server close time. |
+
+The sign convention is fixed: negative is a shortage, positive is an overage,
+and zero is balanced. `REVIEW_REQUIRED` remains a canonical future
+reconciliation state, but no VS01 rule produces it.
+
+The close command locks and re-reads the Shift, derives all components, inserts
+the unique snapshot, writes audit/outbox facts, and transitions the Shift to
+closed in one transaction. There is no second close, overwrite, recalculation,
+observed-cash correction, reopen, or corrected-close endpoint in MVP.
+
+## Problem Details
+
+Financial errors use the implemented `application/problem+json` envelope:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Conflict",
+  "status": 409,
+  "detail": "The request conflicts with the current financial state.",
+  "instance": "/api/v1/shifts/018f01b5-a2db-7cb6-9d62-a6bed3b2d425/close",
+  "request_id": "req-01J6A9M0H4Y67A2H9YH0B3S4Q5",
+  "application_code": "idempotency_conflict"
+}
+```
+
+`detail` must be safe for clients. It must not expose another Business's
+resource existence, stack traces, evidence, credentials, or internal error
+messages.
+
+## Error matrix
+
+The business rule or failure condition may be frozen even when its public code
+or chosen HTTP status is proposed. Proposed values must not be treated as
+implemented codes.
+
+| Code | HTTP status | When | Source | State |
+| --- | ---: | --- | --- | --- |
+| `invalid_money` | 422 | A money value is not an exact permitted decimal string, has a forbidden sign/scale, is zero when positivity is required, or is sent as a JSON number. | ADR-004; financial invariants | PROPOSED code/status; FROZEN condition |
+| `currency_mismatch` | 409 | Command currency differs from Business, Shift, or related record currency. | Financial invariants | PROPOSED code/status; FROZEN condition |
+| `shift_not_open` | 409 | A financial mutation targets a Shift that is not open. | Financial invariants | PROPOSED code/status; FROZEN condition |
+| `shift_already_closed` | 409 | A non-replay close targets an already closed Shift. | Financial invariants | PROPOSED code/status; FROZEN condition |
+| `resource_not_found` | 404 | A target is absent within the active Business visibility boundary. Existing modules use entity-specific codes; this umbrella code is not frozen. | Implemented tenant-isolated lookup pattern | PROPOSED |
+| `business_access_denied` | 403 | Authenticated user is not a member of the selected Business. | Implemented Business context | FROZEN and IMPLEMENTED |
+| `idempotency_key_required` | 422 | A financial command omits or supplies an empty `Idempotency-Key`. | API-CONTRACT-001; ADR-005 | PROPOSED code/status; FROZEN requirement |
+| `idempotency_conflict` | 409 | A Business-scoped key is reused with a different command, target, actor, or payload. | ADR-005; financial invariants | PROPOSED code/status; FROZEN behavior |
+| `cash_movement_not_reversible` | 409 | Target is already reversed, is itself a reversal, belongs to another Shift/Business, or the Shift is closed. Cross-Business targets may instead be hidden as not found. | Financial invariants | PROPOSED code/status; FROZEN condition |
+| `sale_number_conflict` | 409 | Sale number already exists in the active Business. | Logical schema uniqueness | PROPOSED |
+
+Authentication failures continue to use `authentication_required` with `401`.
+Authorization for financial permissions cannot be finalized until AUTHZ-001
+freezes its permission matrix.
+
+## Implemented API alignment
+
+At base SHA `55aa1ec183ddd8e8fdbe532846915facecbb50b0`:
+
+| Area | Implemented paths | Alignment result |
+| --- | --- | --- |
+| Business | `GET /api/v1/businesses/current` | Preserved in implementation OpenAPI with request Business selector and response schema. |
+| Branch | `POST/GET /api/v1/branches`, `GET /api/v1/branches/{branch_id}` | Preserved under `/api/v1`; request, response, and known error contracts documented. |
+| Register | `POST/GET /api/v1/registers`, `GET /api/v1/registers/{register_id}` | Preserved under `/api/v1`; optional branch filter and known conflicts documented. |
+| Shift | `POST /api/v1/shifts/open`, `GET /api/v1/shifts/current`, `GET /api/v1/shifts/{shift_id}` | Preserved under `/api/v1`; unimplemented close removed from implementation OpenAPI. |
+
+The old OpenAPI file mixed these implemented paths with unimplemented `/v1`
+financial/evidence/anomaly paths. It now represents only the implemented public
+surface. No financial target path is added to it.
+
+Two runtime mismatches remain deliberately unfixed because this task may not
+change backend code:
+
+1. `OpenShiftRequest.opening_cash` currently uses permissive Decimal coercion,
+   so a JSON number can reach the runtime. The public OpenAPI advertises only
+   the exact-string form required by ADR-004.
+2. Current Shift persistence/read schemas do not contain the currency snapshot
+   required by the frozen financial invariants. Business currency is available,
+   but that does not create a historical Shift snapshot.
+
+## Contradictions and decisions
+
+| Evidence conflict | Contract decision |
+| --- | --- |
+| Historical OpenAPI mixed `/api/v1` implemented routes with `/v1` future routes. | Implemented OpenAPI contains only real `/api/v1` routes; financial targets live here. |
+| Web mock models differ from the frozen money boundary. | Mock representation is not an HTTP contract; exact decimal strings plus currency are canonical. |
+| Web mock duplicates opening/cash-sale effects as drawer movements. | Opening is Shift-owned; cash sale is Payment plus allocation; neither creates a duplicate CashMovement. |
+| Web mock close labels differ from domain reconciliation states. | Persist only `BALANCED` or `DIFFERENCE` in VS01; shortage/overage are derived from the sign. |
+| Logical Payment schema lists lifecycle fields, but the cash Payment boundary does not freeze initial values. | Payment request/read remains PROPOSED and omits unresolved lifecycle fields. |
+| FIN-SPEC's idempotency command table omits create Payment, while API-CONTRACT-001 requires idempotency for financial commands and asks to define create Payment. | Target create Payment requires the header; implementation must first reconcile this addition with the domain specification. |
+
+## Still open and STOP conditions
+
+- AUTHZ-001 must freeze the corresponding permissions for Sale, Payment,
+  CashMovement, reversal, cash-position read, and close. No role name is assumed.
+- Cash Payment needs a frozen initial verification state and any required source
+  value before its proposed HTTP schema can become FROZEN.
+- The create-Payment idempotency requirement must be reflected in the domain
+  specification before Payment implementation.
+- Sale list filtering, ordering, and pagination are undefined; do not implement
+  the collection read from the provisional row in the endpoint matrix.
+- Sale-number normalization and length, reason length/catalog, and the public
+  resource-not-found code strategy require small implementation contracts.
+- FIN-002 cannot start until the cash Payment plus allocation write dependency
+  and close permission are frozen.
+- No payment refund/reversal, digital method, evidence, allocation lifecycle,
+  Sale lifecycle transition, Shift reopen, close correction, or multi-currency
+  behavior is authorized here.
+
+## Change boundary
+
+API-CONTRACT-001 changes documentation only. It does not implement FIN-001,
+backend code, database migrations, worker code, frontend code, or AUTHZ-001.
