@@ -12,10 +12,11 @@ Orden recomendado de lectura:
 5. `docs/domain/DOMAIN.md`
 6. `docs/domain/PAYMENT-STATES.md`
 7. `docs/domain/RECONCILIATION.md`
-8. `docs/architecture/SYSTEM.md`
-9. `docs/database/SCHEMA.md`
-10. `docs/api/openapi.yaml`
-11. ADRs y contratos de tarea según corresponda.
+8. `docs/domain/FINANCIAL-INVARIANTS.md`
+9. `docs/architecture/SYSTEM.md`
+10. `docs/database/SCHEMA.md`
+11. `docs/api/openapi.yaml`
+12. ADRs y contratos de tarea según corresponda.
 
 ## PostgreSQL local y migrations
 
