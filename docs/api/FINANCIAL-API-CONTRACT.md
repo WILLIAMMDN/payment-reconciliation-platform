@@ -46,9 +46,12 @@ a selector for the active Business; the server derives the actor from the
 authenticated identity and verifies membership and ownership. Request IDs never
 prove tenancy or authorization.
 
-Financial authorization is stated only as: **requires the corresponding
-permission defined by AUTHZ-001**. This contract does not assign permissions to
-roles.
+Financial authorization requires the corresponding canonical permission frozen
+by **AUTHZ-001** and documented in [PERMISSIONS.md](../security/PERMISSIONS.md)
+(`create_sale`, `create_cash_payment`, `create_cash_movement`,
+`reverse_cash_movement`, `declare_observed_cash`, `close_shift`,
+`view_financial_audit`). This contract references the canonical matrix rather
+than duplicating role assignments.
 
 Unknown JSON properties are rejected. UUIDs are lowercase or uppercase textual
 UUID representations accepted by the framework. Server timestamps are RFC 3339
@@ -102,16 +105,16 @@ outbox event commit atomically.
 
 | Endpoint | Method | State | Request | Response | Idempotency | Authorization | Implementation |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `/api/v1/sales` | POST | FROZEN | `SaleCreate` | `201 SaleRead` | REQUIRED | Corresponding AUTHZ-001 permission | NOT IMPLEMENTED |
-| `/api/v1/sales` | GET | PROPOSED | Query contract not frozen | `200 SaleRead[]` shape only | N/A | Corresponding AUTHZ-001 permission | NOT IMPLEMENTED |
-| `/api/v1/sales/{sale_id}` | GET | FROZEN | `sale_id` path UUID | `200 SaleRead` | N/A | Corresponding AUTHZ-001 permission | NOT IMPLEMENTED |
-| `/api/v1/payments` | POST | PROPOSED | `CashPaymentCreate` | `201 CashPaymentRead` | REQUIRED by API-CONTRACT-001 | Corresponding AUTHZ-001 permission | NOT IMPLEMENTED |
+| `/api/v1/sales` | POST | FROZEN | `SaleCreate` | `201 SaleRead` | REQUIRED | `create_sale` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | NOT IMPLEMENTED |
+| `/api/v1/sales` | GET | PROPOSED | Query contract not frozen | `200 SaleRead[]` shape only | N/A | `view_financial_audit` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | NOT IMPLEMENTED |
+| `/api/v1/sales/{sale_id}` | GET | FROZEN | `sale_id` path UUID | `200 SaleRead` | N/A | `view_financial_audit` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | NOT IMPLEMENTED |
+| `/api/v1/payments` | POST | PROPOSED | `CashPaymentCreate` | `201 CashPaymentRead` | REQUIRED by API-CONTRACT-001 | `create_cash_payment` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | NOT IMPLEMENTED |
 | `/api/v1/payments/{payment_id}/allocations` | POST | DEFERRED | None in VS01 | None in VS01 | N/A | Not exposed | NOT IMPLEMENTED |
-| `/api/v1/cash-movements` | POST | FROZEN | `CashMovementCreate` | `201 CashMovementRead` | REQUIRED | Corresponding AUTHZ-001 permission | NOT IMPLEMENTED |
-| `/api/v1/cash-movements/{movement_id}/reverse` | POST | FROZEN | `CashMovementReversalCreate` | `201 CashMovementRead` | REQUIRED | Corresponding AUTHZ-001 permission | NOT IMPLEMENTED |
-| `/api/v1/shifts/{shift_id}/cash-position` | GET | FROZEN | `shift_id` path UUID | `200 CashPositionRead` | N/A | Corresponding AUTHZ-001 permission | NOT IMPLEMENTED |
-| `/api/v1/shifts/{shift_id}/close` | POST | FROZEN | `CashCloseRequest` | `201 CashCloseRead` | REQUIRED | Corresponding AUTHZ-001 permission | NOT IMPLEMENTED |
-| `/api/v1/shifts/{shift_id}/cash-close` | GET | FROZEN | `shift_id` path UUID | `200 CashCloseRead` | N/A | Corresponding AUTHZ-001 permission | NOT IMPLEMENTED |
+| `/api/v1/cash-movements` | POST | FROZEN | `CashMovementCreate` | `201 CashMovementRead` | REQUIRED | `create_cash_movement` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | NOT IMPLEMENTED |
+| `/api/v1/cash-movements/{movement_id}/reverse` | POST | FROZEN | `CashMovementReversalCreate` | `201 CashMovementRead` | REQUIRED | `reverse_cash_movement` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | NOT IMPLEMENTED |
+| `/api/v1/shifts/{shift_id}/cash-position` | GET | FROZEN | `shift_id` path UUID | `200 CashPositionRead` | N/A | `view_shift` / `view_financial_audit` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | NOT IMPLEMENTED |
+| `/api/v1/shifts/{shift_id}/close` | POST | FROZEN | `CashCloseRequest` | `201 CashCloseRead` | REQUIRED | `declare_observed_cash` + `close_shift` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | NOT IMPLEMENTED |
+| `/api/v1/shifts/{shift_id}/cash-close` | GET | FROZEN | `shift_id` path UUID | `200 CashCloseRead` | N/A | `view_shift` / `view_financial_audit` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | NOT IMPLEMENTED |
 
 The Sale collection read remains `PROPOSED` because filtering, ordering,
 pagination, and bounded result behavior have no frozen source. A separate
@@ -365,8 +368,9 @@ implemented codes.
 | `sale_number_conflict` | 409 | Sale number already exists in the active Business. | Logical schema uniqueness | PROPOSED |
 
 Authentication failures continue to use `authentication_required` with `401`.
-Authorization for financial permissions cannot be finalized until AUTHZ-001
-freezes its permission matrix.
+Authorization permissions are frozen by AUTHZ-001 in
+[PERMISSIONS.md](../security/PERMISSIONS.md); insufficient permissions return
+`403` with `application_code: "permission_denied"`.
 
 ## Implemented API alignment
 
@@ -406,8 +410,9 @@ change backend code:
 
 ## Still open and STOP conditions
 
-- AUTHZ-001 must freeze the corresponding permissions for Sale, Payment,
-  CashMovement, reversal, cash-position read, and close. No role name is assumed.
+- Financial permissions are now frozen by AUTHZ-001 in [PERMISSIONS.md](../security/PERMISSIONS.md)
+  (`create_sale`, `create_cash_payment`, `create_cash_movement`, `reverse_cash_movement`,
+  `declare_observed_cash`, `close_shift`, `view_financial_audit`).
 - Cash Payment needs a frozen initial verification state and any required source
   value before its proposed HTTP schema can become FROZEN.
 - The create-Payment idempotency requirement must be reflected in the domain
