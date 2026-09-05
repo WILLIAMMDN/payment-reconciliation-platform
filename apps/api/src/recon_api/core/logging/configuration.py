@@ -10,6 +10,7 @@ from recon_api.core.config.settings import LogLevel
 from recon_api.core.logging.request_id import get_request_id
 
 _SAFE_EXTRA_FIELDS = ("application_code", "error_type")
+_HANDLER_NAME = "recon_api_json"
 
 
 class RequestContextFilter(logging.Filter):
@@ -40,10 +41,13 @@ class JsonFormatter(logging.Formatter):
 def configure_logging(log_level: LogLevel) -> None:
     """Configure deterministic structured process logging."""
     handler = logging.StreamHandler(sys.stdout)
+    handler.set_name(_HANDLER_NAME)
     handler.addFilter(RequestContextFilter())
     handler.setFormatter(JsonFormatter())
 
     root_logger = logging.getLogger()
-    root_logger.handlers.clear()
+    for existing_handler in root_logger.handlers[:]:
+        if existing_handler.name == _HANDLER_NAME:
+            root_logger.removeHandler(existing_handler)
     root_logger.addHandler(handler)
     root_logger.setLevel(log_level)

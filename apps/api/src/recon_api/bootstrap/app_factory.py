@@ -9,6 +9,10 @@ from recon_api.core.database.boundary import Database
 from recon_api.core.errors.handlers import register_error_handlers
 from recon_api.core.logging.configuration import configure_logging
 from recon_api.core.logging.request_id import RequestIdMiddleware
+from recon_api.modules.businesses.presentation.router import router as businesses_router
+from recon_api.modules.identity_access.infrastructure.development_identity import (
+    DevelopmentIdentityProvider,
+)
 from recon_api.modules.platform.presentation.router import router as platform_router
 
 
@@ -28,9 +32,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = resolved_settings
     app.state.database = Database.from_settings(resolved_settings)
+    app.state.identity_provider = DevelopmentIdentityProvider(resolved_settings.environment)
 
     register_error_handlers(app)
     app.add_middleware(RequestIdMiddleware)
     app.include_router(platform_router)
+    app.include_router(businesses_router, prefix=resolved_settings.api_prefix)
 
     return app

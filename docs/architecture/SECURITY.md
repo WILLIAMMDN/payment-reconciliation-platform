@@ -1,9 +1,10 @@
 # Security v1
 
 - OIDC/OAuth2; Keycloak es candidato OSS preferido si se auto-hospeda.
-- RBAC por tenant; roles iniciales: owner, manager, cashier, reviewer, platform_admin.
+- Autorización inicial por business membership; roles: `OWNER`, `ADMIN`, `WORKER`.
 - Principle of least privilege.
-- Tenant ID derivado de sesión/autorización, no confiado ciegamente desde body.
+- Business ID seleccionado por el request y validado contra la identidad y membership; nunca se
+  confía ciegamente desde el body o un header.
 - Evidencias privadas; acceso mediante URLs firmadas de corta vida.
 - Cifrado TLS en tránsito y cifrado del storage/DB en infraestructura.
 - PII minimizada; no almacenar datos completos de cuentas/teléfonos si no son necesarios.
