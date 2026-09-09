@@ -15,7 +15,7 @@ from sqlalchemy.pool import NullPool
 pytestmark = pytest.mark.integration
 
 _API_ROOT = Path(__file__).parents[2]
-_HEAD_REVISION = "0004_shift_currency_snapshot"
+_HEAD_REVISION = "0005_financial_cash_ledger"
 
 
 async def _create_database(database_url: str, database_name: str) -> None:
@@ -98,7 +98,7 @@ def test_migration_upgrades_database_foundation_to_current_head(
 def test_migration_chain_step_by_step(
     integration_database_url: str,
 ) -> None:
-    """Validate linear sequential migrations: 0001 -> 0002 -> 0003 -> 0004 -> head."""
+    """Validate linear sequential migrations through the FIN-001 head."""
     database_name = f"recon_chain_test_{uuid4().hex}"
     migration_url = make_url(integration_database_url).set(database=database_name)
     rendered_migration_url = migration_url.render_as_string(hide_password=False)
@@ -110,6 +110,7 @@ def test_migration_chain_step_by_step(
         "0002_business_context",
         "0003_operational_context",
         "0004_shift_currency_snapshot",
+        "0005_financial_cash_ledger",
     ]
 
     asyncio.run(_create_database(integration_database_url, database_name))

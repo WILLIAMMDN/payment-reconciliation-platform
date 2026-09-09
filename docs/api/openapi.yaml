@@ -1,611 +1,1301 @@
+---
 openapi: 3.1.0
 info:
   title: Payment Reconciliation API
   version: 0.1.0
-  description: |
-    Documented public surface implemented by the FastAPI application at the
-    API-CONTRACT-001 baseline. Financial target endpoints are intentionally not
-    included here; see `docs/api/FINANCIAL-API-CONTRACT.md`.
-x-document-state: IMPLEMENTED
 paths:
-  /health:
+  "/health":
     get:
-      tags: [platform]
+      tags:
+      - platform
+      summary: Health
+      description: Report that the API process is alive.
       operationId: health_health_get
-      summary: Report process liveness
       responses:
         '200':
-          description: The API process is alive.
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/HealthResponse'
-  /ready:
+                "$ref": "#/components/schemas/HealthResponse"
+  "/ready":
     get:
-      tags: [platform]
+      tags:
+      - platform
+      summary: Readiness
+      description: Report whether PostgreSQL is reachable and can execute a query.
       operationId: readiness_ready_get
-      summary: Report application readiness
       responses:
         '200':
-          description: Required dependencies are available.
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReadinessResponse'
+                "$ref": "#/components/schemas/ReadinessResponse"
         '503':
-          description: A required dependency is unavailable.
+          description: Service Unavailable
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ReadinessResponse'
-  /api/v1/businesses/current:
+                "$ref": "#/components/schemas/ReadinessResponse"
+  "/api/v1/businesses/current":
     get:
-      tags: [businesses]
+      tags:
+      - businesses
+      summary: Current Business
+      description: Return the business already authorized for the current user and
+        request.
       operationId: current_business_api_v1_businesses_current_get
-      summary: Get the membership-validated active business
       parameters:
-        - $ref: '#/components/parameters/XBusinessId'
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
       responses:
         '200':
-          description: Active business profile.
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CurrentBusinessResponse'
-        '401':
-          $ref: '#/components/responses/AuthenticationRequired'
-        '403':
-          $ref: '#/components/responses/BusinessAccessDenied'
+                "$ref": "#/components/schemas/CurrentBusinessResponse"
         '422':
-          $ref: '#/components/responses/ValidationError'
-  /api/v1/branches:
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/api/v1/branches":
     post:
-      tags: [branches]
+      tags:
+      - branches
+      summary: Create a new branch
+      description: Create a new branch scoped to the active business context.
       operationId: create_branch_api_v1_branches_post
-      summary: Create a branch
       parameters:
-        - $ref: '#/components/parameters/XBusinessId'
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/BranchCreate'
+              "$ref": "#/components/schemas/BranchCreate"
       responses:
         '201':
-          description: Branch created.
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BranchRead'
-        '401':
-          $ref: '#/components/responses/AuthenticationRequired'
-        '403':
-          $ref: '#/components/responses/BusinessAccessDenied'
+                "$ref": "#/components/schemas/BranchRead"
         '422':
-          $ref: '#/components/responses/ValidationError'
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
     get:
-      tags: [branches]
+      tags:
+      - branches
+      summary: List branches
+      description: List all branches visible to the active business.
       operationId: list_branches_api_v1_branches_get
-      summary: List branches in the active business
       parameters:
-        - $ref: '#/components/parameters/XBusinessId'
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
       responses:
         '200':
-          description: Branches visible in the active business.
+          description: Successful Response
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/BranchRead'
-        '401':
-          $ref: '#/components/responses/AuthenticationRequired'
-        '403':
-          $ref: '#/components/responses/BusinessAccessDenied'
+                  "$ref": "#/components/schemas/BranchRead"
+                title: Response List Branches Api V1 Branches Get
         '422':
-          $ref: '#/components/responses/ValidationError'
-  /api/v1/branches/{branch_id}:
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/api/v1/branches/{branch_id}":
     get:
-      tags: [branches]
+      tags:
+      - branches
+      summary: Get branch by ID
+      description: Retrieve a branch by ID within the active business context.
       operationId: get_branch_api_v1_branches__branch_id__get
-      summary: Get a branch in the active business
       parameters:
-        - $ref: '#/components/parameters/BranchId'
-        - $ref: '#/components/parameters/XBusinessId'
+      - name: branch_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Branch Id
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
       responses:
         '200':
-          description: Branch detail.
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/BranchRead'
-        '401':
-          $ref: '#/components/responses/AuthenticationRequired'
-        '403':
-          $ref: '#/components/responses/BusinessAccessDenied'
-        '404':
-          $ref: '#/components/responses/BranchNotFound'
+                "$ref": "#/components/schemas/BranchRead"
         '422':
-          $ref: '#/components/responses/ValidationError'
-  /api/v1/registers:
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/api/v1/registers":
     post:
-      tags: [registers]
+      tags:
+      - registers
+      summary: Create a new register
+      description: Create a new register associated with a branch in the active business.
       operationId: create_register_api_v1_registers_post
-      summary: Create a register
       parameters:
-        - $ref: '#/components/parameters/XBusinessId'
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RegisterCreate'
+              "$ref": "#/components/schemas/RegisterCreate"
       responses:
         '201':
-          description: Register created.
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RegisterRead'
-        '401':
-          $ref: '#/components/responses/AuthenticationRequired'
-        '403':
-          $ref: '#/components/responses/BusinessAccessDenied'
-        '404':
-          $ref: '#/components/responses/BranchNotFound'
-        '409':
-          $ref: '#/components/responses/RegisterCodeConflict'
+                "$ref": "#/components/schemas/RegisterRead"
         '422':
-          $ref: '#/components/responses/ValidationError'
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
     get:
-      tags: [registers]
+      tags:
+      - registers
+      summary: List registers
+      description: List registers belonging to the active business, optionally filtered
+        by branch.
       operationId: list_registers_api_v1_registers_get
-      summary: List registers in the active business
       parameters:
-        - $ref: '#/components/parameters/XBusinessId'
-        - in: query
-          name: branch_id
-          required: false
-          description: Filter by branch ID.
-          schema:
-            type: string
+      - name: branch_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
             format: uuid
+          - type: 'null'
+          description: Filter by branch ID
+          title: Branch Id
+        description: Filter by branch ID
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
       responses:
         '200':
-          description: Registers visible in the active business.
+          description: Successful Response
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/RegisterRead'
-        '401':
-          $ref: '#/components/responses/AuthenticationRequired'
-        '403':
-          $ref: '#/components/responses/BusinessAccessDenied'
+                  "$ref": "#/components/schemas/RegisterRead"
+                title: Response List Registers Api V1 Registers Get
         '422':
-          $ref: '#/components/responses/ValidationError'
-  /api/v1/registers/{register_id}:
-    get:
-      tags: [registers]
-      operationId: get_register_api_v1_registers__register_id__get
-      summary: Get a register in the active business
-      parameters:
-        - $ref: '#/components/parameters/RegisterId'
-        - $ref: '#/components/parameters/XBusinessId'
-      responses:
-        '200':
-          description: Register detail.
+          description: Validation Error
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RegisterRead'
-        '401':
-          $ref: '#/components/responses/AuthenticationRequired'
-        '403':
-          $ref: '#/components/responses/BusinessAccessDenied'
-        '404':
-          $ref: '#/components/responses/RegisterNotFound'
-        '422':
-          $ref: '#/components/responses/ValidationError'
-  /api/v1/shifts/open:
-    post:
-      tags: [shifts]
-      operationId: open_shift_api_v1_shifts_open_post
-      summary: Open a shift on a register
-      description: |
-        Opens a shift in the active business. `opening_cash` accepts only an
-        exact decimal string.
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/api/v1/registers/{register_id}":
+    get:
+      tags:
+      - registers
+      summary: Get register by ID
+      description: Retrieve a register by ID within the active business context.
+      operationId: get_register_api_v1_registers__register_id__get
       parameters:
-        - $ref: '#/components/parameters/XBusinessId'
+      - name: register_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Register Id
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/RegisterRead"
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/api/v1/shifts/open":
+    post:
+      tags:
+      - shifts
+      summary: Open a new shift
+      description: Open a new shift on a register belonging to the active business.
+      operationId: open_shift_api_v1_shifts_open_post
+      parameters:
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/OpenShiftRequest'
+              "$ref": "#/components/schemas/OpenShiftRequest"
       responses:
         '201':
-          description: Shift opened.
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ShiftRead'
-        '401':
-          $ref: '#/components/responses/AuthenticationRequired'
-        '403':
-          $ref: '#/components/responses/BusinessAccessDenied'
-        '404':
-          $ref: '#/components/responses/RegisterNotFound'
-        '409':
-          $ref: '#/components/responses/ActiveShiftConflict'
+                "$ref": "#/components/schemas/ShiftRead"
         '422':
-          $ref: '#/components/responses/ValidationError'
-  /api/v1/shifts/current:
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/api/v1/shifts/current":
     get:
-      tags: [shifts]
+      tags:
+      - shifts
+      summary: Get currently open shift for a register
+      description: Retrieve the currently open shift for a given register in the active
+        business.
       operationId: get_current_shift_api_v1_shifts_current_get
-      summary: Get the open shift for a register
       parameters:
-        - $ref: '#/components/parameters/XBusinessId'
-        - in: query
-          name: register_id
-          required: true
-          description: Register whose current shift is requested.
-          schema:
-            type: string
-            format: uuid
+      - name: register_id
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+          description: The register ID
+          title: Register Id
+        description: The register ID
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
       responses:
         '200':
-          description: Currently open shift.
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ShiftRead'
-        '401':
-          $ref: '#/components/responses/AuthenticationRequired'
-        '403':
-          $ref: '#/components/responses/BusinessAccessDenied'
-        '404':
-          $ref: '#/components/responses/ActiveShiftNotFound'
+                "$ref": "#/components/schemas/ShiftRead"
         '422':
-          $ref: '#/components/responses/ValidationError'
-  /api/v1/shifts/{shift_id}:
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/api/v1/shifts/{shift_id}":
     get:
-      tags: [shifts]
+      tags:
+      - shifts
+      summary: Get shift by ID
+      description: Retrieve a shift by ID within the active business context.
       operationId: get_shift_api_v1_shifts__shift_id__get
-      summary: Get a shift in the active business
       parameters:
-        - $ref: '#/components/parameters/ShiftId'
-        - $ref: '#/components/parameters/XBusinessId'
+      - name: shift_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Shift Id
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
       responses:
         '200':
-          description: Shift detail.
+          description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ShiftRead'
-        '401':
-          $ref: '#/components/responses/AuthenticationRequired'
-        '403':
-          $ref: '#/components/responses/BusinessAccessDenied'
-        '404':
-          $ref: '#/components/responses/ShiftNotFound'
+                "$ref": "#/components/schemas/ShiftRead"
         '422':
-          $ref: '#/components/responses/ValidationError'
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/api/v1/sales":
+    post:
+      tags:
+      - sales
+      summary: Create Sale
+      description: Create one immutable Sale in the active business.
+      operationId: create_sale_api_v1_sales_post
+      parameters:
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          title: Idempotency-Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/SaleCreate"
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SaleRead"
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/api/v1/sales/{sale_id}":
+    get:
+      tags:
+      - sales
+      summary: Get Sale
+      description: Get a Sale within the active business boundary.
+      operationId: get_sale_api_v1_sales__sale_id__get
+      parameters:
+      - name: sale_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Sale Id
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/SaleRead"
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/api/v1/payments":
+    post:
+      tags:
+      - payments
+      summary: Record Cash Payment
+      description: Record a cash Payment and exactly one full allocation in one transaction.
+      operationId: record_cash_payment_api_v1_payments_post
+      parameters:
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          title: Idempotency-Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CashPaymentCreate"
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CashPaymentRead"
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/api/v1/cash-movements":
+    post:
+      tags:
+      - cash-movements
+      summary: Create Cash Movement
+      description: Create an independent non-reversal drawer movement.
+      operationId: create_cash_movement_api_v1_cash_movements_post
+      parameters:
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          title: Idempotency-Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CashMovementCreate"
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CashMovementRead"
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/api/v1/cash-movements/{movement_id}/reverse":
+    post:
+      tags:
+      - cash-movements
+      summary: Reverse Cash Movement
+      description: Append the unique exact reversal of an eligible movement.
+      operationId: reverse_cash_movement_api_v1_cash_movements__movement_id__reverse_post
+      parameters:
+      - name: movement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Movement Id
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          title: Idempotency-Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CashMovementReversalCreate"
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CashMovementRead"
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
 components:
-  parameters:
-    XBusinessId:
-      in: header
-      name: X-Business-Id
-      required: true
-      description: Business selected for the authenticated request; membership is validated server-side.
-      schema:
-        type: string
-        format: uuid
-    BranchId:
-      in: path
-      name: branch_id
-      required: true
-      schema:
-        type: string
-        format: uuid
-    RegisterId:
-      in: path
-      name: register_id
-      required: true
-      schema:
-        type: string
-        format: uuid
-    ShiftId:
-      in: path
-      name: shift_id
-      required: true
-      schema:
-        type: string
-        format: uuid
-  responses:
-    AuthenticationRequired:
-      description: Authentication is required.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/ProblemDetail'
-    BusinessAccessDenied:
-      description: The authenticated user has no membership in the selected business.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/ProblemDetail'
-    BranchNotFound:
-      description: The branch was not found in the active business.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/ProblemDetail'
-    RegisterNotFound:
-      description: The register was not found in the active business.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/ProblemDetail'
-    ShiftNotFound:
-      description: The shift was not found in the active business.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/ProblemDetail'
-    ActiveShiftNotFound:
-      description: No open shift exists for the requested register.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/ProblemDetail'
-    RegisterCodeConflict:
-      description: A register with the requested code already exists in the business.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/ProblemDetail'
-    ActiveShiftConflict:
-      description: An open shift already exists on the register.
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/ProblemDetail'
-    ValidationError:
-      description: Request validation failed.
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/HTTPValidationError'
   schemas:
-    ExactNonNegativeMoney:
-      type: string
-      pattern: '^[0-9]+\.[0-9]{2}$'
-      examples: ['150.50']
-      description: Exact non-negative major-unit amount with exactly two fractional digits; JSON numbers are invalid.
-    HealthResponse:
-      type: object
+    BranchCreate:
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Name
+        address_text:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Address Text
       additionalProperties: false
-      required: [status]
+      type: object
+      required:
+      - name
+      title: BranchCreate
+      description: Payload for creating a branch.
+    BranchRead:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        business_id:
+          type: string
+          format: uuid
+          title: Business Id
+        name:
+          type: string
+          title: Name
+        address_text:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Address Text
+        status:
+          "$ref": "#/components/schemas/BranchStatus"
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - business_id
+      - name
+      - address_text
+      - status
+      - created_at
+      - updated_at
+      title: BranchRead
+      description: Public representation of an operational branch.
+    BranchStatus:
+      type: string
+      enum:
+      - ACTIVE
+      - INACTIVE
+      title: BranchStatus
+      description: Operational status of a branch.
+    CashMovementCreate:
+      properties:
+        shift_id:
+          type: string
+          format: uuid
+          title: Shift Id
+        type:
+          type: string
+          enum:
+          - CASH_IN
+          - PAYOUT
+          - CASH_DROP
+          title: Type
+        amount:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Amount
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+          title: Currency
+          examples:
+          - PEN
+        reason:
+          type: string
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+      - shift_id
+      - type
+      - amount
+      - currency
+      - reason
+      title: CashMovementCreate
+      description: Payload for a non-reversal drawer movement.
+    CashMovementRead:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        business_id:
+          type: string
+          format: uuid
+          title: Business Id
+        shift_id:
+          type: string
+          format: uuid
+          title: Shift Id
+        type:
+          "$ref": "#/components/schemas/CashMovementType"
+        amount:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Amount
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+          title: Currency
+          examples:
+          - PEN
+        reason:
+          type: string
+          title: Reason
+        reverses_cash_movement_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Reverses Cash Movement Id
+        created_by_user_id:
+          type: string
+          format: uuid
+          title: Created By User Id
+        occurred_at:
+          type: string
+          format: date-time
+          title: Occurred At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - business_id
+      - shift_id
+      - type
+      - amount
+      - currency
+      - reason
+      - reverses_cash_movement_id
+      - created_by_user_id
+      - occurred_at
+      - created_at
+      title: CashMovementRead
+      description: Public immutable CashMovement representation.
+    CashMovementReversalCreate:
+      properties:
+        reason:
+          type: string
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+      - reason
+      title: CashMovementReversalCreate
+      description: Payload for an exact linked compensating movement.
+    CashMovementType:
+      type: string
+      enum:
+      - CASH_IN
+      - PAYOUT
+      - CASH_DROP
+      - REVERSAL
+      title: CashMovementType
+      description: Explainable drawer effects permitted by FIN-001.
+    CashPaymentCreate:
+      properties:
+        sale_id:
+          type: string
+          format: uuid
+          title: Sale Id
+        method:
+          type: string
+          const: CASH
+          title: Method
+        amount:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Amount
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+          title: Currency
+          examples:
+          - PEN
+      additionalProperties: false
+      type: object
+      required:
+      - sale_id
+      - method
+      - amount
+      - currency
+      title: CashPaymentCreate
+      description: One full cash tender for one Sale; Shift is server-derived.
+    CashPaymentRead:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        business_id:
+          type: string
+          format: uuid
+          title: Business Id
+        shift_id:
+          type: string
+          format: uuid
+          title: Shift Id
+        created_by_user_id:
+          type: string
+          format: uuid
+          title: Created By User Id
+        method:
+          type: string
+          const: CASH
+          title: Method
+        amount:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Amount
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+          title: Currency
+          examples:
+          - PEN
+        verification_status:
+          type: string
+          const: RECORDED
+          title: Verification Status
+        occurred_at:
+          type: string
+          format: date-time
+          title: Occurred At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        allocation:
+          "$ref": "#/components/schemas/PaymentAllocationRead"
+      type: object
+      required:
+      - id
+      - business_id
+      - shift_id
+      - created_by_user_id
+      - method
+      - amount
+      - currency
+      - verification_status
+      - occurred_at
+      - created_at
+      - allocation
+      title: CashPaymentRead
+      description: Public cash Payment with its atomically persisted allocation.
+    CurrentBusinessResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        currency:
+          type: string
+          title: Currency
+        timezone:
+          type: string
+          title: Timezone
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - name
+      - currency
+      - timezone
+      - created_at
+      - updated_at
+      title: CurrentBusinessResponse
+      description: Minimal current business profile.
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            "$ref": "#/components/schemas/ValidationError"
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    HealthResponse:
       properties:
         status:
           type: string
           const: alive
-    ReadinessResponse:
-      type: object
+          title: Status
+          default: alive
       additionalProperties: false
-      required: [status, database]
-      properties:
-        status:
-          type: string
-          enum: [ready, not_ready]
-        database:
-          type: string
-          enum: [available, unavailable]
-    CurrentBusinessResponse:
       type: object
-      additionalProperties: false
-      required: [id, name, currency, timezone, created_at, updated_at]
+      title: HealthResponse
+      description: Liveness response.
+    OpenShiftRequest:
       properties:
-        id:
+        register_id:
           type: string
           format: uuid
-        name:
+          title: Register Id
+        opening_cash:
           type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Opening Cash
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+      additionalProperties: false
+      type: object
+      required:
+      - register_id
+      - opening_cash
+      title: OpenShiftRequest
+      description: Payload to open a new shift.
+    PaymentAllocationRead:
+      properties:
+        payment_id:
+          type: string
+          format: uuid
+          title: Payment Id
+        sale_id:
+          type: string
+          format: uuid
+          title: Sale Id
+        allocated_amount:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Allocated Amount
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
         currency:
           type: string
-          pattern: '^[A-Z]{3}$'
-          examples: [PEN]
-        timezone:
-          type: string
-        created_at:
-          type: string
-          format: date-time
-        updated_at:
-          type: string
-          format: date-time
-    BranchCreate:
+          pattern: "^[A-Z]{3}$"
+          title: Currency
+          examples:
+          - PEN
       type: object
-      additionalProperties: false
-      required: [name]
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 200
-        address_text:
-          type: [string, 'null']
-          maxLength: 500
-    BranchRead:
-      type: object
-      additionalProperties: false
-      required: [id, business_id, name, address_text, status, created_at, updated_at]
-      properties:
-        id:
-          type: string
-          format: uuid
-        business_id:
-          type: string
-          format: uuid
-        name:
-          type: string
-        address_text:
-          type: [string, 'null']
-        status:
-          type: string
-          enum: [ACTIVE, INACTIVE]
-        created_at:
-          type: string
-          format: date-time
-        updated_at:
-          type: string
-          format: date-time
-    RegisterCreate:
-      type: object
-      additionalProperties: false
-      required: [branch_id, name, code]
-      properties:
-        branch_id:
-          type: string
-          format: uuid
-        name:
-          type: string
-          minLength: 1
-          maxLength: 200
-        code:
-          type: string
-          minLength: 1
-          maxLength: 50
-    RegisterRead:
-      type: object
-      additionalProperties: false
-      required: [id, business_id, branch_id, name, code, status, created_at, updated_at]
-      properties:
-        id:
-          type: string
-          format: uuid
-        business_id:
-          type: string
-          format: uuid
-        branch_id:
-          type: string
-          format: uuid
-        name:
-          type: string
-        code:
-          type: string
-        status:
-          type: string
-          enum: [ACTIVE, INACTIVE]
-        created_at:
-          type: string
-          format: date-time
-        updated_at:
-          type: string
-          format: date-time
-    OpenShiftRequest:
-      type: object
-      additionalProperties: false
-      required: [register_id, opening_cash]
-      properties:
-        register_id:
-          type: string
-          format: uuid
-        opening_cash:
-          $ref: '#/components/schemas/ExactNonNegativeMoney'
-    ShiftRead:
-      type: object
-      additionalProperties: false
       required:
-        - id
-        - business_id
-        - register_id
-        - opened_by_user_id
-        - closed_by_user_id
-        - opened_at
-        - closed_at
-        - opening_cash
-        - currency
-        - status
-        - created_at
-        - updated_at
+      - payment_id
+      - sale_id
+      - allocated_amount
+      - currency
+      title: PaymentAllocationRead
+      description: The one immutable full allocation returned with a cash Payment.
+    ReadinessResponse:
+      properties:
+        status:
+          type: string
+          enum:
+          - ready
+          - not_ready
+          title: Status
+          default: ready
+        database:
+          type: string
+          enum:
+          - available
+          - unavailable
+          title: Database
+          default: available
+      additionalProperties: false
+      type: object
+      title: ReadinessResponse
+      description: Readiness response for required application dependencies.
+    RegisterCreate:
+      properties:
+        branch_id:
+          type: string
+          format: uuid
+          title: Branch Id
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Name
+        code:
+          type: string
+          maxLength: 50
+          minLength: 1
+          title: Code
+      additionalProperties: false
+      type: object
+      required:
+      - branch_id
+      - name
+      - code
+      title: RegisterCreate
+      description: Payload for creating a register.
+    RegisterRead:
       properties:
         id:
           type: string
           format: uuid
+          title: Id
         business_id:
           type: string
           format: uuid
+          title: Business Id
+        branch_id:
+          type: string
+          format: uuid
+          title: Branch Id
+        name:
+          type: string
+          title: Name
+        code:
+          type: string
+          title: Code
+        status:
+          "$ref": "#/components/schemas/RegisterStatus"
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - business_id
+      - branch_id
+      - name
+      - code
+      - status
+      - created_at
+      - updated_at
+      title: RegisterRead
+      description: Public representation of a cash register.
+    RegisterStatus:
+      type: string
+      enum:
+      - ACTIVE
+      - INACTIVE
+      title: RegisterStatus
+      description: Operational status of a cash register.
+    SaleCreate:
+      properties:
+        branch_id:
+          type: string
+          format: uuid
+          title: Branch Id
         register_id:
           type: string
           format: uuid
+          title: Register Id
+        shift_id:
+          type: string
+          format: uuid
+          title: Shift Id
+        sale_number:
+          type: string
+          minLength: 1
+          title: Sale Number
+        total_amount:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Total Amount
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+          title: Currency
+          examples:
+          - PEN
+      additionalProperties: false
+      type: object
+      required:
+      - branch_id
+      - register_id
+      - shift_id
+      - sale_number
+      - total_amount
+      - currency
+      title: SaleCreate
+      description: Payload for recording one immutable commercial obligation.
+    SaleRead:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        business_id:
+          type: string
+          format: uuid
+          title: Business Id
+        branch_id:
+          type: string
+          format: uuid
+          title: Branch Id
+        register_id:
+          type: string
+          format: uuid
+          title: Register Id
+        shift_id:
+          type: string
+          format: uuid
+          title: Shift Id
+        created_by_user_id:
+          type: string
+          format: uuid
+          title: Created By User Id
+        sale_number:
+          type: string
+          title: Sale Number
+        total_amount:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Total Amount
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+          title: Currency
+          examples:
+          - PEN
+        status:
+          "$ref": "#/components/schemas/SaleStatus"
+        occurred_at:
+          type: string
+          format: date-time
+          title: Occurred At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - business_id
+      - branch_id
+      - register_id
+      - shift_id
+      - created_by_user_id
+      - sale_number
+      - total_amount
+      - currency
+      - status
+      - occurred_at
+      - created_at
+      title: SaleRead
+      description: Public immutable Sale representation.
+    SaleStatus:
+      type: string
+      enum:
+      - RECORDED
+      title: SaleStatus
+      description: The sole Sale state produced by FIN-001.
+    ShiftRead:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        business_id:
+          type: string
+          format: uuid
+          title: Business Id
+        register_id:
+          type: string
+          format: uuid
+          title: Register Id
         opened_by_user_id:
           type: string
           format: uuid
+          title: Opened By User Id
         closed_by_user_id:
-          type: [string, 'null']
-          format: uuid
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Closed By User Id
         opened_at:
           type: string
           format: date-time
+          title: Opened At
         closed_at:
-          type: [string, 'null']
-          format: date-time
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Closed At
         opening_cash:
-          $ref: '#/components/schemas/ExactNonNegativeMoney'
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Opening Cash
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
         currency:
           type: string
-          pattern: '^[A-Z]{3}$'
-          examples: [PEN]
+          title: Currency
         status:
-          type: string
-          enum: [OPEN, CLOSED]
+          "$ref": "#/components/schemas/ShiftStatus"
         created_at:
           type: string
           format: date-time
+          title: Created At
         updated_at:
           type: string
           format: date-time
-    ProblemDetail:
+          title: Updated At
       type: object
-      additionalProperties: false
-      required: [type, title, status, detail, instance, request_id, application_code]
-      properties:
-        type:
-          type: string
-        title:
-          type: string
-        status:
-          type: integer
-        detail:
-          type: string
-        instance:
-          type: string
-        request_id:
-          type: string
-        application_code:
-          type: string
-    HTTPValidationError:
-      type: object
-      properties:
-        detail:
-          type: array
-          items:
-            $ref: '#/components/schemas/ValidationError'
+      required:
+      - id
+      - business_id
+      - register_id
+      - opened_by_user_id
+      - closed_by_user_id
+      - opened_at
+      - closed_at
+      - opening_cash
+      - currency
+      - status
+      - created_at
+      - updated_at
+      title: ShiftRead
+      description: Public representation of an operational shift.
+    ShiftStatus:
+      type: string
+      enum:
+      - OPEN
+      - CLOSED
+      title: ShiftStatus
+      description: Operational lifecycle status of a shift.
     ValidationError:
-      type: object
-      required: [loc, msg, type]
       properties:
         loc:
-          type: array
           items:
-            oneOf:
-              - type: string
-              - type: integer
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
         msg:
           type: string
+          title: Message
         type:
           type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError

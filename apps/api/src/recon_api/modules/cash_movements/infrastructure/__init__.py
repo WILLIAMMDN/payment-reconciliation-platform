@@ -1,0 +1,1 @@
+"""Cash movement persistence layer."""
