@@ -20,6 +20,9 @@ from recon_api.modules.cash_movements.domain.errors import (
 from recon_api.modules.cash_movements.infrastructure.repositories import (
     SqlAlchemyCashMovementRepository,
 )
+from recon_api.modules.closing.infrastructure.repositories import (
+    SqlAlchemyCashPositionRepository,
+)
 from recon_api.modules.financial_controls.application.service import (
     CommandIdentity,
     claim_command,
@@ -102,6 +105,14 @@ class CreateCashMovement:
             raise CurrencyMismatchError
         if amount <= Decimal("0.00"):
             raise InvalidMoneyError("Cash movement amount must be greater than 0.00.")
+
+        if movement_type in (CashMovementType.PAYOUT, CashMovementType.CASH_DROP):
+            position = await SqlAlchemyCashPositionRepository(self._session).calculate(
+                shift,
+                calculated_at=datetime.now(UTC),
+            )
+            if position.expected_cash - amount < Decimal("0.00"):
+                raise InvalidMoneyError("The cash movement would make expected cash negative.")
 
         decision = await claim_command(self._session, identity)
         if decision.is_replay:
@@ -196,6 +207,14 @@ class ReverseCashMovement:
             business.id, movement_id
         ):
             raise CashMovementNotReversibleError
+
+        if target.type is CashMovementType.CASH_IN:
+            position = await SqlAlchemyCashPositionRepository(self._session).calculate(
+                shift,
+                calculated_at=datetime.now(UTC),
+            )
+            if position.expected_cash - target.amount < Decimal("0.00"):
+                raise InvalidMoneyError("The cash movement would make expected cash negative.")
 
         decision = await claim_command(self._session, identity)
         if decision.is_replay:

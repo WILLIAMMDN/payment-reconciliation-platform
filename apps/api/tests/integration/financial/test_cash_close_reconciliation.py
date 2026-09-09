@@ -22,6 +22,7 @@ from recon_api.modules.businesses.domain.enums import BusinessRole
 from recon_api.modules.businesses.infrastructure.models import BusinessRecord, MembershipRecord
 from recon_api.modules.cash_movements.application.use_cases import CreateCashMovement
 from recon_api.modules.cash_movements.domain.enums import CashMovementType
+from recon_api.modules.cash_movements.infrastructure.models import CashMovementRecord
 from recon_api.modules.closing.application.use_cases import CloseShift
 from recon_api.modules.closing.domain.errors import ShiftAlreadyClosedError
 from recon_api.modules.closing.infrastructure.models import CashCloseRecord
@@ -32,6 +33,10 @@ from recon_api.modules.financial_controls.infrastructure.models import (
     OutboxEventRecord,
 )
 from recon_api.modules.identity_access.infrastructure.models import UserRecord
+from recon_api.modules.payments.infrastructure.models import (
+    PaymentAllocationRecord,
+    PaymentRecord,
+)
 from recon_api.modules.registers.infrastructure.models import RegisterRecord
 from recon_api.modules.shifts.infrastructure.models import ShiftRecord
 
@@ -520,3 +525,251 @@ async def test_close_first_rejects_concurrent_movement(database: Database) -> No
     await close_task
     with pytest.raises(ShiftNotOpenError):
         await movement_task
+
+
+async def test_payout_and_cash_drop_cannot_make_expected_cash_negative(
+    business_session: AsyncSession,
+) -> None:
+    env = await _environment(business_session, name="FIN Negative Payout")
+    app = _app_using_session(business_session)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        # Case 1: opening = 100.00, PAYOUT = 150.00 -> Rejected
+        payout_rejected = await client.post(
+            "/api/v1/cash-movements",
+            headers=_headers(env, "payout-excessive"),
+            json={
+                "shift_id": str(env.shift.id),
+                "type": "PAYOUT",
+                "amount": "150.00",
+                "currency": "PEN",
+                "reason": "Exceeds opening cash",
+            },
+        )
+        assert payout_rejected.status_code == 422
+        assert payout_rejected.json()["application_code"] == "invalid_money"
+
+        # Case 2: opening = 100.00, CASH_DROP = 101.00 -> Rejected
+        drop_rejected = await client.post(
+            "/api/v1/cash-movements",
+            headers=_headers(env, "drop-excessive"),
+            json={
+                "shift_id": str(env.shift.id),
+                "type": "CASH_DROP",
+                "amount": "101.00",
+                "currency": "PEN",
+                "reason": "Exceeds opening cash",
+            },
+        )
+        assert drop_rejected.status_code == 422
+        assert drop_rejected.json()["application_code"] == "invalid_money"
+
+        # Assert zero movements, zero audit events, zero outbox events,
+        # and zero successful idempotency records
+        movements_count = await business_session.scalar(
+            select(func.count())
+            .select_from(CashMovementRecord)
+            .where(
+                CashMovementRecord.business_id == env.business.id,
+                CashMovementRecord.shift_id == env.shift.id,
+            )
+        )
+        audit_count = await business_session.scalar(
+            select(func.count())
+            .select_from(AuditEventRecord)
+            .where(
+                AuditEventRecord.business_id == env.business.id,
+                AuditEventRecord.action == "CASH_MOVEMENT_CREATED",
+            )
+        )
+        outbox_count = await business_session.scalar(
+            select(func.count())
+            .select_from(OutboxEventRecord)
+            .where(
+                OutboxEventRecord.business_id == env.business.id,
+                OutboxEventRecord.event_type == "CASH_MOVEMENT_CREATED",
+            )
+        )
+        idempotency_count = await business_session.scalar(
+            select(func.count())
+            .select_from(IdempotencyKeyRecord)
+            .where(
+                IdempotencyKeyRecord.business_id == env.business.id,
+                IdempotencyKeyRecord.response_status.is_not(None),
+            )
+        )
+        assert movements_count == 0
+        assert audit_count == 0
+        assert outbox_count == 0
+        assert idempotency_count == 0
+
+        # Cash position expected_cash is still 100.00
+        position = await client.get(
+            f"/api/v1/shifts/{env.shift.id}/cash-position",
+            headers=_headers(env),
+        )
+        assert position.status_code == 200
+        assert position.json()["expected_cash"] == "100.00"
+
+        # Boundary Valid Case: opening = 100.00, PAYOUT = 100.00 -> Valid, expected_cash = "0.00"
+        payout_valid = await client.post(
+            "/api/v1/cash-movements",
+            headers=_headers(env, "payout-exact-boundary"),
+            json={
+                "shift_id": str(env.shift.id),
+                "type": "PAYOUT",
+                "amount": "100.00",
+                "currency": "PEN",
+                "reason": "Exact boundary payout",
+            },
+        )
+        assert payout_valid.status_code == 201
+
+        position_after = await client.get(
+            f"/api/v1/shifts/{env.shift.id}/cash-position",
+            headers=_headers(env),
+        )
+        assert position_after.status_code == 200
+        assert position_after.json()["expected_cash"] == "0.00"
+
+
+async def test_post_close_cash_payment_rejected(
+    business_session: AsyncSession,
+) -> None:
+    env = await _environment(business_session, name="FIN Post-Close Payment")
+    app = _app_using_session(business_session)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        # 1. create Sale while Shift OPEN
+        sale_res = await client.post(
+            "/api/v1/sales",
+            headers=_headers(env, "open-sale"),
+            json={
+                "branch_id": str(env.branch.id),
+                "register_id": str(env.register.id),
+                "shift_id": str(env.shift.id),
+                "sale_number": f"V-PC-{env.shift.id.hex[:8]}",
+                "total_amount": "50.00",
+                "currency": "PEN",
+            },
+        )
+        assert sale_res.status_code == 201
+        sale_id = sale_res.json()["id"]
+
+        # 2. close Shift
+        close_res = await client.post(
+            f"/api/v1/shifts/{env.shift.id}/close",
+            headers=_headers(env, "close-for-payment-test"),
+            json={"observed_cash": "100.00", "currency": "PEN"},
+        )
+        assert close_res.status_code == 201
+
+        # 3. POST /api/v1/payments for that Sale
+        payment_res = await client.post(
+            "/api/v1/payments",
+            headers=_headers(env, "post-close-payment"),
+            json={
+                "sale_id": sale_id,
+                "method": "CASH",
+                "amount": "50.00",
+                "currency": "PEN",
+            },
+        )
+        assert payment_res.status_code == 409
+        assert payment_res.json()["application_code"] == "shift_not_open"
+
+        # Assert NO Payment, NO PaymentAllocation, NO audit/outbox/idempotency success
+        payments_count = await business_session.scalar(
+            select(func.count())
+            .select_from(PaymentRecord)
+            .where(
+                PaymentRecord.business_id == env.business.id,
+                PaymentRecord.shift_id == env.shift.id,
+            )
+        )
+        allocations_count = await business_session.scalar(
+            select(func.count())
+            .select_from(PaymentAllocationRecord)
+            .where(PaymentAllocationRecord.business_id == env.business.id)
+        )
+        payment_audits = await business_session.scalar(
+            select(func.count())
+            .select_from(AuditEventRecord)
+            .where(
+                AuditEventRecord.business_id == env.business.id,
+                AuditEventRecord.action == "CASH_PAYMENT_RECORDED",
+            )
+        )
+        payment_outbox = await business_session.scalar(
+            select(func.count())
+            .select_from(OutboxEventRecord)
+            .where(
+                OutboxEventRecord.business_id == env.business.id,
+                OutboxEventRecord.event_type == "CASH_PAYMENT_RECORDED",
+            )
+        )
+        payment_idempotency = await business_session.scalar(
+            select(func.count())
+            .select_from(IdempotencyKeyRecord)
+            .where(
+                IdempotencyKeyRecord.business_id == env.business.id,
+                IdempotencyKeyRecord.key == "post-close-payment",
+                IdempotencyKeyRecord.response_status.is_not(None),
+            )
+        )
+        assert payments_count == 0
+        assert allocations_count == 0
+        assert payment_audits == 0
+        assert payment_outbox == 0
+        assert payment_idempotency == 0
+
+
+async def test_post_close_reversal_rejected(
+    business_session: AsyncSession,
+) -> None:
+    env = await _environment(business_session, name="FIN Post-Close Reversal")
+    app = _app_using_session(business_session)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        # 1. create CASH_IN/PAYOUT/CASH_DROP while open
+        movement_res = await client.post(
+            "/api/v1/cash-movements",
+            headers=_headers(env, "open-cash-in"),
+            json={
+                "shift_id": str(env.shift.id),
+                "type": "CASH_IN",
+                "amount": "25.00",
+                "currency": "PEN",
+                "reason": "Change fund addition",
+            },
+        )
+        assert movement_res.status_code == 201
+        movement_id = movement_res.json()["id"]
+
+        # 2. close Shift
+        close_res = await client.post(
+            f"/api/v1/shifts/{env.shift.id}/close",
+            headers=_headers(env, "close-for-reversal-test"),
+            json={"observed_cash": "125.00", "currency": "PEN"},
+        )
+        assert close_res.status_code == 201
+
+        # 3. POST /cash-movements/{id}/reverse
+        reversal_res = await client.post(
+            f"/api/v1/cash-movements/{movement_id}/reverse",
+            headers=_headers(env, "post-close-reversal"),
+            json={"reason": "Compensate addition"},
+        )
+        assert reversal_res.status_code == 409
+        assert reversal_res.json()["application_code"] == "cash_movement_not_reversible"
+
+        # Assert NO reversal persisted
+        reversals_count = await business_session.scalar(
+            select(func.count())
+            .select_from(CashMovementRecord)
+            .where(
+                CashMovementRecord.business_id == env.business.id,
+                CashMovementRecord.type == "REVERSAL",
+            )
+        )
+        assert reversals_count == 0
