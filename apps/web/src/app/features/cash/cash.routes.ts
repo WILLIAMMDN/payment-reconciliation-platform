@@ -15,4 +15,11 @@ export const CASH_ROUTES: Routes = [
         (m) => m.CashClosePageComponent
       ),
   },
+  {
+    path: 'close/:shiftId',
+    loadComponent: () =>
+      import('./pages/cash-close-page/cash-close-page.component').then(
+        (m) => m.CashClosePageComponent
+      ),
+  },
 ];

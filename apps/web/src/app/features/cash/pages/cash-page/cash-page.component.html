@@ -22,8 +22,9 @@
         <div class="closed-status-banner">
           <nz-tag nzColor="default" class="badge-closed">Turno Cerrado</nz-tag>
           <app-cash-difference-badge
-            [status]="close.differenceStatus"
-            [differenceMinor]="close.differenceMinor"
+            [status]="close.status"
+            [differenceAmount]="close.difference_amount"
+            [currency]="close.currency"
           ></app-cash-difference-badge>
           <a routerLink="/cash/close" class="btn-secondary-view">Ver Resumen de Cierre</a>
         </div>
@@ -70,7 +71,7 @@
     <div class="cash-formula-grid">
       <div class="metric-box">
         <span class="metric-label">Caja inicial</span>
-        <app-money-display [amountMinor]="position().initialCashMinor" size="lg"></app-money-display>
+        <app-money-display [amountString]="position()?.opening_cash ?? '0.00'" [currency]="position()?.currency ?? 'PEN'" size="lg"></app-money-display>
         <span class="metric-note">Apertura del turno</span>
       </div>
 
@@ -78,7 +79,7 @@
 
       <div class="metric-box">
         <span class="metric-label">Ventas en efectivo</span>
-        <app-money-display [amountMinor]="position().cashSalesMinor" size="lg"></app-money-display>
+        <app-money-display [amountString]="position()?.cash_payments ?? '0.00'" [currency]="position()?.currency ?? 'PEN'" size="lg"></app-money-display>
         <span class="metric-note">Cobros en papel/moneda</span>
       </div>
 
@@ -86,7 +87,7 @@
 
       <div class="metric-box">
         <span class="metric-label">Entradas extra</span>
-        <app-money-display [amountMinor]="position().cashInflowsMinor" size="lg"></app-money-display>
+        <app-money-display [amountString]="position()?.cash_in ?? '0.00'" [currency]="position()?.currency ?? 'PEN'" size="lg"></app-money-display>
         <span class="metric-note">Aportes manuales</span>
       </div>
 
@@ -94,7 +95,7 @@
 
       <div class="metric-box">
         <span class="metric-label">Salidas extra</span>
-        <app-money-display [amountMinor]="position().cashOutflowsMinor" size="lg"></app-money-display>
+        <app-money-display [amountString]="netOutflows()" [currency]="position()?.currency ?? 'PEN'" size="lg"></app-money-display>
         <span class="metric-note">Gastos menores/retiros</span>
       </div>
 
@@ -103,7 +104,8 @@
       <div class="metric-box result-box">
         <span class="metric-label expected-label">Efectivo esperado</span>
         <app-money-display
-          [amountMinor]="position().expectedCashMinor"
+          [amountString]="position()?.expected_cash ?? '0.00'"
+          [currency]="position()?.currency ?? 'PEN'"
           size="xl"
           class="expected-money"
         ></app-money-display>
@@ -133,7 +135,7 @@
           <span nz-icon nzType="mobile" class="channel-icon" aria-hidden="true"></span>
         </div>
         <app-money-display
-          [amountMinor]="position().digitalTotals.YAPE"
+          [amountMinor]="digitalTotals().YAPE"
           size="lg"
         ></app-money-display>
       </div>
@@ -144,7 +146,7 @@
           <span nz-icon nzType="mobile" class="channel-icon" aria-hidden="true"></span>
         </div>
         <app-money-display
-          [amountMinor]="position().digitalTotals.PLIN"
+          [amountMinor]="digitalTotals().PLIN"
           size="lg"
         ></app-money-display>
       </div>
@@ -155,7 +157,7 @@
           <span nz-icon nzType="bank" class="channel-icon" aria-hidden="true"></span>
         </div>
         <app-money-display
-          [amountMinor]="position().digitalTotals.BANK_TRANSFER"
+          [amountMinor]="digitalTotals().BANK_TRANSFER"
           size="lg"
         ></app-money-display>
       </div>
@@ -166,7 +168,7 @@
           <span nz-icon nzType="credit-card" class="channel-icon" aria-hidden="true"></span>
         </div>
         <app-money-display
-          [amountMinor]="position().digitalTotals.CARD"
+          [amountMinor]="digitalTotals().CARD"
           size="lg"
         ></app-money-display>
       </div>
@@ -177,7 +179,7 @@
           <span nz-icon nzType="check-circle" class="channel-icon" aria-hidden="true"></span>
         </div>
         <app-money-display
-          [amountMinor]="position().totalDigitalMinor"
+          [amountMinor]="totalDigitalMinor()"
           size="xl"
           class="total-digital-display"
         ></app-money-display>

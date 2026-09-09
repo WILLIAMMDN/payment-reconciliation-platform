@@ -12,9 +12,14 @@ import { CashMovement } from '../../domain/cash.model';
 import { MoneyDisplayComponent } from '../../../../shared/ui/money-display/money-display.component';
 import { CashDifferenceBadgeComponent } from '../../../../shared/ui/cash-difference-badge/cash-difference-badge.component';
 import { ShiftContextService } from '../../../../core/shifts/shift-context.service';
+import { InMemorySessionStore } from '../../../../core/session/in-memory-session.store';
 import { APP_CONFIG } from '../../../../core/config/app-config.token';
 import { IdempotencyTracker } from '../../../../core/idempotency/idempotency';
-import { normalizeMoneyInput, parseExactMoneyToBigInt } from '../../../../shared/domain/money';
+import {
+  formatBigIntToExactMoney,
+  normalizeMoneyInput,
+  parseExactMoneyToBigInt,
+} from '../../../../shared/domain/money';
 import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
 
 @Component({
@@ -38,6 +43,7 @@ import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
 export class CashPageComponent {
   private readonly cashRepo = inject(CashRepository);
   private readonly shiftContext = inject(ShiftContextService);
+  private readonly store = inject(InMemorySessionStore);
   private readonly message = inject(NzMessageService);
   private readonly config = inject(APP_CONFIG);
 
@@ -47,6 +53,23 @@ export class CashPageComponent {
 
   readonly isShiftOpen = this.shiftContext.isShiftOpen;
   readonly currentShift = this.shiftContext.currentShift;
+
+  // Digital metrics
+  readonly digitalTotals = this.store.digitalTotals;
+  readonly totalDigitalMinor = this.store.totalDigitalMinor;
+
+  // Net outflows computed from backend position components
+  readonly netOutflows = computed(() => {
+    const pos = this.position();
+    if (!pos) return '0.00';
+    try {
+      const payoutBig = parseExactMoneyToBigInt(pos.payout) - parseExactMoneyToBigInt(pos.reversals.payout);
+      const dropBig = parseExactMoneyToBigInt(pos.cash_drop) - parseExactMoneyToBigInt(pos.reversals.cash_drop);
+      return formatBigIntToExactMoney(payoutBig + dropBig);
+    } catch {
+      return '0.00';
+    }
+  });
 
   // Authorization: WORKER cannot reverse movements; OWNER/ADMIN can
   readonly canReverse = computed(() => this.config.devContext.role !== 'WORKER');
@@ -80,7 +103,15 @@ export class CashPageComponent {
   });
 
   constructor() {
-    this.shiftContext.loadCurrentShift().subscribe();
+    this.shiftContext.loadCurrentShift().subscribe((shift) => {
+      if (shift) {
+        if (shift.status === 'OPEN') {
+          this.cashRepo.loadCashPosition(shift.id).subscribe();
+        } else if (shift.status === 'CLOSED') {
+          this.cashRepo.loadCashClose(shift.id).subscribe();
+        }
+      }
+    });
   }
 
   openMovementForm(): void {

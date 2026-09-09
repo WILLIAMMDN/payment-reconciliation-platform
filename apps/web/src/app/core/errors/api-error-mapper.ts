@@ -13,6 +13,7 @@ export interface ProblemDetail {
 export const ERROR_MESSAGES_ES: Readonly<Record<string, string>> = {
   permission_denied: 'No tienes permisos para realizar esta operación con tu rol actual.',
   business_access_denied: 'Acceso denegado al negocio seleccionado.',
+  shift_not_found: 'El turno de caja no fue encontrado en este negocio.',
   shift_not_open: 'El turno de caja no está abierto. Debes abrir caja primero.',
   shift_already_closed: 'El turno de caja ya se encuentra cerrado.',
   currency_mismatch: 'La moneda no coincide con la moneda del negocio o turno activo.',
@@ -25,6 +26,7 @@ export const ERROR_MESSAGES_ES: Readonly<Record<string, string>> = {
   cash_movement_not_reversible: 'El movimiento de caja no puede ser revertido (ya revertido o turno cerrado).',
   cash_movement_not_found: 'El movimiento de caja no fue encontrado.',
   active_shift_not_found: 'No existe un turno abierto actualmente en esta caja.',
+  cash_close_not_found: 'No se encontró el cierre de caja para este turno.',
   invalid_money: 'El monto monetario no tiene un formato decimal válido.',
   internal_error: 'Ocurrió un error interno en el servidor. Intente nuevamente más tarde.',
 };
@@ -44,6 +46,16 @@ export function getApiErrorMessage(
 
     const body = err.error as ProblemDetail | null;
     if (body && typeof body === 'object') {
+      if (body.application_code === 'invalid_money' && body.detail) {
+        const detailLower = body.detail.toLowerCase();
+        if (detailLower.includes('below 0.00') || detailLower.includes('por debajo')) {
+          return 'El movimiento dejaría la caja esperada por debajo de S/ 0.00.';
+        }
+        if (detailLower.includes('negative') || detailLower.includes('negativo')) {
+          return 'El efectivo observado no puede ser negativo.';
+        }
+      }
+
       if (body.application_code && ERROR_MESSAGES_ES[body.application_code]) {
         return ERROR_MESSAGES_ES[body.application_code];
       }

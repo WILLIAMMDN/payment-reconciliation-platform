@@ -47,6 +47,24 @@ export class ShiftContextService {
     );
   }
 
+  loadShiftById(shiftId: string): Observable<ShiftRead> {
+    this.isLoading.set(true);
+    this.error.set(null);
+
+    return this.shiftsApi.getShift(shiftId).pipe(
+      tap((shift) => {
+        this.currentShift.set(shift);
+        this.isLoading.set(false);
+      }),
+      catchError((err: unknown) => {
+        this.isLoading.set(false);
+        const message = getApiErrorMessage(err, 'Error al consultar el turno de caja');
+        this.error.set(message);
+        throw err;
+      })
+    );
+  }
+
   openShift(openingCash: string, registerId: string = this.activeRegisterId()): Observable<ShiftRead> {
     this.isLoading.set(true);
     this.error.set(null);
@@ -67,5 +85,19 @@ export class ShiftContextService {
 
   setShift(shift: ShiftRead | null): void {
     this.currentShift.set(shift);
+  }
+
+  markClosed(closedAt?: string, closedByUserId?: string): void {
+    const prev = this.currentShift();
+    if (prev) {
+      this.currentShift.set({
+        ...prev,
+        status: 'CLOSED',
+        closed_at: closedAt ?? new Date().toISOString(),
+        closed_by_user_id: closedByUserId ?? prev.opened_by_user_id,
+      });
+    } else {
+      this.currentShift.set(null);
+    }
   }
 }

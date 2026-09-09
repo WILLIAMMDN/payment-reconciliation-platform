@@ -8,14 +8,21 @@ describe('ApiErrorMapper', () => {
     const codes = [
       'permission_denied',
       'business_access_denied',
+      'shift_not_found',
       'shift_not_open',
+      'shift_already_closed',
       'currency_mismatch',
       'sale_number_conflict',
       'sale_not_found',
       'sale_already_allocated',
       'payment_amount_mismatch',
       'idempotency_conflict',
+      'idempotency_key_required',
       'cash_movement_not_reversible',
+      'cash_movement_not_found',
+      'active_shift_not_found',
+      'cash_close_not_found',
+      'invalid_money',
     ] as const;
 
     for (const code of codes) {
@@ -27,6 +34,32 @@ describe('ApiErrorMapper', () => {
       const message = getApiErrorMessage(httpError);
       expect(message).toBe(ERROR_MESSAGES_ES[code]);
     }
+  });
+
+  it('should map invalid_money with negative expected cash detail to clear Spanish message', () => {
+    const httpError = new HttpErrorResponse({
+      error: {
+        application_code: 'invalid_money',
+        detail: 'Payout or cash drop cannot reduce expected cash below 0.00.',
+      },
+      status: 422,
+    });
+
+    const message = getApiErrorMessage(httpError);
+    expect(message).toBe('El movimiento dejaría la caja esperada por debajo de S/ 0.00.');
+  });
+
+  it('should map invalid_money with negative observed cash detail to clear Spanish message', () => {
+    const httpError = new HttpErrorResponse({
+      error: {
+        application_code: 'invalid_money',
+        detail: 'Observed cash cannot be negative.',
+      },
+      status: 422,
+    });
+
+    const message = getApiErrorMessage(httpError);
+    expect(message).toBe('El efectivo observado no puede ser negativo.');
   });
 
   it('should return safe detail when application code is unknown', () => {

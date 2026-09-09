@@ -60,10 +60,21 @@ describe('DashboardPageComponent', () => {
   it('should display the 5 operational KPI metrics', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Ventas de hoy');
-    expect(el.textContent).toContain('Total cobrado');
+    expect(el.textContent).toContain('Cobrado en efectivo');
     expect(el.textContent).toContain('Efectivo en caja');
     expect(el.textContent).toContain('Pagos digitales');
     expect(el.textContent).toContain('Diferencia de caja');
+  });
+
+  it('should preserve exact decimal string for cash collected without Number conversion', () => {
+    // Exact Money Invariant: Money is transported as decimal string and not converted to JS number
+    const cashCollected = component.cashCollectedString();
+    expect(typeof cashCollected).toBe('string');
+    expect(cashCollected).toBe('40.00');
+
+    // Verify it is not mixed with totalDigitalMinor
+    expect(component.totalDigitalMinor()).toBeTypeOf('number');
+    expect(cashCollected).not.toEqual(component.totalDigitalMinor());
   });
 
   it('should display visible CTA for Nueva venta', () => {

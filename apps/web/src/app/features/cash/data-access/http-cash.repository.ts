@@ -1,8 +1,13 @@
-import { Injectable, Signal, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { Injectable, Signal, inject, signal } from '@angular/core';
+import { Observable, firstValueFrom, tap } from 'rxjs';
 
 import { CashRepository } from './cash.repository';
-import { CashClose, CashCloseInput, CashMovement, CashPosition } from '../domain/cash.model';
+import {
+  CashCloseRead,
+  CashMovement,
+  CashPositionRead,
+} from '../domain/cash.model';
+import { CashCloseApiService } from './cash-close-api.service';
 import { CashMovementsApiService } from './cash-movements-api.service';
 import { ShiftContextService } from '../../../core/shifts/shift-context.service';
 import { InMemorySessionStore } from '../../../core/session/in-memory-session.store';
@@ -12,25 +17,71 @@ import { generateIdempotencyKey } from '../../../core/idempotency/idempotency';
   providedIn: 'root',
 })
 export class HttpCashRepository extends CashRepository {
+  private readonly closeApi = inject(CashCloseApiService);
   private readonly movementsApi = inject(CashMovementsApiService);
   private readonly shiftContext = inject(ShiftContextService);
   private readonly store = inject(InMemorySessionStore);
 
-  override getCashPosition(): Signal<CashPosition> {
-    return this.store.cashPosition;
+  private readonly positionSignal = signal<CashPositionRead | null>(null);
+  private readonly activeCloseSignal = signal<CashCloseRead | null>(null);
+
+  override getCashPosition(): Signal<CashPositionRead | null> {
+    return this.positionSignal.asReadonly();
   }
 
   override getCashMovements(): Signal<readonly CashMovement[]> {
     return this.store.cashMovements;
   }
 
-  override getActiveClose(): Signal<CashClose | null> {
-    return this.store.activeClose;
+  override getActiveClose(): Signal<CashCloseRead | null> {
+    return this.activeCloseSignal.asReadonly();
   }
 
-  override performCashClose(input: CashCloseInput): Promise<CashClose> {
-    // Preserved as mock until FIN-002 backend exists
-    return this.store.performCashClose(input);
+  override loadCashPosition(shiftId: string): Observable<CashPositionRead> {
+    return this.closeApi.getCashPosition(shiftId).pipe(
+      tap((pos) => {
+        this.positionSignal.set(pos);
+      })
+    );
+  }
+
+  override loadCashClose(shiftId: string): Observable<CashCloseRead> {
+    return this.closeApi.getCashClose(shiftId).pipe(
+      tap((close) => {
+        this.activeCloseSignal.set(close);
+      })
+    );
+  }
+
+  override async refreshCashPosition(): Promise<CashPositionRead | null> {
+    const shift = this.shiftContext.currentShift();
+    if (shift && shift.status === 'OPEN') {
+      return firstValueFrom(this.loadCashPosition(shift.id));
+    }
+    return null;
+  }
+
+  override async closeShift(
+    shiftId: string,
+    observedCash: string,
+    currency: string,
+    idempotencyKey: string
+  ): Promise<CashCloseRead> {
+    const response = await firstValueFrom(
+      this.closeApi.closeShift(
+        shiftId,
+        {
+          observed_cash: observedCash,
+          currency,
+        },
+        idempotencyKey
+      )
+    );
+
+    this.activeCloseSignal.set(response);
+    this.shiftContext.markClosed(response.closed_at, response.closed_by_user_id);
+
+    return response;
   }
 
   override async createMovement(
@@ -77,6 +128,9 @@ export class HttpCashRepository extends CashRepository {
 
     this.store.cashMovements.update((prev) => [movement, ...prev]);
 
+    // Refresh cash position from backend authority without manual client calculations
+    await this.refreshCashPosition();
+
     return movement;
   }
 
@@ -117,6 +171,9 @@ export class HttpCashRepository extends CashRepository {
     };
 
     this.store.cashMovements.update((prev) => [movement, ...prev]);
+
+    // Refresh cash position from backend authority without manual client calculations
+    await this.refreshCashPosition();
 
     return movement;
   }
