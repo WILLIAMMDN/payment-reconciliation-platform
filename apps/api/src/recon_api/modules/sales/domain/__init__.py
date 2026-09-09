@@ -1,0 +1,1 @@
+"""Sale domain layer."""

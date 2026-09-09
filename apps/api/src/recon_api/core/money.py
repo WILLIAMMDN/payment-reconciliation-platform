@@ -44,6 +44,13 @@ def validate_exact_non_negative_money(value: object) -> Decimal:
     return Decimal(value_str)
 
 
+def validate_currency_code(value: object) -> str:
+    """Validate an uppercase three-letter currency snapshot without coercion."""
+    if not isinstance(value, str) or _ISO_4217_CURRENCY_REGEX.fullmatch(value) is None:
+        raise ValueError("Currency must be three uppercase letters.")
+    return value
+
+
 ExactNonNegativeMoney = Annotated[
     Decimal,
     BeforeValidator(validate_exact_non_negative_money),
@@ -57,6 +64,18 @@ ExactNonNegativeMoney = Annotated[
                 "Exact non-negative major-unit amount with exactly two fractional digits; "
                 "JSON numbers are invalid."
             ),
+        }
+    ),
+]
+
+CurrencyCode = Annotated[
+    str,
+    BeforeValidator(validate_currency_code),
+    WithJsonSchema(
+        {
+            "type": "string",
+            "pattern": ISO_4217_CURRENCY_PATTERN,
+            "examples": ["PEN"],
         }
     ),
 ]

@@ -11,8 +11,16 @@ from recon_api.core.config.settings import get_settings
 from recon_api.core.database.base import Base
 from recon_api.modules.branches.infrastructure.models import BranchRecord
 from recon_api.modules.businesses.infrastructure.models import BusinessRecord, MembershipRecord
+from recon_api.modules.cash_movements.infrastructure.models import CashMovementRecord
+from recon_api.modules.financial_controls.infrastructure.models import (
+    AuditEventRecord,
+    IdempotencyKeyRecord,
+    OutboxEventRecord,
+)
 from recon_api.modules.identity_access.infrastructure.models import UserRecord
+from recon_api.modules.payments.infrastructure.models import PaymentAllocationRecord, PaymentRecord
 from recon_api.modules.registers.infrastructure.models import RegisterRecord
+from recon_api.modules.sales.infrastructure.models import SaleRecord
 from recon_api.modules.shifts.infrastructure.models import ShiftRecord
 
 config = context.config
@@ -28,6 +36,13 @@ _MAPPED_MODELS = (
     BranchRecord,
     RegisterRecord,
     ShiftRecord,
+    SaleRecord,
+    PaymentRecord,
+    PaymentAllocationRecord,
+    CashMovementRecord,
+    IdempotencyKeyRecord,
+    AuditEventRecord,
+    OutboxEventRecord,
 )
 
 

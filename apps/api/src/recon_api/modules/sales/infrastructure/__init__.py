@@ -1,0 +1,1 @@
+"""Sale persistence layer."""

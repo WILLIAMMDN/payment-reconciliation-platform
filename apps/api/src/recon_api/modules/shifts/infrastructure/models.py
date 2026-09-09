@@ -12,6 +12,7 @@ from sqlalchemy import (
     Index,
     Numeric,
     String,
+    UniqueConstraint,
     func,
     text,
 )
@@ -39,6 +40,7 @@ class ShiftRecord(Base):
             ["registers.id", "registers.business_id"],
             name="fk_shifts_register_business",
         ),
+        UniqueConstraint("id", "business_id", name="uq_shifts_id_business_id"),
         Index(
             "uq_shifts_active_per_register",
             "register_id",
