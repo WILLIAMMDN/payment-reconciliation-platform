@@ -1,13 +1,21 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { DatePipe } from '@angular/common';
+import { DatePipe, SlicePipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { NzIconDirective } from 'ng-zorro-antd/icon';
 import { NzTableModule } from 'ng-zorro-antd/table';
 import { NzTagComponent } from 'ng-zorro-antd/tag';
+import { NzMessageService } from 'ng-zorro-antd/message';
 
 import { CashRepository } from '../../data-access/cash.repository';
+import { CashMovement } from '../../domain/cash.model';
 import { MoneyDisplayComponent } from '../../../../shared/ui/money-display/money-display.component';
 import { CashDifferenceBadgeComponent } from '../../../../shared/ui/cash-difference-badge/cash-difference-badge.component';
+import { ShiftContextService } from '../../../../core/shifts/shift-context.service';
+import { APP_CONFIG } from '../../../../core/config/app-config.token';
+import { IdempotencyTracker } from '../../../../core/idempotency/idempotency';
+import { normalizeMoneyInput, parseExactMoneyToBigInt } from '../../../../shared/domain/money';
+import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
 
 @Component({
   selector: 'app-cash-page',
@@ -15,6 +23,8 @@ import { CashDifferenceBadgeComponent } from '../../../../shared/ui/cash-differe
   imports: [
     RouterLink,
     DatePipe,
+    SlicePipe,
+    FormsModule,
     NzIconDirective,
     NzTableModule,
     NzTagComponent,
@@ -27,8 +37,157 @@ import { CashDifferenceBadgeComponent } from '../../../../shared/ui/cash-differe
 })
 export class CashPageComponent {
   private readonly cashRepo = inject(CashRepository);
+  private readonly shiftContext = inject(ShiftContextService);
+  private readonly message = inject(NzMessageService);
+  private readonly config = inject(APP_CONFIG);
 
   readonly position = this.cashRepo.getCashPosition();
   readonly movements = this.cashRepo.getCashMovements();
   readonly activeClose = this.cashRepo.getActiveClose();
+
+  readonly isShiftOpen = this.shiftContext.isShiftOpen;
+  readonly currentShift = this.shiftContext.currentShift;
+
+  // Authorization: WORKER cannot reverse movements; OWNER/ADMIN can
+  readonly canReverse = computed(() => this.config.devContext.role !== 'WORKER');
+
+  // Movement form state
+  readonly showMovementForm = signal<boolean>(false);
+  readonly movementType = signal<'CASH_IN' | 'PAYOUT' | 'CASH_DROP'>('CASH_IN');
+  readonly movementAmount = signal<string>('50.00');
+  readonly movementReason = signal<string>('');
+  readonly isSubmittingMovement = signal<boolean>(false);
+  readonly movementError = signal<string | null>(null);
+  private readonly movementTracker = new IdempotencyTracker();
+
+  // Reversal form state
+  readonly showReversalForm = signal<boolean>(false);
+  readonly targetMovement = signal<CashMovement | null>(null);
+  readonly reversalReason = signal<string>('');
+  readonly isSubmittingReversal = signal<boolean>(false);
+  readonly reversalError = signal<string | null>(null);
+  private readonly reversalTracker = new IdempotencyTracker();
+
+  readonly normalizedMovementAmount = computed(() => normalizeMoneyInput(this.movementAmount()));
+  readonly isValidMovementAmount = computed(() => {
+    const norm = this.normalizedMovementAmount();
+    if (!norm) return false;
+    try {
+      return parseExactMoneyToBigInt(norm) > 0n;
+    } catch {
+      return false;
+    }
+  });
+
+  constructor() {
+    this.shiftContext.loadCurrentShift().subscribe();
+  }
+
+  openMovementForm(): void {
+    if (!this.isShiftOpen()) {
+      this.message.warning('Debes abrir caja primero antes de registrar un movimiento.');
+      return;
+    }
+    this.movementTracker.refreshKey();
+    this.movementError.set(null);
+    this.movementReason.set('');
+    this.showMovementForm.set(true);
+  }
+
+  closeMovementForm(): void {
+    this.showMovementForm.set(false);
+    this.movementError.set(null);
+  }
+
+  async submitMovement(isRetry: boolean = false): Promise<void> {
+    if (!this.isShiftOpen() || !this.isValidMovementAmount() || !this.movementReason().trim()) {
+      return;
+    }
+
+    if (this.isSubmittingMovement()) return;
+
+    this.isSubmittingMovement.set(true);
+    this.movementError.set(null);
+
+    const key = isRetry ? this.movementTracker.getKeyForRetry() : this.movementTracker.getOrCreateKey();
+    const amountStr = this.normalizedMovementAmount() || '0.00';
+
+    try {
+      await this.cashRepo.createMovement(
+        this.movementType(),
+        amountStr,
+        this.movementReason().trim(),
+        key
+      );
+
+      this.message.success('Movimiento de caja registrado exitosamente');
+      this.showMovementForm.set(false);
+      this.movementReason.set('');
+    } catch (err: unknown) {
+      const msg = getApiErrorMessage(err, 'Error al registrar el movimiento de caja');
+      this.movementError.set(msg);
+      this.message.error(msg);
+    } finally {
+      this.isSubmittingMovement.set(false);
+    }
+  }
+
+  openReversalForm(mov: CashMovement): void {
+    if (!this.canReverse()) {
+      this.message.warning('Tu rol no tiene permisos para revertir movimientos.');
+      return;
+    }
+    this.reversalTracker.refreshKey();
+    this.targetMovement.set(mov);
+    this.reversalReason.set('');
+    this.reversalError.set(null);
+    this.showReversalForm.set(true);
+  }
+
+  closeReversalForm(): void {
+    this.showReversalForm.set(false);
+    this.targetMovement.set(null);
+    this.reversalError.set(null);
+  }
+
+  async submitReversal(isRetry: boolean = false): Promise<void> {
+    const target = this.targetMovement();
+    if (!target || !this.reversalReason().trim()) return;
+
+    if (this.isSubmittingReversal()) return;
+
+    this.isSubmittingReversal.set(true);
+    this.reversalError.set(null);
+
+    const key = isRetry ? this.reversalTracker.getKeyForRetry() : this.reversalTracker.getOrCreateKey();
+
+    try {
+      await this.cashRepo.reverseMovement(
+        target.id,
+        this.reversalReason().trim(),
+        key
+      );
+
+      this.message.success('Reversión de movimiento registrada exitosamente');
+      this.closeReversalForm();
+    } catch (err: unknown) {
+      const msg = getApiErrorMessage(err, 'Error al registrar la reversión');
+      this.reversalError.set(msg);
+      this.message.error(msg);
+    } finally {
+      this.isSubmittingReversal.set(false);
+    }
+  }
+
+  isMovementReversible(mov: CashMovement): boolean {
+    if (!this.isShiftOpen() || !this.canReverse()) return false;
+    if (mov.type === 'REVERSAL' || mov.type === 'INITIAL' || mov.type === 'SALE') return false;
+
+    // Check if already reversed by another movement in the list
+    const hasBeenReversed = this.movements().some(
+      (m) => m.type === 'REVERSAL' && m.reverses_cash_movement_id === mov.id
+    );
+
+    return !hasBeenReversed;
+  }
 }

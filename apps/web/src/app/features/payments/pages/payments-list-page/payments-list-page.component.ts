@@ -10,6 +10,8 @@ import { PaymentMethodBadgeComponent } from '../../../../shared/ui/payment-metho
 import { PaymentStatusBadgeComponent } from '../../../../shared/ui/payment-status-badge/payment-status-badge.component';
 import { isDigitalMethod } from '../../domain/payment.model';
 
+import { formatBigIntToExactMoney, parseExactMoneyToBigInt } from '../../../../shared/domain/money';
+
 @Component({
   selector: 'app-payments-list-page',
   standalone: true,
@@ -45,9 +47,14 @@ export class PaymentsListPageComponent {
     return list;
   });
 
-  readonly totalMinor = computed(() =>
-    this.filteredPayments().reduce((acc, p) => acc + p.amountMinor, 0)
-  );
+  readonly totalAmount = computed(() => {
+    const list = this.filteredPayments();
+    const total = list.reduce(
+      (acc, p) => acc + (p.amount ? parseExactMoneyToBigInt(p.amount) : 0n),
+      0n
+    );
+    return formatBigIntToExactMoney(total);
+  });
 
   readonly totalCount = computed(() => this.filteredPayments().length);
 }

@@ -42,7 +42,7 @@
         <span nz-icon nzType="shopping-cart" class="kpi-icon" aria-hidden="true"></span>
       </div>
       <div class="kpi-body">
-        <app-money-display [amountMinor]="todaySalesTotalMinor()" size="xl"></app-money-display>
+        <app-money-display [amountString]="todaySalesTotal()" size="xl"></app-money-display>
         <span class="kpi-sub">{{ todaySalesCount() }} transacciones realizadas</span>
       </div>
     </div>
@@ -177,7 +177,7 @@
                 <span class="sale-tag">#{{ sale.saleNumber }}</span>
               </td>
               <td class="col-total">
-                <app-money-display [amountMinor]="sale.amountMinor" size="md"></app-money-display>
+                <app-money-display [amountString]="sale.totalAmount" [currency]="sale.currency" size="md"></app-money-display>
               </td>
               <td>
                 <app-payment-method-badge [method]="sale.primaryPaymentMethod"></app-payment-method-badge>
@@ -206,7 +206,7 @@
             <span class="col-time">{{ sale.createdAt | date: 'HH:mm:ss' }}</span>
           </div>
           <div class="card-row">
-            <app-money-display [amountMinor]="sale.amountMinor" size="lg"></app-money-display>
+            <app-money-display [amountString]="sale.totalAmount" [currency]="sale.currency" size="lg"></app-money-display>
             <app-payment-method-badge [method]="sale.primaryPaymentMethod"></app-payment-method-badge>
           </div>
           <div class="card-row card-sub">

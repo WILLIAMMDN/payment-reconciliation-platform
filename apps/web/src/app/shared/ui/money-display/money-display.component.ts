@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { formatMinorUnits } from '../../domain/money';
+import { formatExactMoneyDisplay, formatMinorUnits } from '../../domain/money';
 
 export type MoneyDisplaySize = 'sm' | 'md' | 'lg' | 'xl';
 export type MoneyDisplayVariant = 'default' | 'success' | 'danger' | 'warning' | 'muted';
@@ -70,14 +70,23 @@ export type MoneyDisplayVariant = 'default' | 'success' | 'danger' | 'warning' |
   `,
 })
 export class MoneyDisplayComponent {
-  readonly amountMinor = input.required<number>();
+  readonly amountString = input<string | null>(null);
+  readonly amountMinor = input<number | null>(null);
   readonly currency = input<string>('PEN');
   readonly size = input<MoneyDisplaySize>('md');
   readonly variant = input<MoneyDisplayVariant>('default');
   readonly showSign = input<boolean>(false);
 
   readonly formatted = computed(() => {
-    const amount = this.amountMinor();
+    const str = this.amountString();
+    if (str != null) {
+      const formatted = formatExactMoneyDisplay(str, this.currency());
+      if (this.showSign() && !str.startsWith('-') && str !== '0.00') {
+        return `+${formatted}`;
+      }
+      return formatted;
+    }
+    const amount = this.amountMinor() ?? 0;
     const formatted = formatMinorUnits(amount, this.currency());
     if (this.showSign() && amount > 0) {
       return `+${formatted}`;

@@ -7,6 +7,17 @@
     </div>
 
     <div class="header-actions">
+      <button
+        type="button"
+        class="cta-btn-secondary"
+        [disabled]="!isShiftOpen()"
+        (click)="openMovementForm()"
+        aria-label="Registrar movimiento manual de caja"
+      >
+        <span nz-icon nzType="plus-circle" aria-hidden="true"></span>
+        <span>Registrar Movimiento</span>
+      </button>
+
       @if (activeClose(); as close) {
         <div class="closed-status-banner">
           <nz-tag nzColor="default" class="badge-closed">Turno Cerrado</nz-tag>
@@ -28,6 +39,21 @@
       }
     </div>
   </div>
+
+  <!-- Shift Guard Alert Banner -->
+  @if (!isShiftOpen()) {
+    <div class="shift-warning-banner" role="alert">
+      <div class="warning-icon-col">
+        <span nz-icon nzType="exclamation-circle" class="warning-icon" aria-hidden="true"></span>
+      </div>
+      <div class="warning-content">
+        <h3 class="warning-title">Abrir caja primero</h3>
+        <p class="warning-desc">
+          No hay un turno de caja abierto en este punto de venta. Para registrar movimientos o arquear caja, primero debes abrir el turno de caja.
+        </p>
+      </div>
+    </div>
+  }
 
   <!-- Physical Cash Section -->
   <div class="section-card physical-cash-section">
@@ -162,8 +188,19 @@
   <!-- Recent Movements Table -->
   <div class="section-card movements-section">
     <div class="movements-header">
-      <h3 class="section-title">Movimientos en Gaveta de Efectivo</h3>
-      <span class="sub-counter">{{ movements().length }} registros</span>
+      <div>
+        <h3 class="section-title">Movimientos en Gaveta de Efectivo</h3>
+        <span class="sub-counter">{{ movements().length }} registros auditables</span>
+      </div>
+      <button
+        type="button"
+        class="cta-btn-secondary-sm"
+        [disabled]="!isShiftOpen()"
+        (click)="openMovementForm()"
+      >
+        <span nz-icon nzType="plus" aria-hidden="true"></span>
+        <span>Nuevo Movimiento</span>
+      </button>
     </div>
 
     <div class="table-container">
@@ -179,8 +216,9 @@
           <tr>
             <th scope="col">Hora</th>
             <th scope="col">Tipo de Movimiento</th>
-            <th scope="col">Descripción</th>
+            <th scope="col">Descripción / Motivo</th>
             <th scope="col">Importe</th>
+            <th scope="col" class="col-actions-header">Acciones</th>
           </tr>
         </thead>
         <tbody>
@@ -198,18 +236,53 @@
                   @case ('INFLOW') {
                     <nz-tag nzColor="cyan">Ingreso Extra</nz-tag>
                   }
+                  @case ('CASH_IN') {
+                    <nz-tag nzColor="cyan">Ingreso Extra</nz-tag>
+                  }
                   @case ('OUTFLOW') {
                     <nz-tag nzColor="red">Egreso Extra</nz-tag>
                   }
+                  @case ('PAYOUT') {
+                    <nz-tag nzColor="orange">Egreso / Gasto</nz-tag>
+                  }
+                  @case ('CASH_DROP') {
+                    <nz-tag nzColor="purple">Retiro / Blindaje</nz-tag>
+                  }
+                  @case ('REVERSAL') {
+                    <nz-tag nzColor="volcano">Reversión</nz-tag>
+                  }
                 }
               </td>
-              <td class="col-desc">{{ mov.description }}</td>
+              <td class="col-desc">
+                <span>{{ mov.description }}</span>
+                @if (mov.reverses_cash_movement_id) {
+                  <span class="linked-reversal-ref"> (Revierte #{{ mov.reverses_cash_movement_id | slice: 0: 8 }})</span>
+                }
+              </td>
               <td class="col-amount">
                 <app-money-display
-                  [amountMinor]="mov.amountMinor"
-                  [variant]="mov.type === 'OUTFLOW' ? 'danger' : 'default'"
+                  [amountString]="mov.amountString || mov.amount"
+                  [currency]="mov.currency || 'PEN'"
+                  [variant]="(mov.type === 'OUTFLOW' || mov.type === 'PAYOUT' || mov.type === 'CASH_DROP') ? 'danger' : 'default'"
                   size="md"
                 ></app-money-display>
+              </td>
+              <td class="col-actions">
+                @if (isMovementReversible(mov)) {
+                  <button
+                    type="button"
+                    class="btn-action-revert"
+                    (click)="openReversalForm(mov)"
+                    title="Revertir este movimiento"
+                  >
+                    <span nz-icon nzType="rollback" aria-hidden="true"></span>
+                    <span>Revertir</span>
+                  </button>
+                } @else if (mov.type === 'REVERSAL') {
+                  <span class="tag-compensation">Contra-asiento</span>
+                } @else {
+                  <span class="text-muted-dash">—</span>
+                }
               </td>
             </tr>
           }
@@ -218,3 +291,205 @@
     </div>
   </div>
 </div>
+
+<!-- Modal: Registrar Movimiento -->
+@if (showMovementForm()) {
+  <div class="modal-backdrop">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-mov-title">
+      <div class="modal-header">
+        <h3 id="modal-mov-title" class="modal-title">Registrar Movimiento de Efectivo</h3>
+        <button type="button" class="btn-close" (click)="closeMovementForm()" aria-label="Cerrar modal">
+          <span nz-icon nzType="close" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        @if (movementError()) {
+          <div class="modal-error-banner" role="alert">
+            <span nz-icon nzType="close-circle" class="error-icon" aria-hidden="true"></span>
+            <div class="modal-error-text">
+              <span>{{ movementError() }}</span>
+              <button
+                type="button"
+                class="btn-retry-inline"
+                [disabled]="isSubmittingMovement()"
+                (click)="submitMovement(true)"
+              >
+                Reintentar
+              </button>
+            </div>
+          </div>
+        }
+
+        <div class="form-group">
+          <span class="form-label" id="mov-type-label">Tipo de Movimiento</span>
+          <div class="type-selector-grid" role="radiogroup" aria-labelledby="mov-type-label">
+            <button
+              type="button"
+              role="radio"
+              [attr.aria-checked]="movementType() === 'CASH_IN'"
+              class="type-btn"
+              [class.active]="movementType() === 'CASH_IN'"
+              (click)="movementType.set('CASH_IN')"
+            >
+              <span class="type-btn-name">Ingreso Extra (CASH_IN)</span>
+              <span class="type-btn-desc">Aporte de sencillo, fondo adicional</span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              [attr.aria-checked]="movementType() === 'PAYOUT'"
+              class="type-btn"
+              [class.active]="movementType() === 'PAYOUT'"
+              (click)="movementType.set('PAYOUT')"
+            >
+              <span class="type-btn-name">Egreso / Gasto (PAYOUT)</span>
+              <span class="type-btn-desc">Compra menor, pago de flete</span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              [attr.aria-checked]="movementType() === 'CASH_DROP'"
+              class="type-btn"
+              [class.active]="movementType() === 'CASH_DROP'"
+              (click)="movementType.set('CASH_DROP')"
+            >
+              <span class="type-btn-name">Retiro / Blindaje (CASH_DROP)</span>
+              <span class="type-btn-desc">Envío de efectivo a caja fuerte</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="mov-amount" class="form-label">Importe <span class="required-star">*</span></label>
+          <div class="amount-input-group">
+            <span class="currency-prefix">S/</span>
+            <input
+              id="mov-amount"
+              type="text"
+              class="modal-input"
+              [ngModel]="movementAmount()"
+              (ngModelChange)="movementAmount.set($event)"
+              placeholder="0.00"
+              [disabled]="isSubmittingMovement()"
+            />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="mov-reason" class="form-label">Motivo o Justificación <span class="required-star">*</span></label>
+          <textarea
+            id="mov-reason"
+            rows="3"
+            class="modal-textarea"
+            [ngModel]="movementReason()"
+            (ngModelChange)="movementReason.set($event)"
+            placeholder="Describe la razón del movimiento (requerido por auditoría)..."
+            [disabled]="isSubmittingMovement()"
+          ></textarea>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button
+          type="button"
+          class="btn-modal-cancel"
+          (click)="closeMovementForm()"
+          [disabled]="isSubmittingMovement()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn-modal-submit"
+          [disabled]="!isValidMovementAmount() || !movementReason().trim() || isSubmittingMovement()"
+          (click)="submitMovement(false)"
+        >
+          <span nz-icon [nzType]="isSubmittingMovement() ? 'sync' : 'check'" [nzSpin]="isSubmittingMovement()" aria-hidden="true"></span>
+          <span>{{ isSubmittingMovement() ? 'Registrando...' : 'Registrar Movimiento' }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Modal: Revertir Movimiento -->
+@if (showReversalForm()) {
+  <div class="modal-backdrop">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-rev-title">
+      <div class="modal-header">
+        <h3 id="modal-rev-title" class="modal-title">Revertir Movimiento de Gaveta</h3>
+        <button type="button" class="btn-close" (click)="closeReversalForm()" aria-label="Cerrar modal">
+          <span nz-icon nzType="close" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        @if (reversalError()) {
+          <div class="modal-error-banner" role="alert">
+            <span nz-icon nzType="close-circle" class="error-icon" aria-hidden="true"></span>
+            <div class="modal-error-text">
+              <span>{{ reversalError() }}</span>
+              <button
+                type="button"
+                class="btn-retry-inline"
+                [disabled]="isSubmittingReversal()"
+                (click)="submitReversal(true)"
+              >
+                Reintentar
+              </button>
+            </div>
+          </div>
+        }
+
+        @if (targetMovement(); as target) {
+          <div class="target-movement-summary">
+            <span class="target-summary-title">Movimiento a revertir:</span>
+            <div class="target-summary-details">
+              <span><strong>Tipo:</strong> {{ target.type }}</span>
+              <span><strong>Motivo original:</strong> {{ target.description }}</span>
+              <span><strong>Importe:</strong> <app-money-display [amountString]="target.amountString || target.amount" [currency]="target.currency || 'PEN'" size="sm"></app-money-display></span>
+            </div>
+            <p class="reversal-notice">
+              <span nz-icon nzType="info-circle" aria-hidden="true"></span>
+              Se registrará un contra-asiento auditable tipo REVERSAL que anulará el impacto de este movimiento en el saldo esperado.
+            </p>
+          </div>
+        }
+
+        <div class="form-group">
+          <label for="rev-reason" class="form-label">Motivo de la Reversión <span class="required-star">*</span></label>
+          <textarea
+            id="rev-reason"
+            rows="3"
+            class="modal-textarea"
+            [ngModel]="reversalReason()"
+            (ngModelChange)="reversalReason.set($event)"
+            placeholder="Indica la razón de auditoría para anular este movimiento..."
+            [disabled]="isSubmittingReversal()"
+          ></textarea>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button
+          type="button"
+          class="btn-modal-cancel"
+          (click)="closeReversalForm()"
+          [disabled]="isSubmittingReversal()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn-modal-danger"
+          [disabled]="!reversalReason().trim() || isSubmittingReversal()"
+          (click)="submitReversal(false)"
+        >
+          <span nz-icon [nzType]="isSubmittingReversal() ? 'sync' : 'rollback'" [nzSpin]="isSubmittingReversal()" aria-hidden="true"></span>
+          <span>{{ isSubmittingReversal() ? 'Revirtiendo...' : 'Confirmar Reversión' }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+}

@@ -36,7 +36,8 @@ import {
       font-size: 12px;
     }
 
-    .status-registered {
+    .status-registered,
+    .status-recorded {
       background-color: #f0f5ff;
       border-color: #adc6ff;
       color: #1d39c4;
@@ -55,6 +56,6 @@ export class PaymentStatusBadgeComponent {
   readonly label = computed(() => PAYMENT_STATUS_LABELS[this.status()]);
 
   readonly iconName = computed(() => {
-    return this.status() === 'REGISTERED' ? 'clock-circle' : 'exclamation-circle';
+    return this.status() === 'PENDING' ? 'exclamation-circle' : 'clock-circle';
   });
 }

@@ -9,8 +9,69 @@
     <p class="form-subtitle">Ingresa el importe y selecciona el medio de cobro correspondiente</p>
   </div>
 
+  <!-- Shift Guard Alert Banner -->
+  @if (!isShiftOpen()) {
+    <div class="shift-warning-banner" role="alert">
+      <div class="warning-icon-col">
+        <span nz-icon nzType="exclamation-circle" class="warning-icon" aria-hidden="true"></span>
+      </div>
+      <div class="warning-content">
+        <h3 class="warning-title">Abrir caja primero</h3>
+        <p class="warning-desc">
+          No hay un turno de caja abierto en este punto de venta. Para registrar ventas y movimientos financieros, primero debes abrir el turno de caja.
+        </p>
+        <button
+          type="button"
+          class="btn-open-shift-quick"
+          [disabled]="isOpeningShift()"
+          (click)="openShiftQuick()"
+        >
+          <span nz-icon [nzType]="isOpeningShift() ? 'sync' : 'wallet'" [nzSpin]="isOpeningShift()" aria-hidden="true"></span>
+          <span>{{ isOpeningShift() ? 'Abriendo caja...' : 'Abrir Caja Inicial (S/ 150.00)' }}</span>
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- Error Banners with Retry -->
+  @if (saleErrorMessage()) {
+    <div class="error-banner" role="alert">
+      <div class="error-text-box">
+        <span nz-icon nzType="close-circle" class="error-icon" aria-hidden="true"></span>
+        <span>{{ saleErrorMessage() }}</span>
+      </div>
+      <button
+        type="button"
+        class="btn-retry-action"
+        [disabled]="isSubmitting()"
+        (click)="retrySale()"
+      >
+        <span nz-icon nzType="sync" aria-hidden="true"></span>
+        <span>Reintentar Venta</span>
+      </button>
+    </div>
+  }
+
+  @if (paymentErrorMessage()) {
+    <div class="error-banner" role="alert">
+      <div class="error-text-box">
+        <span nz-icon nzType="close-circle" class="error-icon" aria-hidden="true"></span>
+        <span>{{ paymentErrorMessage() }}</span>
+      </div>
+      <button
+        type="button"
+        class="btn-retry-action"
+        [disabled]="isSubmitting()"
+        (click)="retryPayment()"
+      >
+        <span nz-icon nzType="sync" aria-hidden="true"></span>
+        <span>Reintentar Pago en Efectivo</span>
+      </button>
+    </div>
+  }
+
   <div class="sale-form-card">
-    <form (ngSubmit)="submitSale()" class="sale-form" novalidate>
+    <form (ngSubmit)="submitSale(false)" class="sale-form" novalidate>
       <!-- Section 1: Monto -->
       <div class="form-section">
         <label for="sale-amount" class="section-label">
@@ -21,9 +82,7 @@
           <span class="currency-prefix">S/</span>
           <input
             id="sale-amount"
-            type="number"
-            step="0.10"
-            min="0.10"
+            type="text"
             [ngModel]="amountInput()"
             (ngModelChange)="amountInput.set($event)"
             name="amount"
@@ -31,6 +90,7 @@
             placeholder="0.00"
             required
             aria-required="true"
+            [disabled]="!isShiftOpen() || isSubmitting()"
           />
         </div>
 
@@ -42,6 +102,7 @@
                 type="button"
                 class="amount-chip"
                 [class.active]="amountInput() === val.toFixed(2)"
+                [disabled]="!isShiftOpen() || isSubmitting()"
                 (click)="setQuickAmount(val)"
               >
                 S/ {{ val }}.00
@@ -64,6 +125,7 @@
               [attr.aria-checked]="selectedMethod() === method.key"
               class="method-tile"
               [class.selected]="selectedMethod() === method.key"
+              [disabled]="!isShiftOpen() || isSubmitting()"
               (click)="selectMethod(method.key)"
             >
               <span nz-icon [nzType]="method.icon" class="tile-icon" aria-hidden="true"></span>
@@ -94,6 +156,7 @@
             name="reference"
             class="standard-input"
             placeholder="Ej. Op #489201"
+            [disabled]="!isShiftOpen() || isSubmitting()"
           />
         </div>
 
@@ -107,6 +170,7 @@
             name="note"
             class="standard-input"
             placeholder="Ej. Consumo salón / ticket mesa 3"
+            [disabled]="!isShiftOpen() || isSubmitting()"
           />
         </div>
       </div>
@@ -129,9 +193,9 @@
         <button
           type="submit"
           class="btn-confirm-sale"
-          [disabled]="!isValidAmount() || isSubmitting()"
+          [disabled]="!isShiftOpen() || !isValidAmount() || isSubmitting()"
         >
-          <span nz-icon nzType="check" aria-hidden="true"></span>
+          <span nz-icon [nzType]="isSubmitting() ? 'sync' : 'check'" [nzSpin]="isSubmitting()" aria-hidden="true"></span>
           <span>{{ isSubmitting() ? 'Registrando...' : 'Confirmar Venta' }}</span>
         </button>
       </div>
