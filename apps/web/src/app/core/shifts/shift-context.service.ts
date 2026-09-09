@@ -68,4 +68,18 @@ export class ShiftContextService {
   setShift(shift: ShiftRead | null): void {
     this.currentShift.set(shift);
   }
+
+  markClosed(closedAt?: string, closedByUserId?: string): void {
+    const prev = this.currentShift();
+    if (prev) {
+      this.currentShift.set({
+        ...prev,
+        status: 'CLOSED',
+        closed_at: closedAt ?? new Date().toISOString(),
+        closed_by_user_id: closedByUserId ?? prev.opened_by_user_id,
+      });
+    } else {
+      this.currentShift.set(null);
+    }
+  }
 }

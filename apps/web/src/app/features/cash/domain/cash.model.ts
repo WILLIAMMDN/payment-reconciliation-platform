@@ -1,5 +1,65 @@
 import { PaymentMethod } from '../../payments/domain/payment.model';
-import { DifferenceStatus } from '../../../shared/domain/money';
+import { DifferenceStatus, formatExactMoneyDisplay, parseExactMoneyToBigInt } from '../../../shared/domain/money';
+import {
+  CashCloseRead,
+  CashCloseRequest,
+  CashCloseStatus,
+  CashMovementReversalBreakdown,
+  CashPositionRead,
+} from '../data-access/cash-close-http.models';
+
+export type {
+  CashCloseRead,
+  CashCloseRequest,
+  CashCloseStatus,
+  CashMovementReversalBreakdown,
+  CashPositionRead,
+};
+
+export type CashDifferencePresentation = 'BALANCED' | 'SHORTAGE' | 'OVERAGE';
+
+export interface DifferencePresentationResult {
+  readonly presentation: CashDifferencePresentation;
+  readonly label: string;
+  readonly isBalanced: boolean;
+}
+
+/**
+ * Derives user-facing presentation for a signed difference decimal string.
+ * Status remains strictly BALANCED or DIFFERENCE (never persisted as SHORTAGE or OVERAGE).
+ */
+export function getDifferencePresentation(
+  differenceAmount: string,
+  currency: string = 'PEN'
+): DifferencePresentationResult {
+  const diffBigInt = parseExactMoneyToBigInt(differenceAmount);
+  if (diffBigInt === 0n) {
+    return {
+      presentation: 'BALANCED',
+      label: 'Caja cuadrada',
+      isBalanced: true,
+    };
+  }
+
+  const absAmount = diffBigInt < 0n
+    ? differenceAmount.startsWith('-') ? differenceAmount.slice(1) : differenceAmount
+    : differenceAmount;
+  const formatted = formatExactMoneyDisplay(absAmount, currency);
+
+  if (diffBigInt < 0n) {
+    return {
+      presentation: 'SHORTAGE',
+      label: `Faltante ${formatted}`,
+      isBalanced: false,
+    };
+  }
+
+  return {
+    presentation: 'OVERAGE',
+    label: `Sobrante ${formatted}`,
+    isBalanced: false,
+  };
+}
 
 export type RealCashMovementType = 'CASH_IN' | 'PAYOUT' | 'CASH_DROP' | 'REVERSAL';
 export type LegacyCashMovementType = 'INITIAL' | 'SALE' | 'INFLOW' | 'OUTFLOW';

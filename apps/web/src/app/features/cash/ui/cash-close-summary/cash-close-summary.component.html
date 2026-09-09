@@ -5,7 +5,7 @@
       <div class="strip-text">
         <span class="strip-title">Turno de Caja Cerrado Oficialmente</span>
         <span class="strip-subtitle">
-          Hora de cierre: {{ close().closedAt | date: 'dd/MM/yyyy HH:mm:ss' }} — Responsable: {{ close().cashierName }}
+          Hora de cierre: {{ close().closed_at | date: 'dd/MM/yyyy HH:mm:ss' }} — Turno ID: {{ close().shift_id }}
         </span>
       </div>
       <nz-tag nzColor="default" class="badge-locked">Solo Lectura / Auditado</nz-tag>
@@ -14,24 +14,17 @@
 
   <!-- KPI Summary Cards -->
   <div class="summary-kpis-grid">
-    <!-- Ventas Totales -->
-    <div class="kpi-summary-card">
-      <span class="kpi-label">Ventas Totales</span>
-      <app-money-display [amountMinor]="close().totalSalesAmountMinor" size="lg"></app-money-display>
-      <span class="kpi-subtext">{{ close().totalSalesCount }} operaciones registradas</span>
-    </div>
-
     <!-- Efectivo Esperado -->
     <div class="kpi-summary-card">
       <span class="kpi-label">Efectivo Esperado</span>
-      <app-money-display [amountMinor]="close().expectedCashMinor" size="lg"></app-money-display>
-      <span class="kpi-subtext">Calculado en gaveta</span>
+      <app-money-display [amountString]="close().expected_cash" [currency]="close().currency" size="lg"></app-money-display>
+      <span class="kpi-subtext">Calculado por el servidor</span>
     </div>
 
     <!-- Efectivo Contado -->
     <div class="kpi-summary-card">
       <span class="kpi-label">Efectivo Contado</span>
-      <app-money-display [amountMinor]="close().countedCashMinor" size="lg"></app-money-display>
+      <app-money-display [amountString]="close().observed_cash" [currency]="close().currency" size="lg"></app-money-display>
       <span class="kpi-subtext">Arqueo físico declarado</span>
     </div>
 
@@ -40,64 +33,62 @@
       <span class="kpi-label">Diferencia de Caja</span>
       <div class="diff-badge-wrapper">
         <app-cash-difference-badge
-          [status]="close().differenceStatus"
-          [differenceMinor]="close().differenceMinor"
+          [status]="close().status"
+          [differenceAmount]="close().difference_amount"
+          [currency]="close().currency"
         ></app-cash-difference-badge>
       </div>
       <span class="kpi-subtext">
-        @switch (close().differenceStatus) {
-          @case ('BALANCED') { El efectivo físico cuadra con precisión. }
-          @case ('DEFICIT') { Faltante de dinero en gaveta física. }
-          @case ('SURPLUS') { Excedente de dinero en gaveta física. }
+        @if (close().status === 'BALANCED') {
+          El efectivo físico cuadra con precisión.
+        } @else {
+          Diferencia registrada en el cierre oficial.
         }
       </span>
     </div>
   </div>
 
-  <!-- Digital Channels Breakdown -->
+  <!-- Components Breakdown (Gaveta Física) -->
   <div class="digital-breakdown-card">
     <div class="breakdown-header">
-      <h3 class="breakdown-title">Medios Digitales Registrados en Turno</h3>
-      <div class="digital-total-badge">
-        <span class="digital-total-label">Total Digital:</span>
-        <app-money-display [amountMinor]="close().totalDigitalMinor" size="md"></app-money-display>
-      </div>
+      <h3 class="breakdown-title">Desglose de Gaveta Física Auditado</h3>
+      <span class="sub-counter">Moneda: {{ close().currency }}</span>
     </div>
 
     <div class="channels-list-grid">
       <div class="channel-row">
-        <span class="ch-name yape-name">Yape</span>
-        <app-money-display [amountMinor]="close().digitalTotals.YAPE" size="md"></app-money-display>
+        <span class="ch-name">Caja Inicial</span>
+        <app-money-display [amountString]="close().opening_cash" [currency]="close().currency" size="md"></app-money-display>
       </div>
       <div class="channel-row">
-        <span class="ch-name plin-name">Plin</span>
-        <app-money-display [amountMinor]="close().digitalTotals.PLIN" size="md"></app-money-display>
+        <span class="ch-name">Ventas en Efectivo</span>
+        <app-money-display [amountString]="close().cash_payments" [currency]="close().currency" size="md"></app-money-display>
       </div>
       <div class="channel-row">
-        <span class="ch-name card-name">Tarjetas</span>
-        <app-money-display [amountMinor]="close().digitalTotals.CARD" size="md"></app-money-display>
+        <span class="ch-name">Entradas Netas (CASH_IN)</span>
+        <app-money-display [amountString]="close().net_cash_in" [currency]="close().currency" size="md"></app-money-display>
       </div>
       <div class="channel-row">
-        <span class="ch-name transfer-name">Transferencias</span>
-        <app-money-display [amountMinor]="close().digitalTotals.BANK_TRANSFER" size="md"></app-money-display>
+        <span class="ch-name">Egresos Netos (PAYOUT)</span>
+        <app-money-display [amountString]="close().net_payouts" [currency]="close().currency" size="md"></app-money-display>
+      </div>
+      <div class="channel-row">
+        <span class="ch-name">Retiros Netos (CASH_DROP)</span>
+        <app-money-display [amountString]="close().net_cash_drops" [currency]="close().currency" size="md"></app-money-display>
+      </div>
+      <div class="channel-row">
+        <span class="ch-name">Reembolsos</span>
+        <app-money-display [amountString]="close().cash_refunds" [currency]="close().currency" size="md"></app-money-display>
       </div>
     </div>
   </div>
-
-  <!-- Notes / Audit Information -->
-  @if (close().notes) {
-    <div class="notes-card">
-      <span class="notes-heading">Observaciones del Cajero:</span>
-      <p class="notes-content">{{ close().notes }}</p>
-    </div>
-  }
 
   <!-- Immutability Guarantee Notice -->
   <div class="lock-notice">
     <span nz-icon nzType="info-circle" class="lock-icon" aria-hidden="true"></span>
     <span class="lock-text">
-      Este arqueo ha quedado formalizado en sesión. Las anulaciones o reaperturas requieren
-      privilegios de supervisión y generan eventos de auditoría inmutables.
+      Este arqueo ha quedado formalizado como snapshot inmutable en el backend.
+      No se permiten modificaciones, correcciones de conteo ni reaperturas de caja en este turno.
     </span>
   </div>
 
@@ -107,8 +98,8 @@
       <span nz-icon nzType="dashboard" aria-hidden="true"></span>
       <span>Volver al Dashboard</span>
     </a>
-    <a routerLink="/sales" class="btn-secondary-nav">
-      <span>Ver Ventas del Turno</span>
+    <a routerLink="/cash" class="btn-secondary-nav">
+      <span>Ver Movimientos de Caja</span>
     </a>
   </div>
 </div>

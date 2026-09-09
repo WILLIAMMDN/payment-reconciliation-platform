@@ -67,7 +67,8 @@
       </div>
       <div class="kpi-body">
         <app-money-display
-          [amountMinor]="cashPosition().expectedCashMinor"
+          [amountString]="cashPosition()?.expected_cash ?? '0.00'"
+          [currency]="cashPosition()?.currency ?? 'PEN'"
           size="xl"
           class="cash-display"
         ></app-money-display>
@@ -82,7 +83,7 @@
         <span nz-icon nzType="mobile" class="kpi-icon digital-icon" aria-hidden="true"></span>
       </div>
       <div class="kpi-body">
-        <app-money-display [amountMinor]="cashPosition().totalDigitalMinor" size="xl"></app-money-display>
+        <app-money-display [amountMinor]="totalDigitalMinor()" size="xl"></app-money-display>
         <span class="kpi-sub">Yape, Plin, Tarjetas, Transf.</span>
       </div>
     </div>
@@ -97,8 +98,9 @@
         @if (activeClose(); as close) {
           <div class="diff-badge-container">
             <app-cash-difference-badge
-              [status]="close.differenceStatus"
-              [differenceMinor]="close.differenceMinor"
+              [status]="close.status"
+              [differenceAmount]="close.difference_amount"
+              [currency]="close.currency"
             ></app-cash-difference-badge>
           </div>
           <span class="kpi-sub">Arqueo finalizado</span>
@@ -118,19 +120,19 @@
     <div class="strip-items">
       <div class="channel-pill yape">
         <span class="c-name">Yape:</span>
-        <app-money-display [amountMinor]="cashPosition().digitalTotals.YAPE" size="sm"></app-money-display>
+        <app-money-display [amountMinor]="digitalTotals().YAPE" size="sm"></app-money-display>
       </div>
       <div class="channel-pill plin">
         <span class="c-name">Plin:</span>
-        <app-money-display [amountMinor]="cashPosition().digitalTotals.PLIN" size="sm"></app-money-display>
+        <app-money-display [amountMinor]="digitalTotals().PLIN" size="sm"></app-money-display>
       </div>
       <div class="channel-pill card">
         <span class="c-name">Tarjetas:</span>
-        <app-money-display [amountMinor]="cashPosition().digitalTotals.CARD" size="sm"></app-money-display>
+        <app-money-display [amountMinor]="digitalTotals().CARD" size="sm"></app-money-display>
       </div>
       <div class="channel-pill transfer">
         <span class="c-name">Transferencias:</span>
-        <app-money-display [amountMinor]="cashPosition().digitalTotals.BANK_TRANSFER" size="sm"></app-money-display>
+        <app-money-display [amountMinor]="digitalTotals().BANK_TRANSFER" size="sm"></app-money-display>
       </div>
     </div>
   </div>

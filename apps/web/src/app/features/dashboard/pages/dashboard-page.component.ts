@@ -7,6 +7,7 @@ import { NzTableModule } from 'ng-zorro-antd/table';
 
 import { SalesRepository } from '../../sales/data-access/sales.repository';
 import { CashRepository } from '../../cash/data-access/cash.repository';
+import { InMemorySessionStore } from '../../../core/session/in-memory-session.store';
 import { MoneyDisplayComponent } from '../../../shared/ui/money-display/money-display.component';
 import { PaymentMethodBadgeComponent } from '../../../shared/ui/payment-method-badge/payment-method-badge.component';
 import { PaymentStatusBadgeComponent } from '../../../shared/ui/payment-status-badge/payment-status-badge.component';
@@ -35,6 +36,7 @@ import { formatBigIntToExactMoney, parseExactMoneyToBigInt } from '../../../shar
 export class DashboardPageComponent {
   private readonly salesRepo = inject(SalesRepository);
   private readonly cashRepo = inject(CashRepository);
+  private readonly store = inject(InMemorySessionStore);
 
   readonly allSales = this.salesRepo.getSales();
   readonly cashPosition = this.cashRepo.getCashPosition();
@@ -50,9 +52,14 @@ export class DashboardPageComponent {
     return formatBigIntToExactMoney(total);
   });
 
-  readonly totalCollectedMinor = computed(() =>
-    this.cashPosition().cashSalesMinor + this.cashPosition().totalDigitalMinor
-  );
+  readonly totalDigitalMinor = this.store.totalDigitalMinor;
+  readonly digitalTotals = this.store.digitalTotals;
+
+  readonly totalCollectedMinor = computed(() => {
+    const pos = this.cashPosition();
+    const cashSalesMinor = pos?.cash_payments ? Number(parseExactMoneyToBigInt(pos.cash_payments)) : 0;
+    return cashSalesMinor + this.totalDigitalMinor();
+  });
 
   readonly recentSales = computed(() => this.allSales().slice(0, 5));
 }

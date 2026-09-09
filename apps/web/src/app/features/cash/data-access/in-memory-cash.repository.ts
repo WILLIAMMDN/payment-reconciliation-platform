@@ -1,13 +1,13 @@
-import { Injectable, Signal, inject } from '@angular/core';
+import { Injectable, Signal, inject, signal } from '@angular/core';
+import { Observable, of } from 'rxjs';
 import { CashRepository } from './cash.repository';
 import {
-  CashClose,
-  CashCloseInput,
+  CashCloseRead,
   CashMovement,
-  CashPosition,
+  CashPositionRead,
 } from '../domain/cash.model';
 import { InMemorySessionStore } from '../../../core/session/in-memory-session.store';
-import { parseExactMoneyToBigInt } from '../../../shared/domain/money';
+import { formatBigIntToExactMoney, parseExactMoneyToBigInt } from '../../../shared/domain/money';
 
 @Injectable({
   providedIn: 'root',
@@ -15,20 +15,118 @@ import { parseExactMoneyToBigInt } from '../../../shared/domain/money';
 export class InMemoryCashRepository extends CashRepository {
   private readonly store = inject(InMemorySessionStore);
 
-  override getCashPosition(): Signal<CashPosition> {
-    return this.store.cashPosition;
+  private readonly positionSignal = signal<CashPositionRead | null>({
+    shift_id: 'shift-mock-001',
+    currency: 'PEN',
+    opening_cash: '150.00',
+    cash_payments: '40.00',
+    cash_in: '0.00',
+    payout: '0.00',
+    cash_drop: '0.00',
+    reversals: {
+      cash_in: '0.00',
+      payout: '0.00',
+      cash_drop: '0.00',
+    },
+    expected_cash: '190.00',
+    calculated_at: new Date().toISOString(),
+  });
+
+  private readonly activeCloseSignal = signal<CashCloseRead | null>(null);
+
+  override getCashPosition(): Signal<CashPositionRead | null> {
+    return this.positionSignal.asReadonly();
   }
 
   override getCashMovements(): Signal<readonly CashMovement[]> {
     return this.store.cashMovements;
   }
 
-  override getActiveClose(): Signal<CashClose | null> {
-    return this.store.activeClose;
+  override getActiveClose(): Signal<CashCloseRead | null> {
+    return this.activeCloseSignal.asReadonly();
   }
 
-  override performCashClose(input: CashCloseInput): Promise<CashClose> {
-    return this.store.performCashClose(input);
+  override loadCashPosition(shiftId: string): Observable<CashPositionRead> {
+    const pos: CashPositionRead = {
+      shift_id: shiftId,
+      currency: 'PEN',
+      opening_cash: '150.00',
+      cash_payments: '40.00',
+      cash_in: '0.00',
+      payout: '0.00',
+      cash_drop: '0.00',
+      reversals: {
+        cash_in: '0.00',
+        payout: '0.00',
+        cash_drop: '0.00',
+      },
+      expected_cash: '190.00',
+      calculated_at: new Date().toISOString(),
+    };
+    this.positionSignal.set(pos);
+    return of(pos);
+  }
+
+  override loadCashClose(shiftId: string): Observable<CashCloseRead> {
+    const close: CashCloseRead = {
+      id: `close-${Date.now()}`,
+      business_id: 'biz-1',
+      shift_id: shiftId,
+      currency: 'PEN',
+      opening_cash: '150.00',
+      cash_payments: '40.00',
+      net_cash_in: '0.00',
+      net_payouts: '0.00',
+      net_cash_drops: '0.00',
+      cash_refunds: '0.00',
+      expected_cash: '190.00',
+      observed_cash: '190.00',
+      difference_amount: '0.00',
+      status: 'BALANCED',
+      closed_by_user_id: 'user-1',
+      closed_at: new Date().toISOString(),
+    };
+    this.activeCloseSignal.set(close);
+    return of(close);
+  }
+
+  override async refreshCashPosition(): Promise<CashPositionRead | null> {
+    return this.positionSignal();
+  }
+
+  override async closeShift(
+    shiftId: string,
+    observedCash: string,
+    currency: string,
+    _idempotencyKey: string
+  ): Promise<CashCloseRead> {
+    void _idempotencyKey;
+    const expected = this.positionSignal()?.expected_cash ?? '190.00';
+    const diffBigInt = parseExactMoneyToBigInt(observedCash) - parseExactMoneyToBigInt(expected);
+    const differenceAmount = formatBigIntToExactMoney(diffBigInt);
+    const status = diffBigInt === 0n ? 'BALANCED' : 'DIFFERENCE';
+
+    const close: CashCloseRead = {
+      id: `close-${Date.now()}`,
+      business_id: 'biz-1',
+      shift_id: shiftId,
+      currency,
+      opening_cash: '150.00',
+      cash_payments: '40.00',
+      net_cash_in: '0.00',
+      net_payouts: '0.00',
+      net_cash_drops: '0.00',
+      cash_refunds: '0.00',
+      expected_cash: expected,
+      observed_cash: observedCash,
+      difference_amount: differenceAmount,
+      status,
+      closed_by_user_id: 'user-1',
+      closed_at: new Date().toISOString(),
+    };
+
+    this.activeCloseSignal.set(close);
+    return close;
   }
 
   override async createMovement(
