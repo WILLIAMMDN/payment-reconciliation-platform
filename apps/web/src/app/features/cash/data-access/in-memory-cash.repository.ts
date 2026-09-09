@@ -39,8 +39,9 @@ export class InMemoryCashRepository extends CashRepository {
     const movement: CashMovement = {
       id: `mov-${Date.now()}`,
       type,
-      amountMinor: Number(parseExactMoneyToBigInt(amount)),
+      amount,
       amountString: amount,
+      amountMinor: Number(parseExactMoneyToBigInt(amount)),
       currency: 'PEN',
       reason,
       description: reason,
@@ -58,8 +59,9 @@ export class InMemoryCashRepository extends CashRepository {
     const movement: CashMovement = {
       id: `rev-${Date.now()}`,
       type: 'REVERSAL',
-      amountMinor: 0,
+      amount: '0.00',
       amountString: '0.00',
+      amountMinor: 0,
       currency: 'PEN',
       reason,
       description: `Reversión: ${reason}`,

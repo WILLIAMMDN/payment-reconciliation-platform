@@ -152,4 +152,39 @@ describe('SalesApiService', () => {
       created_at: '2026-09-09T10:00:00Z',
     });
   });
+
+  it('should transport exact decimal strings ("10.00", "150.25") without number or binary conversion (A7)', () => {
+    for (const amount of ['10.00', '150.25']) {
+      const payload: SaleCreateRequest = {
+        branch_id: '00000000-0000-0000-0000-000000000010',
+        register_id: '00000000-0000-0000-0000-000000000020',
+        shift_id: '018f01b5-a2db-7cb6-9d62-a6bed3b2d425',
+        sale_number: `VTA-${amount}`,
+        total_amount: amount,
+        currency: 'PEN',
+      };
+
+      service.createSale(payload, 'key-test').subscribe();
+
+      const req = httpMock.expectOne('/api/v1/sales');
+      expect(typeof req.request.body.total_amount).toBe('string');
+      expect(req.request.body.total_amount).toBe(amount);
+      expect(Number.isFinite(req.request.body.total_amount)).toBe(false);
+
+      req.flush({
+        id: 'sale-1',
+        business_id: 'biz-1',
+        branch_id: payload.branch_id,
+        register_id: payload.register_id,
+        shift_id: payload.shift_id,
+        created_by_user_id: 'user-1',
+        sale_number: payload.sale_number,
+        total_amount: amount,
+        currency: 'PEN',
+        status: 'RECORDED',
+        occurred_at: '2026-09-09T10:00:00Z',
+        created_at: '2026-09-09T10:00:00Z',
+      });
+    }
+  });
 });

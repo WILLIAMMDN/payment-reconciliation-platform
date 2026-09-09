@@ -35,7 +35,7 @@ describe('NewSalePageComponent', () => {
     await TestBed.configureTestingModule({
       imports: [NewSalePageComponent],
       providers: [
-        provideRouter([]),
+        provideRouter([{ path: 'sales', component: NewSalePageComponent }]),
         provideNzIcons([
           ArrowLeftOutline,
           CheckOutline,
@@ -114,7 +114,8 @@ describe('NewSalePageComponent', () => {
   it('should default to S/ 25.00 and YAPE as requested in scenario', () => {
     expect(component.amountInput()).toBe('25.00');
     expect(component.selectedMethod()).toBe('YAPE');
-    expect(component.parsedMinorUnits()).toBe(2500);
+    expect(component.normalizedAmount()).toBe('25.00');
+    expect(component.isValidAmount()).toBe(true);
     expect(component.formattedPreview()).toBe('S/ 25.00');
   });
 
@@ -130,7 +131,7 @@ describe('NewSalePageComponent', () => {
   it('should update amount when quick chips are clicked', () => {
     component.setQuickAmount(50);
     expect(component.amountInput()).toBe('50.00');
-    expect(component.parsedMinorUnits()).toBe(5000);
+    expect(component.normalizedAmount()).toBe('50.00');
     expect(component.formattedPreview()).toBe('S/ 50.00');
   });
 
@@ -143,7 +144,7 @@ describe('NewSalePageComponent', () => {
 
     const currentSales = salesRepo.getSales()();
     expect(currentSales.length).toBe(initialSalesCount + 1);
-    expect(currentSales[0].amountMinor).toBe(2500);
+    expect(currentSales[0].totalAmount).toBe('25.00');
     expect(currentSales[0].primaryPaymentMethod).toBe('YAPE');
     expect(currentSales[0].status).toBe('RECORDED');
   });
@@ -176,5 +177,59 @@ describe('NewSalePageComponent', () => {
     // Refreshing gives a new key
     const newKey = tracker.refreshKey();
     expect(newKey).not.toBe(initialKey);
+  });
+
+  it('should retry cash payment reusing idempotency key without creating a second sale (A6)', async () => {
+    component.amountInput.set('50.00');
+    component.selectedMethod.set('CASH');
+
+    let saleCount = 0;
+    const originalCreateSale = salesRepo.createSale.bind(salesRepo);
+    vi.spyOn(salesRepo, 'createSale').mockImplementation(async (dto, key) => {
+      saleCount++;
+      return originalCreateSale(dto, key);
+    });
+
+    let paymentAttempt = 0;
+    const capturedKeys: string[] = [];
+    vi.spyOn(paymentsRepo, 'recordCashPayment').mockImplementation(
+      async (saleId, saleNumber, amount, currency, key) => {
+        paymentAttempt++;
+        if (key) capturedKeys.push(key);
+        if (paymentAttempt === 1) {
+          throw new Error('Network error / timeout');
+        }
+        return {
+          id: 'pay-mock-retry',
+          saleId,
+          saleNumber,
+          amount,
+          amountString: amount,
+          currency,
+          method: 'CASH',
+          status: 'RECORDED',
+          createdAt: new Date().toISOString(),
+        };
+      }
+    );
+
+    // Initial submission: Sale succeeds, first Payment fails
+    await component.submitSale();
+
+    expect(saleCount).toBe(1);
+    expect(paymentAttempt).toBe(1);
+    expect(component.saleState()).toBe('success');
+    expect(component.paymentState()).toBe('error');
+    expect(component.paymentErrorMessage()).toBe('Network error / timeout');
+    expect(component.createdSaleContext()).not.toBeNull();
+
+    // User clicks retry payment
+    await component.retryPayment();
+
+    expect(saleCount).toBe(1); // NO second sale created
+    expect(paymentAttempt).toBe(2); // Payment called twice
+    expect(component.paymentState()).toBe('success');
+    expect(capturedKeys.length).toBe(2);
+    expect(capturedKeys[0]).toBe(capturedKeys[1]); // Idempotency key attempt 1 == attempt 2
   });
 });

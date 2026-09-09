@@ -136,4 +136,41 @@ describe('PaymentsApiService', () => {
       },
     });
   });
+
+  it('should transport exact decimal strings ("10.00", "150.25") without number or binary conversion (A7)', () => {
+    for (const amount of ['10.00', '150.25']) {
+      const payload: CashPaymentCreateRequest = {
+        sale_id: '018f01b5-d2f5-780a-80ba-45bb21b758d8',
+        method: 'CASH',
+        amount,
+        currency: 'PEN',
+      };
+
+      service.recordCashPayment(payload, 'key-test').subscribe();
+
+      const req = httpMock.expectOne('/api/v1/payments');
+      expect(typeof req.request.body.amount).toBe('string');
+      expect(req.request.body.amount).toBe(amount);
+      expect(Number.isFinite(req.request.body.amount)).toBe(false);
+
+      req.flush({
+        id: 'pay-1',
+        business_id: 'biz-1',
+        shift_id: 'shift-1',
+        created_by_user_id: 'user-1',
+        method: 'CASH',
+        amount,
+        currency: 'PEN',
+        verification_status: 'RECORDED',
+        occurred_at: '2026-09-09T10:05:00Z',
+        created_at: '2026-09-09T10:05:00Z',
+        allocation: {
+          payment_id: 'pay-1',
+          sale_id: payload.sale_id,
+          allocated_amount: amount,
+          currency: 'PEN',
+        },
+      });
+    }
+  });
 });

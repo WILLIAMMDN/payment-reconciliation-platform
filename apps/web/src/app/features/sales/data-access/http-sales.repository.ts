@@ -7,7 +7,7 @@ import { SalesApiService } from './sales-api.service';
 import { ShiftContextService } from '../../../core/shifts/shift-context.service';
 import { InMemorySessionStore } from '../../../core/session/in-memory-session.store';
 import { generateIdempotencyKey } from '../../../core/idempotency/idempotency';
-import { normalizeMoneyInput, parseExactMoneyToBigInt } from '../../../shared/domain/money';
+import { isValidMoneyString } from '../../../shared/domain/money';
 
 @Injectable({
   providedIn: 'root',
@@ -29,7 +29,10 @@ export class HttpSalesRepository extends SalesRepository {
 
     const key = idempotencyKey || generateIdempotencyKey();
     const saleNumber = dto.saleNumber || `VTA-${Date.now().toString().slice(-6)}`;
-    const totalAmount = dto.totalAmount || normalizeMoneyInput(String(dto.amountMinor / 100)) || '0.00';
+    const totalAmount = dto.totalAmount;
+    if (!totalAmount || !isValidMoneyString(totalAmount)) {
+      throw new Error('Monto total inválido para la venta.');
+    }
 
     const saleRead = await firstValueFrom(
       this.salesApi.createSale(
@@ -49,7 +52,6 @@ export class HttpSalesRepository extends SalesRepository {
       id: saleRead.id,
       saleNumber: saleRead.sale_number,
       totalAmount: saleRead.total_amount,
-      amountMinor: Number(parseExactMoneyToBigInt(saleRead.total_amount)),
       currency: saleRead.currency,
       primaryPaymentMethod: dto.paymentMethod,
       paymentIds: [],

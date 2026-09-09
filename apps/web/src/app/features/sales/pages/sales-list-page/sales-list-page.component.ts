@@ -10,6 +10,8 @@ import { PaymentMethodBadgeComponent } from '../../../../shared/ui/payment-metho
 import { PaymentStatusBadgeComponent } from '../../../../shared/ui/payment-status-badge/payment-status-badge.component';
 import { PaymentMethod } from '../../../payments/domain/payment.model';
 
+import { formatBigIntToExactMoney, parseExactMoneyToBigInt } from '../../../../shared/domain/money';
+
 @Component({
   selector: 'app-sales-list-page',
   standalone: true,
@@ -39,7 +41,12 @@ export class SalesListPageComponent {
     return sales.filter((s) => s.primaryPaymentMethod === filter);
   });
 
-  readonly totalAmountMinor = computed(() =>
-    this.filteredSales().reduce((acc, s) => acc + s.amountMinor, 0)
-  );
+  readonly totalAmount = computed(() => {
+    const sales = this.filteredSales();
+    const total = sales.reduce(
+      (acc, s) => acc + (s.totalAmount ? parseExactMoneyToBigInt(s.totalAmount) : 0n),
+      0n
+    );
+    return formatBigIntToExactMoney(total);
+  });
 }

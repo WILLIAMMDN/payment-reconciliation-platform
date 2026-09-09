@@ -16,7 +16,6 @@ import {
 import { ShiftContextService } from '../../../../core/shifts/shift-context.service';
 import { IdempotencyTracker } from '../../../../core/idempotency/idempotency';
 import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
-import { SaleRead } from '../../data-access/sales-http.models';
 import { CashPaymentRead } from '../../../payments/data-access/payments-http.models';
 
 export type MutationState = 'idle' | 'loading' | 'success' | 'error';
@@ -58,7 +57,12 @@ export class NewSalePageComponent {
   readonly saleErrorMessage = signal<string | null>(null);
   readonly paymentErrorMessage = signal<string | null>(null);
 
-  readonly createdSale = signal<SaleRead | null>(null);
+  readonly createdSaleContext = signal<{
+    readonly id: string;
+    readonly saleNumber: string;
+    readonly totalAmount: string;
+    readonly currency: string;
+  } | null>(null);
   readonly recordedPayment = signal<CashPaymentRead | null>(null);
 
   private readonly saleIdempotency = new IdempotencyTracker();
@@ -87,16 +91,6 @@ export class NewSalePageComponent {
       return parseExactMoneyToBigInt(norm) > 0n;
     } catch {
       return false;
-    }
-  });
-
-  readonly parsedMinorUnits = computed(() => {
-    const norm = this.normalizedAmount();
-    if (!norm) return 0;
-    try {
-      return Number(parseExactMoneyToBigInt(norm));
-    } catch {
-      return 0;
     }
   });
 
@@ -158,7 +152,6 @@ export class NewSalePageComponent {
     try {
       const sale = await this.salesRepo.createSale(
         {
-          amountMinor: this.parsedMinorUnits(),
           totalAmount: normAmount,
           paymentMethod: this.selectedMethod(),
           cashierName: this.cashierName(),
@@ -168,12 +161,25 @@ export class NewSalePageComponent {
         idempotencyKey
       );
 
+      const saleContext = {
+        id: sale.id,
+        saleNumber: sale.saleNumber,
+        totalAmount: sale.totalAmount,
+        currency: sale.currency || 'PEN',
+      };
+      this.createdSaleContext.set(saleContext);
       this.saleState.set('success');
       this.message.success(`Venta #${sale.saleNumber} registrada exitosamente (RECORDED)`);
 
       // If method is cash, proceed to real cash payment
       if (this.selectedMethod() === 'CASH') {
-        await this.executeCashPayment(sale.id, sale.saleNumber, normAmount, sale.currency || 'PEN', false);
+        await this.executeCashPayment(
+          saleContext.id,
+          saleContext.saleNumber,
+          saleContext.totalAmount,
+          saleContext.currency,
+          false
+        );
       } else {
         await this.router.navigate(['/sales']);
       }
@@ -225,8 +231,8 @@ export class NewSalePageComponent {
   }
 
   async retryPayment(): Promise<void> {
-    const sale = this.createdSale();
+    const sale = this.createdSaleContext();
     if (!sale) return;
-    await this.executeCashPayment(sale.id, sale.sale_number, sale.total_amount, sale.currency, true);
+    await this.executeCashPayment(sale.id, sale.saleNumber, sale.totalAmount, sale.currency, true);
   }
 }

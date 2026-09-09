@@ -162,4 +162,37 @@ describe('CashMovementsApiService', () => {
       created_at: '2026-09-09T10:10:00Z',
     });
   });
+
+  it('should transport exact decimal strings ("10.00", "150.25") without number or binary conversion (A7)', () => {
+    for (const amount of ['10.00', '150.25']) {
+      const payload: CashMovementCreateRequest = {
+        shift_id: '018f01b5-a2db-7cb6-9d62-a6bed3b2d425',
+        type: 'PAYOUT',
+        amount,
+        currency: 'PEN',
+        reason: 'Test payout',
+      };
+
+      service.createCashMovement(payload, 'key-test').subscribe();
+
+      const req = httpMock.expectOne('/api/v1/cash-movements');
+      expect(typeof req.request.body.amount).toBe('string');
+      expect(req.request.body.amount).toBe(amount);
+      expect(Number.isFinite(req.request.body.amount)).toBe(false);
+
+      req.flush({
+        id: 'mov-1',
+        business_id: 'biz-1',
+        shift_id: payload.shift_id,
+        type: 'PAYOUT',
+        amount,
+        currency: 'PEN',
+        reason: payload.reason,
+        reverses_cash_movement_id: null,
+        created_by_user_id: 'user-1',
+        occurred_at: '2026-09-09T10:10:00Z',
+        created_at: '2026-09-09T10:10:00Z',
+      });
+    }
+  });
 });

@@ -26,7 +26,7 @@
     <div class="stat-pill highlight">
       <span class="stat-label">Monto acumulado:</span>
       <app-money-display
-        [amountMinor]="totalAmountMinor()"
+        [amountString]="totalAmount()"
         size="md"
       ></app-money-display>
     </div>
@@ -128,7 +128,7 @@
               <span class="sale-tag">#{{ sale.saleNumber }}</span>
             </td>
             <td class="col-total">
-              <app-money-display [amountMinor]="sale.amountMinor" size="md"></app-money-display>
+              <app-money-display [amountString]="sale.totalAmount" [currency]="sale.currency" size="md"></app-money-display>
             </td>
             <td>
               <app-payment-method-badge [method]="sale.primaryPaymentMethod"></app-payment-method-badge>
@@ -161,7 +161,7 @@
         <div class="card-row card-main-row">
           <div class="sale-amount-box">
             <span class="label-tiny">Total</span>
-            <app-money-display [amountMinor]="sale.amountMinor" size="lg"></app-money-display>
+            <app-money-display [amountString]="sale.totalAmount" [currency]="sale.currency" size="lg"></app-money-display>
           </div>
           <div class="sale-badges-box">
             <app-payment-method-badge [method]="sale.primaryPaymentMethod"></app-payment-method-badge>

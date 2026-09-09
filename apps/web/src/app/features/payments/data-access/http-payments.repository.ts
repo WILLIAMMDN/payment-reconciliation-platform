@@ -6,7 +6,6 @@ import { Payment } from '../domain/payment.model';
 import { PaymentsApiService } from './payments-api.service';
 import { InMemorySessionStore } from '../../../core/session/in-memory-session.store';
 import { generateIdempotencyKey } from '../../../core/idempotency/idempotency';
-import { parseExactMoneyToBigInt } from '../../../shared/domain/money';
 
 @Injectable({
   providedIn: 'root',
@@ -44,7 +43,7 @@ export class HttpPaymentsRepository extends PaymentsRepository {
       id: paymentRead.id,
       saleId: paymentRead.allocation.sale_id,
       saleNumber,
-      amountMinor: Number(parseExactMoneyToBigInt(paymentRead.amount)),
+      amount: paymentRead.amount,
       amountString: paymentRead.amount,
       currency: paymentRead.currency,
       method: 'CASH',

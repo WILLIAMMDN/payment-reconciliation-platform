@@ -261,7 +261,8 @@
               </td>
               <td class="col-amount">
                 <app-money-display
-                  [amountMinor]="mov.amountMinor"
+                  [amountString]="mov.amountString || mov.amount"
+                  [currency]="mov.currency || 'PEN'"
                   [variant]="(mov.type === 'OUTFLOW' || mov.type === 'PAYOUT' || mov.type === 'CASH_DROP') ? 'danger' : 'default'"
                   size="md"
                 ></app-money-display>
@@ -447,7 +448,7 @@
             <div class="target-summary-details">
               <span><strong>Tipo:</strong> {{ target.type }}</span>
               <span><strong>Motivo original:</strong> {{ target.description }}</span>
-              <span><strong>Importe:</strong> <app-money-display [amountMinor]="target.amountMinor" size="sm"></app-money-display></span>
+              <span><strong>Importe:</strong> <app-money-display [amountString]="target.amountString || target.amount" [currency]="target.currency || 'PEN'" size="sm"></app-money-display></span>
             </div>
             <p class="reversal-notice">
               <span nz-icon nzType="info-circle" aria-hidden="true"></span>

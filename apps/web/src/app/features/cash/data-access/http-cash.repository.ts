@@ -7,7 +7,6 @@ import { CashMovementsApiService } from './cash-movements-api.service';
 import { ShiftContextService } from '../../../core/shifts/shift-context.service';
 import { InMemorySessionStore } from '../../../core/session/in-memory-session.store';
 import { generateIdempotencyKey } from '../../../core/idempotency/idempotency';
-import { parseExactMoneyToBigInt } from '../../../shared/domain/money';
 
 @Injectable({
   providedIn: 'root',
@@ -67,7 +66,7 @@ export class HttpCashRepository extends CashRepository {
     const movement: CashMovement = {
       id: read.id,
       type: read.type,
-      amountMinor: Number(parseExactMoneyToBigInt(read.amount)),
+      amount: read.amount,
       amountString: read.amount,
       currency: read.currency,
       reason: read.reason,
@@ -108,7 +107,7 @@ export class HttpCashRepository extends CashRepository {
     const movement: CashMovement = {
       id: read.id,
       type: read.type,
-      amountMinor: Number(parseExactMoneyToBigInt(read.amount)),
+      amount: read.amount,
       amountString: read.amount,
       currency: read.currency,
       reason: read.reason,

@@ -12,7 +12,7 @@
       </div>
       <div class="stat-pill highlight">
         <span class="stat-label">Total cobrado:</span>
-        <app-money-display [amountMinor]="totalMinor()" size="md"></app-money-display>
+        <app-money-display [amountString]="totalAmount()" size="md"></app-money-display>
       </div>
     </div>
   </div>
@@ -92,7 +92,7 @@
           <tr>
             <td class="col-time">{{ payment.createdAt | date: 'HH:mm:ss' }}</td>
             <td class="col-amount">
-              <app-money-display [amountMinor]="payment.amountMinor" size="md"></app-money-display>
+              <app-money-display [amountString]="payment.amountString || payment.amount" [currency]="payment.currency || 'PEN'" size="md"></app-money-display>
             </td>
             <td>
               <app-payment-method-badge [method]="payment.method"></app-payment-method-badge>
@@ -129,7 +129,7 @@
         <div class="card-row card-main-row">
           <div class="payment-amount-box">
             <span class="label-tiny">Importe</span>
-            <app-money-display [amountMinor]="payment.amountMinor" size="lg"></app-money-display>
+            <app-money-display [amountString]="payment.amountString || payment.amount" [currency]="payment.currency || 'PEN'" size="lg"></app-money-display>
           </div>
           <div class="payment-state-box">
             <app-payment-status-badge [status]="payment.status"></app-payment-status-badge>

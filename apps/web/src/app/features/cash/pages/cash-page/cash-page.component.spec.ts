@@ -177,7 +177,10 @@ describe('CashPageComponent', () => {
     const mov: CashMovement = {
       id: 'mov-test-1',
       type: 'PAYOUT',
+      amount: '20.00',
+      amountString: '20.00',
       amountMinor: 2000,
+      currency: 'PEN',
       description: 'Gastos de limpieza',
       createdAt: new Date().toISOString(),
     };

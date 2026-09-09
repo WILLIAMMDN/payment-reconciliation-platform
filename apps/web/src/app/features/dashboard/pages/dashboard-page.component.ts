@@ -12,6 +12,8 @@ import { PaymentMethodBadgeComponent } from '../../../shared/ui/payment-method-b
 import { PaymentStatusBadgeComponent } from '../../../shared/ui/payment-status-badge/payment-status-badge.component';
 import { CashDifferenceBadgeComponent } from '../../../shared/ui/cash-difference-badge/cash-difference-badge.component';
 
+import { formatBigIntToExactMoney, parseExactMoneyToBigInt } from '../../../shared/domain/money';
+
 @Component({
   selector: 'app-dashboard-page',
   standalone: true,
@@ -40,9 +42,13 @@ export class DashboardPageComponent {
 
   readonly todaySalesCount = computed(() => this.allSales().length);
 
-  readonly todaySalesTotalMinor = computed(() =>
-    this.allSales().reduce((acc, s) => acc + s.amountMinor, 0)
-  );
+  readonly todaySalesTotal = computed(() => {
+    const total = this.allSales().reduce(
+      (acc, s) => acc + (s.totalAmount ? parseExactMoneyToBigInt(s.totalAmount) : 0n),
+      0n
+    );
+    return formatBigIntToExactMoney(total);
+  });
 
   readonly totalCollectedMinor = computed(() =>
     this.cashPosition().cashSalesMinor + this.cashPosition().totalDigitalMinor
