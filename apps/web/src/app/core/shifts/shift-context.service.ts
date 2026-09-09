@@ -47,6 +47,24 @@ export class ShiftContextService {
     );
   }
 
+  loadShiftById(shiftId: string): Observable<ShiftRead> {
+    this.isLoading.set(true);
+    this.error.set(null);
+
+    return this.shiftsApi.getShift(shiftId).pipe(
+      tap((shift) => {
+        this.currentShift.set(shift);
+        this.isLoading.set(false);
+      }),
+      catchError((err: unknown) => {
+        this.isLoading.set(false);
+        const message = getApiErrorMessage(err, 'Error al consultar el turno de caja');
+        this.error.set(message);
+        throw err;
+      })
+    );
+  }
+
   openShift(openingCash: string, registerId: string = this.activeRegisterId()): Observable<ShiftRead> {
     this.isLoading.set(true);
     this.error.set(null);

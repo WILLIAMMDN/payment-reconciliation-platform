@@ -47,15 +47,19 @@
       </div>
     </div>
 
-    <!-- 2. Total Cobrado -->
+    <!-- 2. Cobrado en efectivo -->
     <div class="kpi-card">
       <div class="kpi-header">
-        <span class="kpi-title">Total cobrado</span>
+        <span class="kpi-title">Cobrado en efectivo</span>
         <span nz-icon nzType="credit-card" class="kpi-icon" aria-hidden="true"></span>
       </div>
       <div class="kpi-body">
-        <app-money-display [amountMinor]="totalCollectedMinor()" size="xl"></app-money-display>
-        <span class="kpi-sub">Efectivo vendido + cobros digitales</span>
+        <app-money-display
+          [amountString]="cashCollectedString()"
+          [currency]="cashPosition()?.currency ?? 'PEN'"
+          size="xl"
+        ></app-money-display>
+        <span class="kpi-sub">Ventas en efectivo registradas en turno</span>
       </div>
     </div>
 

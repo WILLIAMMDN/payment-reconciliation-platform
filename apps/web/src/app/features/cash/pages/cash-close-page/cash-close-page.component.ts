@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { NzIconDirective } from 'ng-zorro-antd/icon';
@@ -13,6 +13,7 @@ import { CashDifferenceBadgeComponent } from '../../../../shared/ui/cash-differe
 import { ShiftContextService } from '../../../../core/shifts/shift-context.service';
 import { IdempotencyTracker } from '../../../../core/idempotency/idempotency';
 import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
+import { PendingCashCloseService } from '../../data-access/pending-cash-close.service';
 import {
   formatBigIntToExactMoney,
   formatExactMoneyDisplay,
@@ -42,7 +43,9 @@ export class CashClosePageComponent implements OnInit {
   private readonly cashRepo = inject(CashRepository);
   private readonly shiftContext = inject(ShiftContextService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly message = inject(NzMessageService);
+  private readonly pendingCloseService = inject(PendingCashCloseService);
 
   readonly position = this.cashRepo.getCashPosition();
   readonly activeClose = this.cashRepo.getActiveClose();
@@ -50,15 +53,21 @@ export class CashClosePageComponent implements OnInit {
   readonly isShiftOpen = this.shiftContext.isShiftOpen;
 
   // Loading and mutation states
+  readonly shiftLoadState = signal<LoadState>('idle');
+  readonly shiftErrorMessage = signal<string | null>(null);
   readonly positionLoadState = signal<LoadState>('idle');
   readonly positionErrorMessage = signal<string | null>(null);
   readonly closeMutationState = signal<MutationState>('idle');
   readonly closeErrorMessage = signal<string | null>(null);
   readonly snapshotLoadState = signal<LoadState>('idle');
+  readonly snapshotErrorMessage = signal<string | null>(null);
+  readonly isPendingRetry = signal<boolean>(false);
+  initPromise: Promise<void> | null = null;
 
   // Form input signals
   readonly countedInput = signal<string>('');
   private readonly idempotencyTracker = new IdempotencyTracker();
+  private activeIdempotencyKey: string | null = null;
   private pendingPayload: { observed_cash: string; currency: string; shift_id: string } | null = null;
 
   readonly normalizedCounted = computed(() => normalizeMoneyInput(this.countedInput()));
@@ -115,24 +124,89 @@ export class CashClosePageComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.initShiftAndPosition();
+    this.initPromise = this.initShiftAndPosition();
   }
 
   async initShiftAndPosition(): Promise<void> {
-    // If shift is not loaded yet, fetch current shift
-    if (!this.currentShift()) {
-      await firstValueFrom(this.shiftContext.loadCurrentShift());
-    }
+    const routeShiftId = this.route.snapshot.paramMap.get('shiftId');
 
-    const shift = this.currentShift();
-    if (!shift) {
-      return;
-    }
+    if (routeShiftId) {
+      this.shiftLoadState.set('loading');
+      this.shiftErrorMessage.set(null);
 
-    if (shift.status === 'OPEN') {
-      await this.loadPosition(shift.id);
-    } else if (shift.status === 'CLOSED') {
-      await this.loadSnapshot(shift.id);
+      try {
+        const shift = await firstValueFrom(this.shiftContext.loadShiftById(routeShiftId));
+        this.shiftLoadState.set('success');
+
+        if (!shift) {
+          return;
+        }
+
+        if (shift.status === 'CLOSED') {
+          // CASE A: Shift CLOSED -> clear pending session state, load persisted snapshot
+          this.pendingCloseService.clearPending(shift.id);
+          await this.loadSnapshot(shift.id);
+        } else if (shift.status === 'OPEN') {
+          await this.loadPosition(shift.id);
+
+          // CASE B: Shift OPEN + pending close matches same Shift -> restore state
+          const pending = this.pendingCloseService.getPending(shift.id);
+          if (pending) {
+            this.countedInput.set(pending.observedCash);
+            this.activeIdempotencyKey = pending.idempotencyKey;
+            this.pendingPayload = {
+              observed_cash: pending.observedCash,
+              currency: pending.currency,
+              shift_id: pending.shiftId,
+            };
+            this.isPendingRetry.set(true);
+            this.closeMutationState.set('error');
+            this.closeErrorMessage.set(
+              'Se detectó un intento de cierre previo no confirmado. Puedes reintentar con los mismos datos sin duplicar el registro.'
+            );
+          }
+        }
+      } catch (err: unknown) {
+        this.shiftLoadState.set('error');
+        const msg = getApiErrorMessage(err, 'Error al consultar el turno de caja.');
+        this.shiftErrorMessage.set(msg);
+      }
+    } else {
+      // Accessed via /cash/close without shiftId
+      if (!this.currentShift()) {
+        await firstValueFrom(this.shiftContext.loadCurrentShift());
+      }
+
+      const shift = this.currentShift();
+      if (!shift) {
+        return;
+      }
+
+      // Requirement 7: Make URL recoverable via /cash/close/{shiftId}
+      void this.router.navigate(['/cash/close', shift.id], { replaceUrl: true });
+
+      if (shift.status === 'OPEN') {
+        await this.loadPosition(shift.id);
+
+        const pending = this.pendingCloseService.getPending(shift.id);
+        if (pending) {
+          this.countedInput.set(pending.observedCash);
+          this.activeIdempotencyKey = pending.idempotencyKey;
+          this.pendingPayload = {
+            observed_cash: pending.observedCash,
+            currency: pending.currency,
+            shift_id: pending.shiftId,
+          };
+          this.isPendingRetry.set(true);
+          this.closeMutationState.set('error');
+          this.closeErrorMessage.set(
+            'Se detectó un intento de cierre previo no confirmado. Puedes reintentar con los mismos datos sin duplicar el registro.'
+          );
+        }
+      } else if (shift.status === 'CLOSED') {
+        this.pendingCloseService.clearPending(shift.id);
+        await this.loadSnapshot(shift.id);
+      }
     }
   }
 
@@ -152,12 +226,15 @@ export class CashClosePageComponent implements OnInit {
 
   async loadSnapshot(shiftId: string): Promise<void> {
     this.snapshotLoadState.set('loading');
+    this.snapshotErrorMessage.set(null);
 
     try {
       await firstValueFrom(this.cashRepo.loadCashClose(shiftId));
       this.snapshotLoadState.set('success');
-    } catch {
+    } catch (err: unknown) {
       this.snapshotLoadState.set('error');
+      const msg = getApiErrorMessage(err, 'No se encontró el registro de cierre de caja para este turno.');
+      this.snapshotErrorMessage.set(msg);
     }
   }
 
@@ -210,11 +287,13 @@ export class CashClosePageComponent implements OnInit {
     let shiftId: string;
     let key: string;
 
-    if (isRetry && this.pendingPayload) {
-      observed = this.pendingPayload.observed_cash;
-      currency = this.pendingPayload.currency;
-      shiftId = this.pendingPayload.shift_id;
-      key = this.idempotencyTracker.getKeyForRetry();
+    const pending = this.pendingCloseService.getPending(shift.id);
+
+    if (isRetry && (this.pendingPayload || pending)) {
+      observed = this.pendingPayload?.observed_cash ?? pending!.observedCash;
+      currency = this.pendingPayload?.currency ?? pending!.currency;
+      shiftId = this.pendingPayload?.shift_id ?? pending!.shiftId;
+      key = this.activeIdempotencyKey ?? pending?.idempotencyKey ?? this.idempotencyTracker.getKeyForRetry();
     } else {
       const norm = this.normalizedCounted();
       if (!norm || !this.isValidCounted()) {
@@ -225,8 +304,20 @@ export class CashClosePageComponent implements OnInit {
       currency = shift.currency;
       shiftId = shift.id;
       key = this.idempotencyTracker.refreshKey();
+      this.activeIdempotencyKey = key;
       this.pendingPayload = { observed_cash: observed, currency, shift_id: shiftId };
+
+      // Persist BEFORE issuing POST to backend (Requirement 8)
+      this.pendingCloseService.savePending({
+        shiftId,
+        observedCash: observed,
+        currency,
+        idempotencyKey: key,
+      });
     }
+
+    // Ensure recoverable URL
+    void this.router.navigate(['/cash/close', shiftId], { replaceUrl: true });
 
     this.closeMutationState.set('submitting');
     this.closeErrorMessage.set(null);
@@ -234,9 +325,16 @@ export class CashClosePageComponent implements OnInit {
     try {
       await this.cashRepo.closeShift(shiftId, observed, currency, key);
       this.closeMutationState.set('success');
+
+      // Requirement 10: Clear pending close session state on success
+      this.pendingCloseService.clearPending(shiftId);
       this.pendingPayload = null;
+      this.activeIdempotencyKey = null;
+      this.isPendingRetry.set(false);
+
       this.message.success('Cierre de caja completado satisfactoriamente.');
     } catch (err: unknown) {
+      // Requirement 11: On error / timeout, do NOT clear pending state, do NOT mark shift closed
       this.closeMutationState.set('error');
       const msg = getApiErrorMessage(err, 'Error al efectuar el cierre de caja.');
       this.closeErrorMessage.set(msg);

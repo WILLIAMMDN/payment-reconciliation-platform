@@ -1,4 +1,4 @@
-"""WEB-003 Requirement 36: Verifiable End-to-End Smoke Test.
+"""WEB-003 Requirement 36: Backend vertical-slice integration smoke test.
 
 Demonstrates against real PostgreSQL and FastAPI:
 - Business context resolved

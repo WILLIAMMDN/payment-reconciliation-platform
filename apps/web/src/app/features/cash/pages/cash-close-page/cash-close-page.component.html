@@ -1,6 +1,49 @@
 <div class="close-page-container">
   @if (activeClose(); as close) {
     <app-cash-close-summary [close]="close"></app-cash-close-summary>
+  } @else if (snapshotLoadState() === 'loading' || shiftLoadState() === 'loading') {
+    <div class="loading-container">
+      <span nz-icon nzType="sync" nzSpin="true" class="spin-icon"></span>
+      <p>Cargando información del turno de caja...</p>
+    </div>
+  } @else if (shiftLoadState() === 'error') {
+    <div class="closing-form-wrapper">
+      <div class="page-top-bar">
+        <a routerLink="/cash" class="back-link" aria-label="Volver al resumen de caja">
+          <span nz-icon nzType="arrow-left" aria-hidden="true"></span>
+          <span>Volver a Caja</span>
+        </a>
+        <h2 class="form-title">Cierre de Turno y Arqueo de Caja</h2>
+      </div>
+
+      <div class="error-banner" role="alert">
+        <span nz-icon nzType="close-circle" class="error-icon" aria-hidden="true"></span>
+        <div class="error-details">
+          <span class="error-title">No se pudo cargar el turno de caja</span>
+          <span class="error-msg">{{ shiftErrorMessage() }}</span>
+        </div>
+        <a routerLink="/cash" class="btn-retry">Volver a Caja</a>
+      </div>
+    </div>
+  } @else if (snapshotLoadState() === 'error') {
+    <div class="closing-form-wrapper">
+      <div class="page-top-bar">
+        <a routerLink="/cash" class="back-link" aria-label="Volver al resumen de caja">
+          <span nz-icon nzType="arrow-left" aria-hidden="true"></span>
+          <span>Volver a Caja</span>
+        </a>
+        <h2 class="form-title">Cierre de Turno y Arqueo de Caja</h2>
+      </div>
+
+      <div class="error-banner" role="alert">
+        <span nz-icon nzType="close-circle" class="error-icon" aria-hidden="true"></span>
+        <div class="error-details">
+          <span class="error-title">No se pudo cargar el cierre de caja</span>
+          <span class="error-msg">{{ snapshotErrorMessage() }}</span>
+        </div>
+        <a routerLink="/cash" class="btn-retry">Volver a Caja</a>
+      </div>
+    </div>
   } @else if (!isShiftOpen()) {
     <!-- Estado: No hay turno abierto o turno cerrado sin snapshot cargado -->
     <div class="closing-form-wrapper">

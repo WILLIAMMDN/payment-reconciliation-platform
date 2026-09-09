@@ -55,10 +55,9 @@ export class DashboardPageComponent {
   readonly totalDigitalMinor = this.store.totalDigitalMinor;
   readonly digitalTotals = this.store.digitalTotals;
 
-  readonly totalCollectedMinor = computed(() => {
+  readonly cashCollectedString = computed(() => {
     const pos = this.cashPosition();
-    const cashSalesMinor = pos?.cash_payments ? Number(parseExactMoneyToBigInt(pos.cash_payments)) : 0;
-    return cashSalesMinor + this.totalDigitalMinor();
+    return pos?.cash_payments ?? '0.00';
   });
 
   readonly recentSales = computed(() => this.allSales().slice(0, 5));
