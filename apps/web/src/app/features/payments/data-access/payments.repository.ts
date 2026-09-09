@@ -3,8 +3,14 @@ import { Payment } from '../domain/payment.model';
 
 /**
  * Abstract repository port for Payments.
- * PRODUCT-002 will substitute this with an HttpPaymentsRepository.
  */
 export abstract class PaymentsRepository {
   abstract getPayments(): Signal<readonly Payment[]>;
+  abstract recordCashPayment(
+    saleId: string,
+    saleNumber: string,
+    amount: string,
+    currency: string,
+    idempotencyKey?: string
+  ): Promise<Payment>;
 }

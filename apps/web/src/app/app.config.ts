@@ -29,16 +29,18 @@ import {
   ArrowLeftOutline,
   PrinterOutline,
   SyncOutline,
+  RollbackOutline,
+  PlusCircleOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { routes } from './app.routes';
 import { businessContextInterceptor } from './core/interceptors/business-context.interceptor';
 import { SalesRepository } from './features/sales/data-access/sales.repository';
-import { InMemorySalesRepository } from './features/sales/data-access/in-memory-sales.repository';
+import { HttpSalesRepository } from './features/sales/data-access/http-sales.repository';
 import { PaymentsRepository } from './features/payments/data-access/payments.repository';
-import { InMemoryPaymentsRepository } from './features/payments/data-access/in-memory-payments.repository';
+import { HttpPaymentsRepository } from './features/payments/data-access/http-payments.repository';
 import { CashRepository } from './features/cash/data-access/cash.repository';
-import { InMemoryCashRepository } from './features/cash/data-access/in-memory-cash.repository';
+import { HttpCashRepository } from './features/cash/data-access/http-cash.repository';
 
 registerLocaleData(es);
 
@@ -64,6 +66,8 @@ const icons = [
   ArrowLeftOutline,
   PrinterOutline,
   SyncOutline,
+  RollbackOutline,
+  PlusCircleOutline,
 ];
 
 export const appConfig: ApplicationConfig = {
@@ -74,8 +78,8 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withInterceptors([businessContextInterceptor])),
     provideNzI18n(es_ES),
     provideNzIcons(icons),
-    { provide: SalesRepository, useClass: InMemorySalesRepository },
-    { provide: PaymentsRepository, useClass: InMemoryPaymentsRepository },
-    { provide: CashRepository, useClass: InMemoryCashRepository },
+    { provide: SalesRepository, useClass: HttpSalesRepository },
+    { provide: PaymentsRepository, useClass: HttpPaymentsRepository },
+    { provide: CashRepository, useClass: HttpCashRepository },
   ],
 };
