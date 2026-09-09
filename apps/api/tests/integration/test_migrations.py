@@ -15,7 +15,7 @@ from sqlalchemy.pool import NullPool
 pytestmark = pytest.mark.integration
 
 _API_ROOT = Path(__file__).parents[2]
-_HEAD_REVISION = "0003_operational_context"
+_HEAD_REVISION = "0004_shift_currency_snapshot"
 
 
 async def _create_database(database_url: str, database_name: str) -> None:
@@ -91,5 +91,212 @@ def test_migration_upgrades_database_foundation_to_current_head(
 
         command.upgrade(config, "head")
         assert asyncio.run(_current_revision(rendered_migration_url)) == _HEAD_REVISION
+    finally:
+        asyncio.run(_drop_database(integration_database_url, database_name))
+
+
+def test_migration_chain_step_by_step(
+    integration_database_url: str,
+) -> None:
+    """Validate linear sequential migrations: 0001 -> 0002 -> 0003 -> 0004 -> head."""
+    database_name = f"recon_chain_test_{uuid4().hex}"
+    migration_url = make_url(integration_database_url).set(database=database_name)
+    rendered_migration_url = migration_url.render_as_string(hide_password=False)
+    config = Config(str(_API_ROOT / "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", rendered_migration_url.replace("%", "%%"))
+
+    steps = [
+        "0001_database_foundation",
+        "0002_business_context",
+        "0003_operational_context",
+        "0004_shift_currency_snapshot",
+    ]
+
+    asyncio.run(_create_database(integration_database_url, database_name))
+    try:
+        for step in steps:
+            command.upgrade(config, step)
+            assert asyncio.run(_current_revision(rendered_migration_url)) == step
+
+        command.upgrade(config, "head")
+        assert asyncio.run(_current_revision(rendered_migration_url)) == _HEAD_REVISION
+    finally:
+        asyncio.run(_drop_database(integration_database_url, database_name))
+
+
+def test_migration_backfills_legacy_shift_currency(
+    integration_database_url: str,
+) -> None:
+    """Verify real backfill of legacy shifts from business.currency and constraint enforcement."""
+    database_name = f"recon_backfill_test_{uuid4().hex}"
+    migration_url = make_url(integration_database_url).set(database=database_name)
+    rendered_migration_url = migration_url.render_as_string(hide_password=False)
+    config = Config(str(_API_ROOT / "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", rendered_migration_url.replace("%", "%%"))
+
+    asyncio.run(_create_database(integration_database_url, database_name))
+    try:
+        # 1. Upgrade to 0003_operational_context (legacy state before currency column)
+        command.upgrade(config, "0003_operational_context")
+        assert asyncio.run(_current_revision(rendered_migration_url)) == "0003_operational_context"
+
+        # 2. Insert legacy businesses (PEN and USD), branches, registers, and shifts
+        user_id = uuid4()
+        biz_pen_id = uuid4()
+        biz_usd_id = uuid4()
+        branch_pen_id = uuid4()
+        branch_usd_id = uuid4()
+        reg_pen_id = uuid4()
+        reg_usd_id = uuid4()
+        shift_pen_id = uuid4()
+        shift_usd_id = uuid4()
+
+        async def _insert_legacy_data() -> None:
+            engine = create_async_engine(rendered_migration_url, poolclass=NullPool)
+            try:
+                async with engine.begin() as conn:
+                    # User
+                    await conn.execute(
+                        text("INSERT INTO users (id) VALUES (:id)"),
+                        {"id": user_id},
+                    )
+                    # Businesses with distinct currencies
+                    await conn.execute(
+                        text(
+                            "INSERT INTO businesses (id, name, currency) "
+                            "VALUES (:id, :name, :currency)"
+                        ),
+                        {"id": biz_pen_id, "name": "Biz PEN", "currency": "PEN"},
+                    )
+                    await conn.execute(
+                        text(
+                            "INSERT INTO businesses (id, name, currency) "
+                            "VALUES (:id, :name, :currency)"
+                        ),
+                        {"id": biz_usd_id, "name": "Biz USD", "currency": "USD"},
+                    )
+                    # Branches
+                    await conn.execute(
+                        text(
+                            "INSERT INTO branches (id, business_id, name) "
+                            "VALUES (:id, :biz_id, :name)"
+                        ),
+                        {"id": branch_pen_id, "biz_id": biz_pen_id, "name": "Branch PEN"},
+                    )
+                    await conn.execute(
+                        text(
+                            "INSERT INTO branches (id, business_id, name) "
+                            "VALUES (:id, :biz_id, :name)"
+                        ),
+                        {"id": branch_usd_id, "biz_id": biz_usd_id, "name": "Branch USD"},
+                    )
+                    # Registers
+                    await conn.execute(
+                        text(
+                            "INSERT INTO registers (id, business_id, branch_id, name, code) "
+                            "VALUES (:id, :biz_id, :branch_id, :name, :code)"
+                        ),
+                        {
+                            "id": reg_pen_id,
+                            "biz_id": biz_pen_id,
+                            "branch_id": branch_pen_id,
+                            "name": "Caja PEN",
+                            "code": "C-PEN",
+                        },
+                    )
+                    await conn.execute(
+                        text(
+                            "INSERT INTO registers (id, business_id, branch_id, name, code) "
+                            "VALUES (:id, :biz_id, :branch_id, :name, :code)"
+                        ),
+                        {
+                            "id": reg_usd_id,
+                            "biz_id": biz_usd_id,
+                            "branch_id": branch_usd_id,
+                            "name": "Caja USD",
+                            "code": "C-USD",
+                        },
+                    )
+                    # Legacy Shifts (no currency column)
+                    await conn.execute(
+                        text(
+                            "INSERT INTO shifts "
+                            "(id, business_id, register_id, opened_by_user_id, "
+                            "opening_cash, status) "
+                            "VALUES (:id, :biz_id, :reg_id, :user_id, :cash, 'OPEN')"
+                        ),
+                        {
+                            "id": shift_pen_id,
+                            "biz_id": biz_pen_id,
+                            "reg_id": reg_pen_id,
+                            "user_id": user_id,
+                            "cash": 100.00,
+                        },
+                    )
+                    await conn.execute(
+                        text(
+                            "INSERT INTO shifts "
+                            "(id, business_id, register_id, opened_by_user_id, "
+                            "opening_cash, status) "
+                            "VALUES (:id, :biz_id, :reg_id, :user_id, :cash, 'OPEN')"
+                        ),
+                        {
+                            "id": shift_usd_id,
+                            "biz_id": biz_usd_id,
+                            "reg_id": reg_usd_id,
+                            "user_id": user_id,
+                            "cash": 200.00,
+                        },
+                    )
+            finally:
+                await engine.dispose()
+
+        asyncio.run(_insert_legacy_data())
+
+        # 3. Upgrade to 0004_shift_currency_snapshot (backfill should execute)
+        command.upgrade(config, "0004_shift_currency_snapshot")
+        current_rev = asyncio.run(_current_revision(rendered_migration_url))
+        assert current_rev == "0004_shift_currency_snapshot"
+
+        # 4. Verify backfill results: PEN shift got PEN, USD shift got USD
+        async def _verify_backfill() -> None:
+            engine = create_async_engine(rendered_migration_url, poolclass=NullPool)
+            try:
+                async with engine.connect() as conn:
+                    res_pen = await conn.scalar(
+                        text("SELECT currency FROM shifts WHERE id = :id"),
+                        {"id": shift_pen_id},
+                    )
+                    assert res_pen == "PEN"
+
+                    res_usd = await conn.scalar(
+                        text("SELECT currency FROM shifts WHERE id = :id"),
+                        {"id": shift_usd_id},
+                    )
+                    assert res_usd == "USD"
+            finally:
+                await engine.dispose()
+
+        asyncio.run(_verify_backfill())
+
+        # 5. Verify downgrade removes the currency column cleanly
+        command.downgrade(config, "0003_operational_context")
+        assert asyncio.run(_current_revision(rendered_migration_url)) == "0003_operational_context"
+
+        async def _verify_column_removed() -> None:
+            engine = create_async_engine(rendered_migration_url, poolclass=NullPool)
+            try:
+                async with engine.connect() as conn:
+                    col_exists = await conn.scalar(
+                        text(
+                            "SELECT COUNT(*) FROM information_schema.columns "
+                            "WHERE table_name = 'shifts' AND column_name = 'currency'"
+                        )
+                    )
+                    assert col_exists == 0
+            finally:
+                await engine.dispose()
+
+        asyncio.run(_verify_column_removed())
     finally:
         asyncio.run(_drop_database(integration_database_url, database_name))

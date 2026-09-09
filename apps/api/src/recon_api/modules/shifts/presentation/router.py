@@ -41,6 +41,7 @@ async def open_shift(
         register_id=payload.register_id,
         opened_by_user_id=context.current_user.id,
         opening_cash=payload.opening_cash,
+        currency=context.current_business.currency,
     )
     return ShiftRead.from_domain(shift)
 

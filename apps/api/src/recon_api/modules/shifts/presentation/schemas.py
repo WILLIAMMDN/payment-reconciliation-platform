@@ -1,11 +1,11 @@
 """HTTP presentation schemas for shift endpoints."""
 
 from datetime import datetime
-from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
+from recon_api.core.money import ExactNonNegativeMoney
 from recon_api.modules.shifts.domain.entities import Shift
 from recon_api.modules.shifts.domain.enums import ShiftStatus
 
@@ -16,12 +16,7 @@ class OpenShiftRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     register_id: UUID
-    opening_cash: Decimal = Field(
-        ...,
-        ge=Decimal("0.00"),
-        decimal_places=2,
-        description="Initial cash amount placed in the drawer.",
-    )
+    opening_cash: ExactNonNegativeMoney
 
 
 class ShiftRead(BaseModel):
@@ -36,7 +31,8 @@ class ShiftRead(BaseModel):
     closed_by_user_id: UUID | None
     opened_at: datetime
     closed_at: datetime | None
-    opening_cash: Decimal
+    opening_cash: ExactNonNegativeMoney
+    currency: str
     status: ShiftStatus
     created_at: datetime
     updated_at: datetime
@@ -52,6 +48,7 @@ class ShiftRead(BaseModel):
             opened_at=shift.opened_at,
             closed_at=shift.closed_at,
             opening_cash=shift.opening_cash,
+            currency=shift.currency,
             status=shift.status,
             created_at=shift.created_at,
             updated_at=shift.updated_at,

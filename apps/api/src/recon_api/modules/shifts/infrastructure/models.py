@@ -32,6 +32,7 @@ class ShiftRecord(Base):
     __tablename__ = "shifts"
     __table_args__ = (
         CheckConstraint("opening_cash >= 0", name="ck_shifts_opening_cash_non_negative"),
+        CheckConstraint("currency ~ '^[A-Z]{3}$'", name="ck_shifts_currency_iso_format"),
         CheckConstraint("status IN ('OPEN', 'CLOSED')", name="ck_shifts_status"),
         ForeignKeyConstraint(
             ["register_id", "business_id"],
@@ -66,6 +67,7 @@ class ShiftRecord(Base):
     )
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     opening_cash: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False)
     status: Mapped[str] = mapped_column(
         String(16), nullable=False, default="OPEN", server_default="OPEN"
     )
@@ -86,6 +88,7 @@ class ShiftRecord(Base):
             opened_at=self.opened_at,
             closed_at=self.closed_at,
             opening_cash=self.opening_cash,
+            currency=self.currency,
             status=ShiftStatus(self.status),
             created_at=self.created_at,
             updated_at=self.updated_at,
@@ -102,6 +105,7 @@ class ShiftRecord(Base):
             opened_at=shift.opened_at,
             closed_at=shift.closed_at,
             opening_cash=shift.opening_cash,
+            currency=shift.currency,
             status=shift.status.value,
             created_at=shift.created_at,
             updated_at=shift.updated_at,
