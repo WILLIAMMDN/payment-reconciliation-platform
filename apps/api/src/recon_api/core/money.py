@@ -14,9 +14,11 @@ from typing import Annotated
 from pydantic import BeforeValidator, PlainSerializer, WithJsonSchema
 
 EXACT_NON_NEGATIVE_MONEY_PATTERN = r"^[0-9]+\.[0-9]{2}$"
+EXACT_SIGNED_MONEY_PATTERN = r"^-?[0-9]+\.[0-9]{2}$"
 ISO_4217_CURRENCY_PATTERN = r"^[A-Z]{3}$"
 
 _EXACT_NON_NEGATIVE_MONEY_REGEX = re.compile(EXACT_NON_NEGATIVE_MONEY_PATTERN)
+_EXACT_SIGNED_MONEY_REGEX = re.compile(EXACT_SIGNED_MONEY_PATTERN)
 _ISO_4217_CURRENCY_REGEX = re.compile(ISO_4217_CURRENCY_PATTERN)
 
 
@@ -51,6 +53,16 @@ def validate_currency_code(value: object) -> str:
     return value
 
 
+def validate_exact_signed_money(value: object) -> Decimal:
+    """Validate the exact signed two-place representation used by differences."""
+    if isinstance(value, bool) or not isinstance(value, (str, Decimal)):
+        raise ValueError("Money value must be an exact decimal string, not a number or other type.")
+    value_str = str(value)
+    if not _EXACT_SIGNED_MONEY_REGEX.match(value_str):
+        raise ValueError("Signed money must have exactly two decimal places.")
+    return Decimal(value_str)
+
+
 ExactNonNegativeMoney = Annotated[
     Decimal,
     BeforeValidator(validate_exact_non_negative_money),
@@ -64,6 +76,20 @@ ExactNonNegativeMoney = Annotated[
                 "Exact non-negative major-unit amount with exactly two fractional digits; "
                 "JSON numbers are invalid."
             ),
+        }
+    ),
+]
+
+ExactSignedMoney = Annotated[
+    Decimal,
+    BeforeValidator(validate_exact_signed_money),
+    PlainSerializer(lambda d: f"{d:.2f}", return_type=str, when_used="json"),
+    WithJsonSchema(
+        {
+            "type": "string",
+            "pattern": EXACT_SIGNED_MONEY_PATTERN,
+            "examples": ["-5.00"],
+            "description": "Exact signed major-unit amount with exactly two fractional digits.",
         }
     ),
 ]

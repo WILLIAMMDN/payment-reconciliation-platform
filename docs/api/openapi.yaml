@@ -586,6 +586,123 @@ paths:
             application/json:
               schema:
                 "$ref": "#/components/schemas/HTTPValidationError"
+  "/api/v1/shifts/{shift_id}/cash-position":
+    get:
+      tags:
+      - shifts
+      summary: Get Cash Position
+      description: Derive the current cash position from committed Shift facts.
+      operationId: get_cash_position_api_v1_shifts__shift_id__cash_position_get
+      parameters:
+      - name: shift_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Shift Id
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CashPositionRead"
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/api/v1/shifts/{shift_id}/close":
+    post:
+      tags:
+      - shifts
+      summary: Close Shift
+      description: Close one Shift and freeze its reconciliation snapshot atomically.
+      operationId: close_shift_api_v1_shifts__shift_id__close_post
+      parameters:
+      - name: shift_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Shift Id
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          title: Idempotency-Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/CashCloseRequest"
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CashCloseRead"
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
+  "/api/v1/shifts/{shift_id}/cash-close":
+    get:
+      tags:
+      - shifts
+      summary: Get Cash Close
+      description: Return the official close snapshot without recalculating it.
+      operationId: get_cash_close_api_v1_shifts__shift_id__cash_close_get
+      parameters:
+      - name: shift_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Shift Id
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/CashCloseRead"
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/HTTPValidationError"
 components:
   schemas:
     BranchCreate:
@@ -653,6 +770,157 @@ components:
       - INACTIVE
       title: BranchStatus
       description: Operational status of a branch.
+    CashCloseRead:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        business_id:
+          type: string
+          format: uuid
+          title: Business Id
+        shift_id:
+          type: string
+          format: uuid
+          title: Shift Id
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+          title: Currency
+          examples:
+          - PEN
+        opening_cash:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Opening Cash
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        cash_payments:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Cash Payments
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        net_cash_in:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Net Cash In
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        net_payouts:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Net Payouts
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        net_cash_drops:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Net Cash Drops
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        cash_refunds:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Cash Refunds
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        expected_cash:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Expected Cash
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        observed_cash:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Observed Cash
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        difference_amount:
+          type: string
+          pattern: "^-?[0-9]+\\.[0-9]{2}$"
+          title: Difference Amount
+          description: Exact signed major-unit amount with exactly two fractional digits.
+          examples:
+          - '-5.00'
+        status:
+          "$ref": "#/components/schemas/CashCloseStatus"
+        closed_by_user_id:
+          type: string
+          format: uuid
+          title: Closed By User Id
+        closed_at:
+          type: string
+          format: date-time
+          title: Closed At
+      type: object
+      required:
+      - id
+      - business_id
+      - shift_id
+      - currency
+      - opening_cash
+      - cash_payments
+      - net_cash_in
+      - net_payouts
+      - net_cash_drops
+      - cash_refunds
+      - expected_cash
+      - observed_cash
+      - difference_amount
+      - status
+      - closed_by_user_id
+      - closed_at
+      title: CashCloseRead
+      description: Official immutable CashClose snapshot.
+    CashCloseRequest:
+      properties:
+        observed_cash:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Observed Cash
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+          title: Currency
+          examples:
+          - PEN
+      additionalProperties: false
+      type: object
+      required:
+      - observed_cash
+      - currency
+      title: CashCloseRequest
+      description: One physical cash count declared by the closing actor.
+    CashCloseStatus:
+      type: string
+      enum:
+      - BALANCED
+      - DIFFERENCE
+      title: CashCloseStatus
+      description: The only reconciliation outcomes persisted by VS01.
     CashMovementCreate:
       properties:
         shift_id:
@@ -770,6 +1038,39 @@ components:
       - reason
       title: CashMovementReversalCreate
       description: Payload for an exact linked compensating movement.
+    CashMovementReversalBreakdown:
+      properties:
+        cash_in:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Cash In
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        payout:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Payout
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        cash_drop:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Cash Drop
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+      type: object
+      required:
+      - cash_in
+      - payout
+      - cash_drop
+      title: CashMovementReversalBreakdown
+      description: Gross reversed amount by original movement type.
     CashMovementType:
       type: string
       enum:
@@ -877,6 +1178,86 @@ components:
       - allocation
       title: CashPaymentRead
       description: Public cash Payment with its atomically persisted allocation.
+    CashPositionRead:
+      properties:
+        shift_id:
+          type: string
+          format: uuid
+          title: Shift Id
+        currency:
+          type: string
+          pattern: "^[A-Z]{3}$"
+          title: Currency
+          examples:
+          - PEN
+        opening_cash:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Opening Cash
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        cash_payments:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Cash Payments
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        cash_in:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Cash In
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        payout:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Payout
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        cash_drop:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Cash Drop
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        reversals:
+          "$ref": "#/components/schemas/CashMovementReversalBreakdown"
+        expected_cash:
+          type: string
+          pattern: "^[0-9]+\\.[0-9]{2}$"
+          title: Expected Cash
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+        calculated_at:
+          type: string
+          format: date-time
+          title: Calculated At
+      type: object
+      required:
+      - shift_id
+      - currency
+      - opening_cash
+      - cash_payments
+      - cash_in
+      - payout
+      - cash_drop
+      - reversals
+      - expected_cash
+      - calculated_at
+      title: CashPositionRead
+      description: Derived, recalculable position for an open Shift.
     CurrentBusinessResponse:
       properties:
         id:
