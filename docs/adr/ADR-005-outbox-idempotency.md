@@ -1,12 +1,13 @@
 # ADR-005 — Idempotency + transactional outbox
 
-Status: Accepted. Clarified by FIN-SPEC-001.
+Status: Accepted. Clarified by FIN-SPEC-001 and PAYMENT-SPEC-002.
 
 ## Decision
 
 Critical financial commands require an `Idempotency-Key`. For FIN-001 and
-FIN-002 this includes creating a Sale, creating or reversing a CashMovement,
-and closing a Shift/CashClose.
+FIN-002 this includes creating a Sale, creating a cash Payment together with its
+PaymentAllocation, creating or reversing a CashMovement, and closing a
+Shift/CashClose.
 
 - The key is an opaque non-empty client value scoped uniquely by Business across
   command types. The existing logical constraint is `UNIQUE(business_id, key)`.

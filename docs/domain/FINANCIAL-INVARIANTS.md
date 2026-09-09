@@ -1,7 +1,7 @@
 # Financial Money, Cash, and Close Contracts
 
-Status: Frozen for FIN-001 and FIN-002 by FIN-SPEC-001, except for the open
-questions explicitly marked as blocking.
+Status: Frozen for FIN-001 and FIN-002 by FIN-SPEC-001 and PAYMENT-SPEC-002.
+FIN-001 has no remaining contract blocker.
 
 This document specifies contracts; it does not authorize implementation of any
 financial entity, migration, endpoint, or UI change.
@@ -28,9 +28,9 @@ Evidence labels have these meanings:
 - `UNDEFINED`: no reviewed source makes the decision.
 - `CONFLICTING`: reviewed sources or code imply incompatible contracts.
 
-FIN-SPEC-001 resolves an ambiguity only where this document states a final
-decision. Items in **Open questions** remain unresolved and must not be
-implemented by inference.
+FIN-SPEC-001 and PAYMENT-SPEC-002 resolve an ambiguity only where this document
+states a final decision. Items in **Open questions** remain unresolved and must
+not be implemented by inference.
 
 ## Contradictions resolved
 
@@ -91,8 +91,9 @@ These rules avoid:
 - Business owns the operational default currency.
 - The MVP has exactly one active currency per Business and performs no currency
   conversion or mixed-currency operation.
-- Sale, Payment, CashMovement, and CashClose persist currency explicitly as a
-  historical snapshot. Shift opening money also has a currency snapshot at open.
+- Sale, Payment, PaymentAllocation, CashMovement, and CashClose persist currency
+  explicitly as a historical snapshot. Shift opening money also has a currency
+  snapshot at open.
 - Every financial command verifies that its currency equals the Shift and
   Business currency. Cross-currency allocation, movement, or close is rejected.
 - Business currency may be changed only before the first financial record or
@@ -139,9 +140,9 @@ later; it is never deleted.
 authoritative. FIN-001 must not implement cancellation, void, refund, or a
 transition out of `RECORDED`.
 
-Creating a Sale for a Shift requires the Shift to be open. The exact role
-permission is a blocking authorization question below and cannot be inferred
-from the membership role names.
+Creating a Sale for a Shift requires the Shift to be open. Authorization uses
+the `create_sale` permission frozen in
+[`PERMISSIONS.md`](../security/PERMISSIONS.md).
 
 ## CashMovement contract
 
@@ -290,6 +291,7 @@ explicit audited dispute/reopen contract; this document does not invent one.
 | Command | Requirement |
 | --- | --- |
 | Create Sale | `REQUIRED` |
+| Create cash Payment + PaymentAllocation | `REQUIRED` |
 | Create CashMovement | `REQUIRED` |
 | Reverse CashMovement | `REQUIRED` |
 | Close Shift / create CashClose | `REQUIRED` |
@@ -325,6 +327,10 @@ PostgreSQL architecture:
 6. Idempotency uses its Business-scoped unique constraint in the command
    transaction. A concurrent loser waits for the winner and then replays or
    conflicts according to the stored request hash.
+7. A cash Payment and its one PaymentAllocation are one write unit. Both rows,
+   the completed idempotency result, the `CASH_PAYMENT_RECORDED` AuditEvent, and
+   any already-required outbox fact commit together. A failure at any point
+   rolls the transaction back completely.
 
 Consequences:
 
@@ -346,6 +352,7 @@ as their financial fact:
 | Action | Entity | Before | After |
 | --- | --- | --- | --- |
 | `SALE_CREATED` | Sale | null | immutable created Sale snapshot |
+| `CASH_PAYMENT_RECORDED` | Payment | null | immutable cash Payment snapshot including its allocation |
 | `CASH_MOVEMENT_CREATED` | CashMovement | null | immutable movement snapshot |
 | `CASH_MOVEMENT_REVERSED` | reversal CashMovement | null | reversal snapshot including target ID |
 | `CASH_CLOSE_COMPLETED` | CashClose | null | immutable close snapshot and component breakdown |
@@ -370,6 +377,8 @@ reliable internal event.
 | Record | Classification | Rule |
 | --- | --- | --- |
 | Sale | immutable financial fact | insert once; no generic update/delete; future void must be explicit |
+| Payment | immutable financial fact in VS01 | insert only with its full allocation; no update/delete/refund/reversal command |
+| PaymentAllocation | immutable financial fact in VS01 | insert atomically with its Payment; no separate create/update/delete command |
 | CashMovement | immutable financial fact | insert once; compensate with a new reversal |
 | CashClose | immutable financial snapshot | insert once per Shift; never recalculate/overwrite/delete |
 | AuditEvent | append-only event | insert only |
@@ -382,10 +391,48 @@ This contract does not declare every database table append-only.
 ## Payment boundary
 
 Cash in VS01 is a real payment method, not a CashMovement shortcut. A cash tender
-must fit the existing `Sale <-> Payment` relationship through PaymentAllocation.
-For the single-payment happy path, the cash Payment and allocation are created
-atomically and use the Sale/Shift currency. Expected cash consumes that persisted
-cash-payment fact once.
+uses `method=CASH` and has no dependency on Yape, Plin, a bank,
+FinancialInstitution, PaymentEvidence, extraction, or OCR. `source` does not
+exist in the VS01 cash-Payment contract: it is neither accepted, derived, nor
+returned, and FIN-001 must not invent values such as `MANUAL`, `CASH_REGISTER`,
+or `OPERATOR_ENTRY`.
+
+The command input identifies one `RECORDED` Sale in the active Business by
+`sale_id`. The server derives `Payment.business_id` from authenticated Business
+context and derives `Payment.shift_id` from `Sale.shift_id`; `shift_id` is not a
+cash-Payment request field. The derived Shift must still be `OPEN` when locked.
+The persisted Payment and Sale therefore belong to the same Business and Shift.
+
+The only VS01 shape is one cash Payment for one Sale and exactly one
+PaymentAllocation. Before insertion the Sale must have no existing allocation.
+The exact constraints are:
+
+```text
+Payment.method = CASH
+Payment.amount = Sale.total_amount
+Payment.currency = Sale.currency = Shift.currency = Business.currency
+Payment.verification_status = RECORDED
+PaymentAllocation.payment_id = Payment.id
+PaymentAllocation.sale_id = Sale.id
+PaymentAllocation.amount = Payment.amount
+PaymentAllocation.currency = Payment.currency
+```
+
+`RECORDED` means an authorized actor recorded receipt of physical tender and the
+Payment plus full allocation committed. It makes the cash amount eligible for
+the Shift's expected-cash calculation; it is not external confirmation of funds.
+It is the only Payment verification status produced for cash in VS01.
+
+Payment and PaymentAllocation are inserted in one PostgreSQL transaction under
+the Shift lock. Allocation failure, Payment failure, audit/idempotency failure,
+or any other pre-commit failure rolls back the whole unit: no orphan Payment,
+partial allocation, expected-cash contribution, or replayable success remains.
+The successful command returns both persisted records. It never creates a
+`SALE_CASH` CashMovement.
+
+The full allocation makes sale-level outstanding amount zero as a derived
+reconciliation result; it does not transition `Sale.status`, which remains
+`RECORDED` in FIN-001.
 
 This document does not define digital verification, OCR, evidence, refunds,
 partial/split payments, overpayment, allocation lifecycle, or FIN-003. It only
@@ -394,8 +441,9 @@ the future many-to-many allocation model.
 
 ## Decision matrix
 
-`Current state` describes evidence before this specification; `Final decision`
-is the contract after FIN-SPEC-001.
+`Current state` describes evidence before FIN-SPEC-001; `Final decision` is the
+contract after FIN-SPEC-001. The PAYMENT-SPEC-002 additions are recorded in the
+focused matrix that follows.
 
 | Decision | Current state | Source | Final decision | Rationale | Blocks FIN-001? | Blocks FIN-002? |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -425,23 +473,39 @@ is the contract after FIN-SPEC-001.
 | Idempotency scope/retention | `DOCUMENTED_BUT_AMBIGUOUS` | schema, ADR-005 | Business-wide key; no expiry for financial keys in MVP | Existing unique scope; safe long-lived retry behavior | no | no |
 | Close concurrency | `DOCUMENTED_BUT_AMBIGUOUS` | roadmap invariant, PostgreSQL ADR | Shift row lock + one transaction + unique close constraint | Deterministic ordering with current architecture | no | no |
 | Append-only | `DOCUMENTED_BUT_AMBIGUOUS` | AGENTS, DB conventions | Sale/Movement/Close immutable; AuditEvent append-only; operational controls classified separately | Avoids over-declaring entire DB append-only | no | no |
-| Audit events | `DOCUMENTED_BUT_AMBIGUOUS` | Domain, schema, VS01 | Audit successful create/reverse/close actions atomically | Covers committed critical mutations | no | no |
+| Audit events | `DOCUMENTED_BUT_AMBIGUOUS` | Domain, schema, VS01 | Audit successful Sale, cash Payment, movement, reversal, and close actions atomically | Covers committed critical mutations | no | no |
 | Actor authorization | `FROZEN` | AUTHZ-001, PERMISSIONS | Canonical matrix frozen for `OWNER`, `ADMIN`, `WORKER` in `docs/security/PERMISSIONS.md` | Explicit least privilege and solo/team support | no | no |
+
+### PAYMENT-SPEC-002 decision matrix
+
+| Decision | Previous state | Final decision | Source | Rationale | Blocks FIN-001? |
+| --- | --- | --- | --- | --- | --- |
+| Cash Payment initial state | `UNDEFINED` | `verification_status=RECORDED`; only cash status produced in VS01 | PAYMENT-STATES; AGENTS invariant 1; PAYMENT-SPEC-002 | Records physical tender without misusing external-funds confirmation | no |
+| Cash Payment source | Logical schema named `source`, semantics undefined | No `source` field or value exists in the VS01 cash contract | DOMAIN; MVP; PAYMENT-SPEC-002 | Cash needs no evidence-origin taxonomy and invented values add no current rule | no |
+| Payment method | Cash named by MVP, wider logical schema possible | Constant `method=CASH`; no digital-provider/evidence dependency | MVP; VS01; DOMAIN | Freezes only the tender needed by VS01 | no |
+| Atomic Payment + Allocation | Boundary documented but lifecycle blocked | `POST /api/v1/payments` creates exactly one Payment and one allocation in one transaction | DOMAIN; VS01; FIN-SPEC-001; PAYMENT-SPEC-002 | Prevents orphan payments and unallocated cash | no |
+| Sale relation | Many-to-many model, VS01 cardinality not fully frozen | Request selects one Sale; one cash Payment allocates only to it; Sale must have no prior allocation | DOMAIN; VS01; PAYMENT-SPEC-002 | Supports the simple fully-paid slice without partial, split, or overpaid behavior | no |
+| Shift relation | Payment and Sale both referenced Shift; request duplicated it | Payment Shift is derived from Sale; the derived Shift is locked and must be `OPEN` | FIN-SPEC-001 concurrency; PAYMENT-SPEC-002 | One operational context cannot diverge across request fields | no |
+| Payment amount | Equality was proposed | `Payment.amount=Sale.total_amount`, strictly positive exact decimal | ADR-004; VS01; PAYMENT-SPEC-002 | Freezes only full payment | no |
+| Allocation amount | Equality was proposed | One allocation with `amount=Payment.amount=Sale.total_amount` | DOMAIN; VS01; PAYMENT-SPEC-002 | Makes the simple Sale fully allocated atomically | no |
+| Currency | Payment matched Sale/Shift/Business; allocation snapshot not explicit everywhere | Business, Shift, Sale, Payment, and allocation currencies must match; each persists its snapshot | ADR-004; FIN-SPEC-001; PAYMENT-SPEC-002 | Rejects mixed currency and preserves historical meaning | no |
+| Idempotency | API required it; ADR/domain command list omitted Payment | `Idempotency-Key` required for cash Payment + allocation | ADR-005; API-CONTRACT-001; PAYMENT-SPEC-002 | Prevents duplicate tender and allocation on retries | no |
+| Same key + same canonical payload | General replay rule existed | Business-wide match replays the original status and body, including the same Payment/allocation IDs | ADR-005 | Makes retry outcome stable without executing again | no |
+| Same key + different payload | General conflict rule existed | `409 idempotency_conflict`; no mutation | ADR-005 | One Business-scoped key cannot represent two financial commands | no |
+| Rollback | General transaction boundary existed; Payment failure cases were not explicit | Any Payment/allocation/audit/idempotency/required-outbox failure rolls back the entire write | AGENTS invariants; ADR-005; FIN-SPEC-001; PAYMENT-SPEC-002 | No orphan Payment, partial allocation, or false expected-cash contribution | no |
 
 ## Open questions
 
 ### Blocking before FIN-001
 
-1. **RESOLVED by AUTHZ-001**: Role permissions for creating Sales, creating CashMovements,
-   and reversing CashMovements are frozen in `docs/security/PERMISSIONS.md`.
+None. AUTHZ-001 froze role permissions and PAYMENT-SPEC-002 froze the cash
+Payment write contract.
 
 ### Blocking before FIN-002
 
-1. **RESOLVED by AUTHZ-001**: Role permissions for submitting observed cash and closing a
-   Shift are frozen in `docs/security/PERMISSIONS.md`.
-2. FIN-002 may consume cash sales only after the cash Payment + allocation write
-   contract exists. This specification freezes the boundary, not the Payment
-   lifecycle or implementation.
+None. AUTHZ-001 froze close permissions, and PAYMENT-SPEC-002 froze that FIN-002
+consumes only atomically committed, fully allocated cash Payments in `RECORDED`
+status.
 
 ### Non-blocking / later
 
@@ -456,12 +520,20 @@ is the contract after FIN-SPEC-001.
 
 ## FIN-001 ready contract
 
-FIN-001 is contract-ready for only Sale creation and operational CashMovement
-creation/reversal after the role-permission blocker is resolved. The implementer
-must use:
+FIN-001 is contract-ready with no remaining documentation blocker. The
+implementer must use:
 
 - ADR-004 money and currency representations;
 - an immutable `RECORDED` Sale with exact positive total and Shift context;
+- `POST /api/v1/payments` with `sale_id`, constant `method=CASH`, an amount equal
+  to the Sale total, matching currency, and required `Idempotency-Key`;
+- server-derived Payment Shift from the Sale, with the Shift locked and `OPEN`;
+- `verification_status=RECORDED`, no cash `source`, and no digital provider,
+  evidence, OCR, or institution dependency;
+- exactly one same-currency PaymentAllocation created atomically with the
+  Payment; no separate allocation write;
+- complete rollback on Payment, allocation, audit, idempotency, or required
+  outbox failure;
 - no Sale void/cancel/update/delete behavior;
 - Shift-owned opening cash;
 - only `CASH_IN`, `PAYOUT`, `CASH_DROP`, and linked `REVERSAL` movements;
@@ -469,14 +541,45 @@ must use:
 - mandatory Business-scoped idempotency;
 - Shift row locking and open-state validation;
 - atomic successful-action AuditEvents;
-- no implementation of Payment, CashClose, migration, endpoint, or UI beyond a
-  separately authorized task contract.
+- no Payment refund/reversal, partial/split/overpayment, unallocated payment,
+  multi-Sale allocation, or Sale status transition;
+- no implementation of CashClose, migration, endpoint, or UI beyond a
+  separately authorized implementation task contract.
+
+### Ten implementation answers
+
+1. **Create Sale:** call `POST /api/v1/sales` with its required
+   `Idempotency-Key`, exact positive `total_amount`, currency, and open Shift
+   context. The resulting immutable Sale has `status=RECORDED`.
+2. **Create cash Payment:** call `POST /api/v1/payments` with required
+   `Idempotency-Key` and body `sale_id`, constant `method=CASH`, `amount`, and
+   `currency`. Do not send `shift_id` or `source`.
+3. **Create allocation:** the Payment command creates exactly one
+   PaymentAllocation itself. There is no separate allocation write in VS01.
+4. **Amount:** Payment amount, allocation amount, and Sale total are exactly
+   equal and strictly positive; partial, split, unallocated, and overpaid writes
+   are rejected or unavailable.
+5. **State:** the cash Payment is created with
+   `verification_status=RECORDED`; no other cash-Payment state or transition is
+   produced in VS01.
+6. **Currency:** Business, Shift, Sale, Payment, and PaymentAllocation currencies
+   must match, and every financial record keeps the explicit snapshot.
+7. **Shift:** the server derives Payment Shift from the Sale, locks it, requires
+   `OPEN`, and persists the same `shift_id` on Payment. Only the committed,
+   allocated Payment contributes to expected cash.
+8. **Permission:** `create_cash_payment` is required; `OWNER`, `ADMIN`, and
+   `WORKER` are `ALLOW` under AUTHZ-001.
+9. **Idempotency-Key:** required and Business-wide with no expiry in MVP. Same
+   key and canonical request replay the stored result; reuse for any different
+   command, target, actor, or payload returns `409 idempotency_conflict`.
+10. **Rollback:** Payment, allocation, idempotency result,
+    `CASH_PAYMENT_RECORDED` AuditEvent, and any required outbox fact commit once
+    or roll back together. No orphan Payment or partial allocation is possible.
 
 ## FIN-002 ready contract
 
-FIN-002 is contract-ready for CashClose, difference, audit, and concurrency after
-the closing-role blocker and cash Payment write dependency are resolved. The
-implementer must:
+FIN-002 is contract-ready for CashClose, difference, audit, and concurrency.
+The implementer must:
 
 - derive expected cash from persisted same-currency inputs using the canonical
   formula;
@@ -524,3 +627,9 @@ All examples use one currency.
     through an application command is impossible.
 12. **Currency mismatch:** a movement, payment, or close amount whose currency
     differs from the Shift/Business is rejected atomically.
+13. **Cash Payment commit:** a full cash Payment for a Sale inserts one Payment
+    and one equal allocation, returns `RECORDED`, and contributes exactly once to
+    expected cash without creating a CashMovement.
+14. **Cash Payment rollback:** forced Payment or allocation persistence failure
+    leaves neither row, no audit/outbox/idempotency success, and no expected-cash
+    contribution.
