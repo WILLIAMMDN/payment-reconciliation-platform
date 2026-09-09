@@ -215,10 +215,8 @@ paths:
       operationId: open_shift_api_v1_shifts_open_post
       summary: Open a shift on a register
       description: |
-        Opens a shift in the active business. `opening_cash` is advertised only
-        as an exact decimal string. The current runtime also accepts a JSON
-        number through Pydantic Decimal coercion; that broader behavior is a
-        known implementation deviation and is not part of the public contract.
+        Opens a shift in the active business. `opening_cash` accepts only an
+        exact decimal string.
       parameters:
         - $ref: '#/components/parameters/XBusinessId'
       requestBody:
@@ -530,6 +528,7 @@ components:
         - opened_at
         - closed_at
         - opening_cash
+        - currency
         - status
         - created_at
         - updated_at
@@ -557,6 +556,10 @@ components:
           format: date-time
         opening_cash:
           $ref: '#/components/schemas/ExactNonNegativeMoney'
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          examples: [PEN]
         status:
           type: string
           enum: [OPEN, CLOSED]

@@ -20,6 +20,7 @@ class Shift:
     opened_at: datetime
     closed_at: datetime | None
     opening_cash: Decimal
+    currency: str
     status: ShiftStatus
     created_at: datetime
     updated_at: datetime

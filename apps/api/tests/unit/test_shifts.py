@@ -73,6 +73,7 @@ async def test_open_shift_success() -> None:
         register_id=reg_id,
         opened_by_user_id=user_id,
         opening_cash=Decimal("150.50"),
+        currency="PEN",
     )
 
     assert shift.id is not None
@@ -81,8 +82,37 @@ async def test_open_shift_success() -> None:
     assert shift.opened_by_user_id == user_id
     assert shift.closed_by_user_id is None
     assert shift.opening_cash == Decimal("150.50")
+    assert shift.currency == "PEN"
     assert shift.status == ShiftStatus.OPEN
     assert shift.closed_at is None
+
+
+@pytest.mark.anyio
+async def test_open_shift_persists_business_currency_snapshot() -> None:
+    biz_id = uuid4()
+    reg_id_1 = uuid4()
+    reg_id_2 = uuid4()
+    user_id = uuid4()
+    repo = InMemoryShiftRepository(valid_registers={(biz_id, reg_id_1), (biz_id, reg_id_2)})
+    use_case = OpenShift(repo)
+
+    shift_pen = await use_case.execute(
+        business_id=biz_id,
+        register_id=reg_id_1,
+        opened_by_user_id=user_id,
+        opening_cash=Decimal("100.00"),
+        currency="PEN",
+    )
+    assert shift_pen.currency == "PEN"
+
+    shift_usd = await use_case.execute(
+        business_id=biz_id,
+        register_id=reg_id_2,
+        opened_by_user_id=user_id,
+        opening_cash=Decimal("100.00"),
+        currency="USD",
+    )
+    assert shift_usd.currency == "USD"
 
 
 @pytest.mark.anyio
@@ -99,6 +129,7 @@ async def test_open_shift_rejects_negative_cash() -> None:
             register_id=reg_id,
             opened_by_user_id=user_id,
             opening_cash=Decimal("-10.00"),
+            currency="PEN",
         )
 
 
@@ -116,6 +147,7 @@ async def test_open_shift_rejects_foreign_register() -> None:
             register_id=foreign_reg_id,
             opened_by_user_id=user_id,
             opening_cash=Decimal("100.00"),
+            currency="PEN",
         )
 
 
@@ -132,6 +164,7 @@ async def test_open_shift_rejects_concurrent_active_shift() -> None:
         register_id=reg_id,
         opened_by_user_id=user_id,
         opening_cash=Decimal("100.00"),
+        currency="PEN",
     )
 
     with pytest.raises(ActiveShiftAlreadyExistsError):
@@ -140,6 +173,7 @@ async def test_open_shift_rejects_concurrent_active_shift() -> None:
             register_id=reg_id,
             opened_by_user_id=user_id,
             opening_cash=Decimal("50.00"),
+            currency="PEN",
         )
 
 
@@ -155,16 +189,102 @@ async def test_get_current_and_get_by_id_shift() -> None:
         register_id=reg_id,
         opened_by_user_id=user_id,
         opening_cash=Decimal("75.00"),
+        currency="PEN",
     )
 
     current_uc = GetCurrentShift(repo)
     current = await current_uc.execute(business_id=biz_id, register_id=reg_id)
     assert current is not None
     assert current.id == shift.id
+    assert current.currency == "PEN"
 
     get_uc = GetShift(repo)
     found = await get_uc.execute(business_id=biz_id, shift_id=shift.id)
     assert found.id == shift.id
+    assert found.currency == "PEN"
 
     with pytest.raises(ShiftNotFoundError):
         await get_uc.execute(business_id=biz_id, shift_id=uuid4())
+
+
+def test_open_shift_request_money_boundary_valid() -> None:
+    from recon_api.modules.shifts.presentation.schemas import OpenShiftRequest
+
+    valid_amounts = ["0.00", "1.00", "100.00", "150.25"]
+    reg_id = uuid4()
+
+    for amount in valid_amounts:
+        req = OpenShiftRequest.model_validate({"register_id": str(reg_id), "opening_cash": amount})
+        assert req.opening_cash == Decimal(amount)
+
+
+def test_open_shift_request_money_boundary_rejected() -> None:
+    import json
+
+    from pydantic import ValidationError
+
+    from recon_api.modules.shifts.presentation.schemas import OpenShiftRequest
+
+    reg_id = str(uuid4())
+    rejected_values = [
+        0,
+        100,
+        100.0,
+        100.25,
+        "1e2",
+        "NaN",
+        "Infinity",
+        "-1.00",
+        "100.001",
+        "100",
+        "100.0",
+        True,
+        False,
+    ]
+
+    for val in rejected_values:
+        payload = json.dumps({"register_id": reg_id, "opening_cash": val})
+        with pytest.raises(ValidationError):
+            OpenShiftRequest.model_validate_json(payload)
+
+
+def test_open_shift_request_forbids_client_currency() -> None:
+    from pydantic import ValidationError
+
+    from recon_api.modules.shifts.presentation.schemas import OpenShiftRequest
+
+    with pytest.raises(ValidationError):
+        OpenShiftRequest.model_validate(
+            {
+                "register_id": str(uuid4()),
+                "opening_cash": "100.00",
+                "currency": "PEN",
+            }
+        )
+
+
+def test_shift_read_serialization() -> None:
+    from datetime import UTC, datetime
+
+    from recon_api.modules.shifts.presentation.schemas import ShiftRead
+
+    now = datetime.now(UTC)
+    shift = Shift(
+        id=uuid4(),
+        business_id=uuid4(),
+        register_id=uuid4(),
+        opened_by_user_id=uuid4(),
+        closed_by_user_id=None,
+        opened_at=now,
+        closed_at=None,
+        opening_cash=Decimal("100.00"),
+        currency="PEN",
+        status=ShiftStatus.OPEN,
+        created_at=now,
+        updated_at=now,
+    )
+
+    read = ShiftRead.from_domain(shift)
+    data = read.model_dump(mode="json")
+    assert data["opening_cash"] == "100.00"
+    assert data["currency"] == "PEN"

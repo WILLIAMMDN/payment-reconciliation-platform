@@ -28,6 +28,7 @@ class OpenShift:
         register_id: UUID,
         opened_by_user_id: UUID,
         opening_cash: Decimal,
+        currency: str,
     ) -> Shift:
         if opening_cash < Decimal("0.00"):
             raise InvalidOpeningCashError("Opening cash cannot be negative.")
@@ -58,6 +59,7 @@ class OpenShift:
             opened_at=now,
             closed_at=None,
             opening_cash=opening_cash,
+            currency=currency,
             status=ShiftStatus.OPEN,
             created_at=now,
             updated_at=now,
