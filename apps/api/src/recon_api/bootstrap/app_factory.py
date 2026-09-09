@@ -13,6 +13,7 @@ from recon_api.core.logging.request_id import RequestIdMiddleware
 from recon_api.modules.branches.presentation.router import router as branches_router
 from recon_api.modules.businesses.presentation.router import router as businesses_router
 from recon_api.modules.cash_movements.presentation.router import router as cash_movements_router
+from recon_api.modules.closing.presentation.router import router as closing_router
 from recon_api.modules.identity_access.infrastructure.development_identity import (
     DevelopmentIdentityProvider,
 )
@@ -67,5 +68,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(sales_router, prefix=resolved_settings.api_prefix)
     app.include_router(payments_router, prefix=resolved_settings.api_prefix)
     app.include_router(cash_movements_router, prefix=resolved_settings.api_prefix)
+    app.include_router(closing_router, prefix=resolved_settings.api_prefix)
 
     return app

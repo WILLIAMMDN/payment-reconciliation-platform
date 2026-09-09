@@ -43,10 +43,10 @@ def migrated_database_url(integration_database_url: str) -> str:
 
 
 @pytest.fixture
-async def database(integration_database_url: str) -> AsyncIterator[Database]:
+async def database(migrated_database_url: str) -> AsyncIterator[Database]:
     settings = Settings(
         environment=Environment.TEST,
-        database_url=PostgresDsn(integration_database_url),
+        database_url=PostgresDsn(migrated_database_url),
     )
     resources = Database.from_settings(settings)
     try:

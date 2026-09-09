@@ -1,0 +1,1 @@
+"""Cash closing HTTP layer."""

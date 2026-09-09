@@ -59,3 +59,27 @@ class RequirePermission:
 def require_permission(permission: Permission) -> RequirePermission:
     """Convenience factory returning a RequirePermission dependency callable."""
     return RequirePermission(permission)
+
+
+class RequirePermissions:
+    """Enforce every permission needed by one compound operation."""
+
+    def __init__(self, *permissions: Permission) -> None:
+        self.permissions = permissions
+
+    async def __call__(
+        self,
+        context: Annotated[BusinessContext, Depends(get_business_context)],
+    ) -> BusinessContext:
+        for permission in self.permissions:
+            if not has_permission(context.membership.role, permission):
+                raise PermissionDeniedError(
+                    action=permission.value,
+                    role=context.membership.role.value,
+                )
+        return context
+
+
+def require_permissions(*permissions: Permission) -> RequirePermissions:
+    """Return a dependency that requires all supplied canonical permissions."""
+    return RequirePermissions(*permissions)
