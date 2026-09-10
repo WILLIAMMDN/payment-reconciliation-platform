@@ -376,7 +376,7 @@ class FinalizePaymentEvidence:
             raise EvidenceNotAllowedForCashError
 
         # Server-side verification of storage object (existence, size, mime, sha256)
-        await storage.verify_object_and_compute_sha256(
+        verified = await storage.verify_object_and_compute_sha256(
             storage_key=storage_key,
             expected_size_bytes=size_bytes,
             expected_mime_type=mime_type,
@@ -401,6 +401,7 @@ class FinalizePaymentEvidence:
         await storage.promote_staging_object(
             staging_key=storage_key,
             final_key=final_storage_key,
+            source_etag=verified.etag,
         )
 
         now = datetime.now(UTC)
@@ -412,9 +413,9 @@ class FinalizePaymentEvidence:
                         business_id=business_id,
                         payment_id=payment.id,
                         storage_key=final_storage_key,
-                        sha256=sha256_clean,
-                        mime_type=mime_type,
-                        size_bytes=size_bytes,
+                        sha256=verified.sha256,
+                        mime_type=verified.mime_type,
+                        size_bytes=verified.size_bytes,
                         evidence_type=evidence_type,
                         capture_source=capture_source,
                         status=EvidenceStatus.UPLOADED,

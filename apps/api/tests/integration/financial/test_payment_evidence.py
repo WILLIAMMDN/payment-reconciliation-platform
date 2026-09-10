@@ -12,6 +12,7 @@ import boto3
 import httpx
 import pytest
 from botocore.client import Config
+from botocore.exceptions import ClientError
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import BigInteger, func, select
@@ -1204,3 +1205,261 @@ async def test_concurrent_different_keys_same_staging(
             assert evidences[0].storage_key == final_storage_key
             expected_final_key = staging_key.replace("/staging/", "/evidence/")
             assert evidences[0].storage_key == expected_final_key
+
+
+async def test_storage_integrity_toctou_overwrite_race(
+    business_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """TOCTOU storage integrity race test with real MinIO.
+
+    Proves that if the staging object is overwritten by the client's upload capability
+    after server verification finishes but before promotion copy executes, the conditioned
+    copy fails, no payment evidence or audit/outbox events are persisted, no idempotency
+    completion occurs, and no corrupted final object is stored.
+
+    Then verifies that normal un-tampered finalization succeeds with matching SHA-256.
+    """
+    env = await _create_env(business_session, name="Storage TOCTOU Race")
+    app = _app_using_session(business_session)
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app, raise_app_exceptions=False), base_url="http://test"
+    ) as client:
+        payment = await _create_payment(client, env, method="YAPE", amount="50.00")
+        payment_id = payment["id"]
+
+        headers = {
+            "X-Business-Id": str(env.business.id),
+            "X-Development-User-Id": str(env.user.id),
+        }
+
+        # 1. Upload staging bytes A
+        bytes_a = TINY_PNG_BYTES
+        sha256_a = TINY_PNG_SHA256
+        size_a = TINY_PNG_SIZE
+
+        intent_res = await client.post(
+            f"/api/v1/payments/{payment_id}/evidence/upload-intent",
+            json={
+                "mime_type": "image/png",
+                "size_bytes": size_a,
+                "capture_source": "CAMERA",
+            },
+            headers=headers,
+        )
+        assert intent_res.status_code == 201
+        intent_data = intent_res.json()
+        staging_key = intent_data["storage_key"]
+        upload_url = intent_data["upload_url"]
+        upload_fields = intent_data["upload_fields"]
+
+        # Client uploads bytes A to staging
+        post_a_res = await _upload_to_storage(
+            upload_url, upload_fields, bytes_a, mime_type="image/png"
+        )
+        assert post_a_res.status_code in (200, 204)
+
+        # 2, 3, 4. Coordinate race: hook promote_staging_object to pause execution
+        # server reads/verifies/hash A -> pause just BEFORE copy
+        verified_event = asyncio.Event()
+        resume_copy_event = asyncio.Event()
+
+        real_promote = S3CompatibleStorageAdapter.promote_staging_object
+
+        async def hooked_promote(
+            self: S3CompatibleStorageAdapter,
+            *,
+            staging_key: str,
+            final_key: str,
+            source_etag: str | None = None,
+        ) -> None:
+            # Signal that verification and hashing of A completed and server reached copy phase
+            verified_event.set()
+            # Pause server execution right before executing conditional copy
+            await resume_copy_event.wait()
+            return await real_promote(
+                self, staging_key=staging_key, final_key=final_key, source_etag=source_etag
+            )
+
+        monkeypatch.setattr(S3CompatibleStorageAdapter, "promote_staging_object", hooked_promote)
+
+        finalize_headers = {
+            **headers,
+            "Idempotency-Key": f"finalize-race-{uuid4().hex}",
+        }
+        finalize_payload = {
+            "storage_key": staging_key,
+            "sha256": sha256_a,
+            "mime_type": "image/png",
+            "size_bytes": size_a,
+            "evidence_type": "PAYMENT_RECEIPT",
+            "capture_source": "CAMERA",
+            "captured_at": "2026-09-09T20:00:00Z",
+        }
+
+        # 2. Finalize begins concurrently
+        finalize_task = asyncio.create_task(
+            client.post(
+                f"/api/v1/payments/{payment_id}/evidence",
+                json=finalize_payload,
+                headers=finalize_headers,
+            )
+        )
+
+        # 3. Wait until server has read/verified/hashed bytes A and paused before copy
+        await verified_event.wait()
+
+        # 5. Overwrite staging using the client's upload capability with bytes B
+        bytes_b = b"COMPLETELY_DIFFERENT_TAMPERED_BYTES_B"
+        post_b_res = await _upload_to_storage(
+            upload_url, upload_fields, bytes_b, mime_type="image/png"
+        )
+        assert post_b_res.status_code in (200, 204)
+
+        # 6. Release copy execution
+        resume_copy_event.set()
+
+        # 7. Conditional copy must fail
+        finalize_res = await finalize_task
+        assert finalize_res.status_code == 422
+        problem = finalize_res.json()
+        assert problem["application_code"] == "evidence_verification_failed"
+
+        # 8. Finalize does NOT persist Evidence
+        pe_count = await business_session.scalar(
+            select(func.count())
+            .select_from(PaymentEvidenceRecord)
+            .where(
+                PaymentEvidenceRecord.business_id == env.business.id,
+                PaymentEvidenceRecord.payment_id == UUID(payment_id),
+            )
+        )
+        assert pe_count == 0
+
+        # 9. No Audit
+        audit_count = await business_session.scalar(
+            select(func.count())
+            .select_from(AuditEventRecord)
+            .where(
+                AuditEventRecord.business_id == env.business.id,
+                AuditEventRecord.action == "PAYMENT_EVIDENCE_UPLOADED",
+            )
+        )
+        assert audit_count == 0
+
+        # 10. No Outbox
+        outbox_count = await business_session.scalar(
+            select(func.count())
+            .select_from(OutboxEventRecord)
+            .where(
+                OutboxEventRecord.business_id == env.business.id,
+                OutboxEventRecord.event_type == "evidence.uploaded",
+            )
+        )
+        assert outbox_count == 0
+
+        # 11. No successful idempotency completion
+        completed_idemp = await business_session.scalar(
+            select(func.count())
+            .select_from(IdempotencyKeyRecord)
+            .where(
+                IdempotencyKeyRecord.business_id == env.business.id,
+                IdempotencyKeyRecord.key == finalize_headers["Idempotency-Key"],
+                IdempotencyKeyRecord.completed_at.is_not(None),
+            )
+        )
+        assert completed_idemp == 0
+
+        # 12. No final object considered valid with SHA of A
+        settings = Settings(environment=Environment.TEST)
+        s3_client = boto3.client(
+            "s3",
+            endpoint_url=settings.s3_endpoint_url,
+            region_name=settings.s3_region,
+            aws_access_key_id=settings.s3_access_key,
+            aws_secret_access_key=settings.s3_secret_key,
+            config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+        )
+        final_storage_key = staging_key.replace("/staging/", "/evidence/")
+        try:
+            s3_client.head_object(Bucket=settings.s3_bucket, Key=final_storage_key)
+            get_final = s3_client.get_object(Bucket=settings.s3_bucket, Key=final_storage_key)
+            final_sha = hashlib.sha256(get_final["Body"].read()).hexdigest()
+            assert final_sha != sha256_a
+        except ClientError as e:
+            assert e.response["Error"]["Code"] in ("404", "NoSuchKey", "NotFound")
+
+        # Staging object remains intact holding bytes B for clean retry or subsequent flow
+        staging_head = s3_client.head_object(Bucket=settings.s3_bucket, Key=staging_key)
+        assert staging_head["ContentLength"] == len(bytes_b)
+
+        # -------------------------------------------------------------
+        # Normal case: sin overwrite -> verify -> conditioned copy -> 201 -> SHA matches
+        # -------------------------------------------------------------
+        monkeypatch.undo()
+
+        # Request a new upload intent for valid bytes
+        normal_intent_res = await client.post(
+            f"/api/v1/payments/{payment_id}/evidence/upload-intent",
+            json={
+                "mime_type": "image/png",
+                "size_bytes": size_a,
+                "capture_source": "CAMERA",
+            },
+            headers=headers,
+        )
+        assert normal_intent_res.status_code == 201
+        normal_intent = normal_intent_res.json()
+        normal_staging_key = normal_intent["storage_key"]
+        normal_upload_url = normal_intent["upload_url"]
+        normal_upload_fields = normal_intent["upload_fields"]
+
+        # Upload bytes A without any overwrite
+        normal_upload_res = await _upload_to_storage(
+            normal_upload_url, normal_upload_fields, bytes_a, mime_type="image/png"
+        )
+        assert normal_upload_res.status_code in (200, 204)
+
+        # Finalize without overwrite -> conditioned copy succeeds -> 201
+        normal_finalize_headers = {
+            **headers,
+            "Idempotency-Key": f"finalize-normal-{uuid4().hex}",
+        }
+        normal_finalize_res = await client.post(
+            f"/api/v1/payments/{payment_id}/evidence",
+            json={
+                "storage_key": normal_staging_key,
+                "sha256": sha256_a,
+                "mime_type": "image/png",
+                "size_bytes": size_a,
+                "evidence_type": "PAYMENT_RECEIPT",
+                "capture_source": "CAMERA",
+                "captured_at": "2026-09-09T20:00:00Z",
+            },
+            headers=normal_finalize_headers,
+        )
+        assert normal_finalize_res.status_code == 201
+        evidence = normal_finalize_res.json()
+        assert evidence["status"] == "UPLOADED"
+        assert evidence["sha256"] == sha256_a
+
+        normal_final_key = evidence["storage_key"]
+        assert normal_final_key == normal_staging_key.replace("/staging/", "/evidence/")
+
+        # Verify stored bytes in MinIO match SHA-256 in DB
+        normal_get = s3_client.get_object(Bucket=settings.s3_bucket, Key=normal_final_key)
+        final_bytes = normal_get["Body"].read()
+        assert hashlib.sha256(final_bytes).hexdigest() == sha256_a
+        assert evidence["sha256"] == hashlib.sha256(final_bytes).hexdigest()
+
+        # Database has exactly 1 PaymentEvidence for this payment
+        final_pe_count = await business_session.scalar(
+            select(func.count())
+            .select_from(PaymentEvidenceRecord)
+            .where(
+                PaymentEvidenceRecord.business_id == env.business.id,
+                PaymentEvidenceRecord.payment_id == UUID(payment_id),
+            )
+        )
+        assert final_pe_count == 1

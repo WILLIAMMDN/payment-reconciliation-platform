@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from mypy_boto3_s3.client import S3Client
 
 from recon_api.core.config.settings import Settings
-from recon_api.modules.payments.application.ports import StoragePort
+from recon_api.modules.payments.application.ports import StoragePort, VerifiedObject
 from recon_api.modules.payments.domain.errors import (
     EvidenceObjectNotFoundError,
     EvidenceStorageKeyInvalidError,
@@ -252,62 +252,96 @@ class S3CompatibleStorageAdapter(StoragePort):
         expected_size_bytes: int,
         expected_mime_type: str,
         expected_sha256: str,
-    ) -> None:
-        """Verify object existence, metadata, and compute streaming SHA-256."""
-        try:
-            head = await asyncio.to_thread(
-                self._client.head_object,
-                Bucket=self._bucket,
-                Key=storage_key,
-            )
-        except ClientError as e:
-            code = e.response.get("Error", {}).get("Code")
-            if code in ("404", "NoSuchKey", "NotFound"):
-                raise EvidenceObjectNotFoundError from e
-            raise EvidenceVerificationFailedError(f"Storage error: {code}") from e
+    ) -> VerifiedObject:
+        """Verify object metadata and compute streaming SHA-256 via a single GET snapshot."""
 
-        content_length = int(head.get("ContentLength", 0))
-        if content_length != expected_size_bytes:
-            raise EvidenceVerificationFailedError(
-                f"Size mismatch: expected {expected_size_bytes}, got {content_length}"
-            )
+        def _get_and_verify() -> VerifiedObject:
+            try:
+                response = self._client.get_object(Bucket=self._bucket, Key=storage_key)
+            except ClientError as e:
+                code = e.response.get("Error", {}).get("Code")
+                if code in ("404", "NoSuchKey", "NotFound"):
+                    raise EvidenceObjectNotFoundError from e
+                raise EvidenceVerificationFailedError(f"Storage error: {code}") from e
 
-        content_type = head.get("ContentType")
-        if content_type and content_type != expected_mime_type:
-            raise EvidenceVerificationFailedError(
-                f"MIME type mismatch: expected {expected_mime_type}, got {content_type}"
-            )
+            content_length = int(response.get("ContentLength", 0))
+            if content_length != expected_size_bytes:
+                raise EvidenceVerificationFailedError(
+                    f"Size mismatch: expected {expected_size_bytes}, got {content_length}"
+                )
 
-        def _stream_hash() -> str:
-            response = self._client.get_object(Bucket=self._bucket, Key=storage_key)
+            content_type = response.get("ContentType")
+            if content_type and content_type != expected_mime_type:
+                raise EvidenceVerificationFailedError(
+                    f"MIME type mismatch: expected {expected_mime_type}, got {content_type}"
+                )
+
+            etag = response.get("ETag", "").strip()
+            if not etag:
+                raise EvidenceVerificationFailedError("Storage object missing ETag.")
+
             hasher = hashlib.sha256()
-            body = response["Body"]
-            for chunk in iter(lambda: body.read(64 * 1024), b""):
-                hasher.update(chunk)
-            return hasher.hexdigest()
+            bytes_read = 0
+            with response["Body"] as body:
+                for chunk in iter(lambda: body.read(64 * 1024), b""):
+                    hasher.update(chunk)
+                    bytes_read += len(chunk)
 
-        computed_hash = await asyncio.to_thread(_stream_hash)
-        if computed_hash.lower() != expected_sha256.lower():
-            raise EvidenceVerificationFailedError(
-                f"SHA-256 mismatch: expected {expected_sha256}, got {computed_hash}"
+            if bytes_read != expected_size_bytes:
+                raise EvidenceVerificationFailedError(
+                    f"Size mismatch: expected {expected_size_bytes}, got {bytes_read}"
+                )
+
+            computed_hash = hasher.hexdigest()
+            if computed_hash.lower() != expected_sha256.lower():
+                raise EvidenceVerificationFailedError(
+                    f"SHA-256 mismatch: expected {expected_sha256}, got {computed_hash}"
+                )
+
+            return VerifiedObject(
+                size_bytes=content_length,
+                mime_type=content_type or expected_mime_type,
+                sha256=computed_hash.lower(),
+                etag=etag,
             )
+
+        return await asyncio.to_thread(_get_and_verify)
 
     async def promote_staging_object(
         self,
         *,
         staging_key: str,
         final_key: str,
+        source_etag: str | None = None,
     ) -> None:
         """Copy staging object to deterministic immutable final server key.
 
+        If source_etag is provided, CopySourceIfMatch is enforced so that concurrent
+        modifications between verification and promotion fail atomically.
         Staging object is intentionally NOT deleted here to guarantee retry safety
         if a database transaction fails before commit. Staging cleanup is deferred
         to object lifecycle policies or background cleanup workers.
         """
         copy_source = {"Bucket": self._bucket, "Key": staging_key}
-        await asyncio.to_thread(
-            self._client.copy_object,
-            Bucket=self._bucket,
-            CopySource=copy_source,  # type: ignore[arg-type]
-            Key=final_key,
-        )
+        kwargs: dict[str, Any] = {
+            "Bucket": self._bucket,
+            "CopySource": copy_source,
+            "Key": final_key,
+        }
+        if source_etag:
+            kwargs["CopySourceIfMatch"] = source_etag
+
+        def _do_copy() -> None:
+            try:
+                self._client.copy_object(**kwargs)
+            except ClientError as e:
+                code = e.response.get("Error", {}).get("Code")
+                if code in ("412", "PreconditionFailed"):
+                    raise EvidenceVerificationFailedError(
+                        "Storage object was modified concurrently during promotion."
+                    ) from e
+                if code in ("404", "NoSuchKey", "NotFound"):
+                    raise EvidenceObjectNotFoundError from e
+                raise EvidenceVerificationFailedError(f"Storage copy failed: {code}") from e
+
+        await asyncio.to_thread(_do_copy)

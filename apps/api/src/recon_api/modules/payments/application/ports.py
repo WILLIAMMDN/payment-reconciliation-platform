@@ -1,6 +1,29 @@
 """Port interfaces for payments and storage boundaries."""
 
+from dataclasses import dataclass
 from typing import Protocol
+
+
+@dataclass(frozen=True, slots=True)
+class VerifiedObject:
+    """Verified object snapshot descriptor returned by storage verification."""
+
+    size_bytes: int
+    mime_type: str
+    sha256: str
+    etag: str
+
+    @property
+    def size(self) -> int:
+        return self.size_bytes
+
+    @property
+    def mime(self) -> str:
+        return self.mime_type
+
+    @property
+    def source_etag(self) -> str:
+        return self.etag
 
 
 class StoragePort(Protocol):
@@ -34,8 +57,8 @@ class StoragePort(Protocol):
         expected_size_bytes: int,
         expected_mime_type: str,
         expected_sha256: str,
-    ) -> None:
-        """Verify object existence, content type, size, and SHA-256 match."""
+    ) -> VerifiedObject:
+        """Verify object existence, content type, size, and SHA-256 from a GET snapshot."""
         ...
 
     async def promote_staging_object(
@@ -43,9 +66,12 @@ class StoragePort(Protocol):
         *,
         staging_key: str,
         final_key: str,
+        source_etag: str | None = None,
     ) -> None:
         """Copy staging object to deterministic final key without deleting staging.
 
+        If source_etag is provided, promotion enforces CopySourceIfMatch to guarantee
+        that the staging object was not modified concurrently after server verification.
         Staging cleanup is deferred to S3 lifecycle policies or background cleanup worker
         to preserve retry safety if a database transaction fails before commit.
         """
