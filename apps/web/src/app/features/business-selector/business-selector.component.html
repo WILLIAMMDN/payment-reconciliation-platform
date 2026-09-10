@@ -1,0 +1,89 @@
+<div class="selector-viewport">
+  <div class="selector-card">
+    <header class="selector-header">
+      <div class="brand-badge" aria-hidden="true">RP</div>
+      <h1 class="selector-title">Selecciona tu negocio</h1>
+      <p class="selector-subtitle">
+        Elige el negocio con el que deseas operar en esta sesión.
+      </p>
+    </header>
+
+    @if (!isOnline()) {
+      <div class="offline-warning-banner" role="alert">
+        <span nz-icon nzType="wifi" aria-hidden="true"></span>
+        <span>Sin conexión. Para cambiar de negocio necesitas estar en línea.</span>
+      </div>
+    }
+
+    @if (errorMessage()) {
+      <div class="error-banner" role="alert">
+        <div class="error-text-row">
+          <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
+          <span>{{ errorMessage() }}</span>
+        </div>
+        <button type="button" class="btn-retry-inline" (click)="retryFetch()">
+          Reintentar
+        </button>
+      </div>
+    }
+
+    <div class="business-list" role="list" aria-label="Lista de negocios disponibles">
+      @for (business of availableBusinesses(); track business.id) {
+        <div
+          class="business-item"
+          [class.active-item]="business.id === activeBusinessId()"
+          role="listitem"
+          data-testid="business-selector-item"
+        >
+          <div class="item-meta">
+            <h2 class="item-name">{{ business.name }}</h2>
+            <div class="item-badges">
+              <span class="badge-role" [attr.data-role]="business.role">
+                {{ formatRole(business.role) }}
+              </span>
+              <span class="badge-mode">
+                {{ formatMode(business.operating_mode) }}
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="btn-select-business"
+            [class.btn-current]="business.id === activeBusinessId()"
+            (click)="selectBusiness(business)"
+            [disabled]="!isOnline() || isSwitchingId() !== null"
+            data-testid="btn-select-business"
+          >
+            @if (isSwitchingId() === business.id) {
+              <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+              <span>Entrando…</span>
+            } @else if (business.id === activeBusinessId()) {
+              <span nz-icon nzType="check" aria-hidden="true"></span>
+              <span>Activo</span>
+            } @else {
+              <span>Entrar</span>
+            }
+          </button>
+        </div>
+      } @empty {
+        <div class="empty-state">
+          <p>No tienes negocios registrados actualmente.</p>
+        </div>
+      }
+    </div>
+
+    <footer class="selector-footer">
+      <button
+        type="button"
+        class="btn-create-new"
+        (click)="createNewBusiness()"
+        [disabled]="!isOnline() || isSwitchingId() !== null"
+        data-testid="btn-create-another-business"
+      >
+        <span nz-icon nzType="plus" aria-hidden="true"></span>
+        <span>Registrar otro negocio</span>
+      </button>
+    </footer>
+  </div>
+</div>

@@ -2,34 +2,60 @@ import { HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 
 import { APP_CONFIG } from '../config/app-config.token';
+import { ActiveBusinessState } from '../business/active-business-state.service';
 
+/**
+ * Tenant-scoping HTTP interceptor.
+ * - Injects X-Business-Id for active tenant requests.
+ * - Exempts bootstrap endpoints (POST /businesses, GET /businesses).
+ * - Excludes external third-party/storage destinations (e.g. MinIO/S3).
+ * - Injects X-Development-User-Id in development environment.
+ */
 export const businessContextInterceptor: HttpInterceptorFn = (req, next) => {
   const config = inject(APP_CONFIG);
+  const activeBusinessState = inject(ActiveBusinessState);
 
-  // Check if request targets our internal API
-  const isApiRequest =
-    req.url.startsWith(config.apiBaseUrl) ||
-    req.url.includes('/api/v1/') ||
-    req.url.startsWith('/api/');
+  // External URLs (e.g. MinIO / S3 presigned PUT uploads) must never receive tenant headers
+  const isFullUrl = req.url.startsWith('http://') || req.url.startsWith('https://');
+  const isInternalApi =
+    (!isFullUrl && (req.url.startsWith(config.apiBaseUrl) || req.url.startsWith('/api/'))) ||
+    (isFullUrl && req.url.startsWith(config.apiBaseUrl));
 
-  if (isApiRequest && config.environment === 'development' && config.devContext) {
-    const headersToAdd: Record<string, string> = {};
+  if (!isInternalApi) {
+    return next(req);
+  }
 
-    // Only inject default dev header if not already provided by the caller
-    if (!req.headers.has('X-Business-Id') && config.devContext.defaultBusinessId) {
+  // Bootstrap endpoints that must NOT receive X-Business-Id:
+  // - POST /api/v1/businesses
+  // - GET  /api/v1/businesses
+  // (GET /api/v1/businesses/current requires X-Business-Id)
+  const isBusinessesCollection =
+    req.url.endsWith('/businesses') || req.url.endsWith('/businesses/');
+  const isBootstrapEndpoint =
+    isBusinessesCollection && (req.method === 'GET' || req.method === 'POST');
+
+  const headersToAdd: Record<string, string> = {};
+
+  if (!isBootstrapEndpoint && !req.headers.has('X-Business-Id')) {
+    const activeBusinessId = activeBusinessState.activeBusinessId();
+    if (activeBusinessId) {
+      headersToAdd['X-Business-Id'] = activeBusinessId;
+    } else if (config.environment === 'development' && config.devContext?.defaultBusinessId) {
       headersToAdd['X-Business-Id'] = config.devContext.defaultBusinessId;
     }
+  }
 
-    if (!req.headers.has('X-Development-User-Id') && config.devContext.defaultUserId) {
+  if (config.environment === 'development' && config.devContext?.defaultUserId) {
+    if (!req.headers.has('X-Development-User-Id')) {
       headersToAdd['X-Development-User-Id'] = config.devContext.defaultUserId;
     }
+  }
 
-    if (Object.keys(headersToAdd).length > 0) {
-      const cloned = req.clone({
-        setHeaders: headersToAdd,
-      });
-      return next(cloned);
-    }
+  if (Object.keys(headersToAdd).length > 0) {
+    const cloned = req.clone({
+      setHeaders: headersToAdd,
+    });
+    return next(cloned);
   }
 
   return next(req);

@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { ShellComponent } from './layout/shell/shell.component';
+import { permissionGuard } from './core/guards/permission.guard';
 
 export const routes: Routes = [
   {
@@ -37,11 +38,13 @@ export const routes: Routes = [
       },
       {
         path: 'reports',
+        canActivate: [permissionGuard('view_financial_audit')],
         loadChildren: () =>
           import('./features/reports/reports.routes').then(
             (m) => m.REPORTS_ROUTES
           ),
       },
+
     ],
   },
   {

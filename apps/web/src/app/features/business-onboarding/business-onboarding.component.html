@@ -1,0 +1,147 @@
+<div class="onboarding-viewport">
+  <div class="onboarding-card">
+    <header class="onboarding-header">
+      <div class="brand-badge" aria-hidden="true">RP</div>
+      <h1 class="onboarding-title">Configura tu negocio</h1>
+      <p class="onboarding-subtitle">
+        Crea tu espacio de trabajo para comenzar a registrar ventas y cuadrar tu caja.
+      </p>
+    </header>
+
+    @if (!isOnline()) {
+      <div class="offline-warning-banner" role="alert">
+        <span nz-icon nzType="wifi" aria-hidden="true"></span>
+        <span>Sin conexión. No es posible crear un negocio sin conexión.</span>
+      </div>
+    }
+
+    @if (errorMessage()) {
+      <div class="error-banner" role="alert">
+        <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
+        <span>{{ errorMessage() }}</span>
+      </div>
+    }
+
+    <form class="onboarding-form" (ngSubmit)="submitOnboarding()" novalidate>
+      <!-- Business Name Field -->
+      <div class="form-group">
+        <label for="business-name-input" class="form-label">
+          Nombre del negocio
+          <span class="required-mark" aria-hidden="true">*</span>
+        </label>
+        <input
+          id="business-name-input"
+          name="businessName"
+          type="text"
+          class="text-input"
+          placeholder="Ej. Bodega Don Lucho"
+          [(ngModel)]="businessName"
+          maxlength="200"
+          required
+          autocomplete="organization"
+          [disabled]="isSubmitting()"
+          data-testid="onboarding-name-input"
+        />
+        <span class="field-hint">Hasta 200 caracteres.</span>
+      </div>
+
+      <!-- Operating Mode Selection -->
+      <div class="form-group">
+        <span id="operating-mode-label" class="form-label">
+          ¿Cómo trabajas?
+        </span>
+
+        <div
+          class="mode-options-grid"
+          role="radiogroup"
+          aria-labelledby="operating-mode-label"
+        >
+          <!-- SOLO Option -->
+          <div
+            class="mode-card"
+            [class.selected]="operatingMode() === 'SOLO'"
+            role="radio"
+            [attr.aria-checked]="operatingMode() === 'SOLO'"
+            tabindex="0"
+            (click)="selectMode('SOLO')"
+            (keydown)="onModeKeydown($event, 'SOLO')"
+            data-testid="mode-option-solo"
+          >
+            <div class="mode-card-header">
+              <span class="mode-title">Trabajo solo</span>
+              <span
+                class="radio-indicator"
+                [class.checked]="operatingMode() === 'SOLO'"
+                aria-hidden="true"
+              ></span>
+            </div>
+            <p class="mode-description">
+              Yo atiendo y controlo el negocio.
+            </p>
+          </div>
+
+          <!-- TEAM Option -->
+          <div
+            class="mode-card"
+            [class.selected]="operatingMode() === 'TEAM'"
+            role="radio"
+            [attr.aria-checked]="operatingMode() === 'TEAM'"
+            tabindex="0"
+            (click)="selectMode('TEAM')"
+            (keydown)="onModeKeydown($event, 'TEAM')"
+            data-testid="mode-option-team"
+          >
+            <div class="mode-card-header">
+              <span class="mode-title">Tengo equipo</span>
+              <span
+                class="radio-indicator"
+                [class.checked]="operatingMode() === 'TEAM'"
+                aria-hidden="true"
+              ></span>
+            </div>
+            <p class="mode-description">
+              Trabajo con una o más personas.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Peru MVP Defaults Indicator (Clean, non-intrusive) -->
+      <div class="peru-defaults-note">
+        <span class="defaults-label">Valores iniciales (Perú):</span>
+        <span class="defaults-pill">Moneda: PEN (S/)</span>
+        <span class="defaults-pill">Zona horaria: America/Lima</span>
+      </div>
+
+      <!-- Actions -->
+      <div class="form-actions">
+        <button
+          type="submit"
+          class="cta-submit-btn"
+          [disabled]="!isValid() || isSubmitting() || !isOnline()"
+          data-testid="btn-create-business"
+        >
+          @if (isSubmitting()) {
+            <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+            <span>Creando negocio…</span>
+          } @else {
+            <span nz-icon nzType="check" aria-hidden="true"></span>
+            <span>Crear mi negocio</span>
+          }
+        </button>
+
+        @if (availableBusinesses().length > 0) {
+          <button
+            type="button"
+            class="btn-cancel"
+            (click)="cancelToSelection()"
+            [disabled]="isSubmitting()"
+            data-testid="btn-cancel-onboarding"
+          >
+            Volver a mis negocios
+          </button>
+        }
+      </div>
+    </form>
+  </div>
+</div>

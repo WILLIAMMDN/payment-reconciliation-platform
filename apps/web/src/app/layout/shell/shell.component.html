@@ -1,155 +1,345 @@
+<!-- Global Skip Link -->
 <a href="#main-content" class="skip-link">Saltar al contenido principal</a>
 
-<div class="shell-layout">
-  <!-- Desktop Sidebar (256px wide) -->
-  <aside class="desktop-sidebar" aria-label="Navegación principal">
-    <div class="sidebar-header">
-      <div class="brand-badge" aria-hidden="true">RP</div>
-      <div class="brand-meta">
-        <span class="brand-title">Recon Platform</span>
-        <span class="brand-subtitle" data-testid="sidebar-business-name">{{ businessDisplayName() }}</span>
-      </div>
+<!-- Bootstrap State: Loading -->
+@if (bootstrapStatus() === 'loading') {
+  <div class="shell-loading-state" role="status" aria-live="polite" data-testid="shell-loading">
+    <div class="loading-spinner-box">
+      <span nz-icon nzType="sync" [nzSpin]="true" class="loading-spinner" aria-hidden="true"></span>
+      <p class="loading-text" data-testid="business-name">Cargando negocio…</p>
     </div>
+  </div>
+}
 
-    <nav class="sidebar-navigation" aria-label="Menú principal">
-      <ul class="nav-list">
-        @for (item of navItems; track item.path) {
-          <li class="nav-item">
-            <a
-              [routerLink]="item.path"
-              routerLinkActive="active-link"
-              [routerLinkActiveOptions]="{ exact: false }"
-              class="nav-link"
-            >
-              <span nz-icon [nzType]="item.icon" class="nav-icon" aria-hidden="true"></span>
-              <span class="nav-text">{{ item.label }}</span>
-            </a>
-          </li>
-        }
-      </ul>
-    </nav>
-
-    <div class="sidebar-footer">
-      <div class="status-indicator">
-        <span class="status-dot" aria-hidden="true"></span>
-        <span class="status-label">Sprint 0 Foundation</span>
-      </div>
+<!-- Bootstrap State: Global Error -->
+@else if (bootstrapStatus() === 'error') {
+  <div class="shell-error-state" role="alert" data-testid="shell-error">
+    <div class="error-dialog-card">
+      <span nz-icon nzType="exclamation-circle" class="error-dialog-icon" aria-hidden="true"></span>
+      <h2 class="error-dialog-title" data-testid="business-name">Mi Negocio</h2>
+      <p class="error-dialog-msg">{{ errorMessage() || 'No se pudo cargar el contexto de negocio.' }}</p>
+      <button type="button" class="btn-error-retry" (click)="retryBootstrap()" data-testid="btn-retry-bootstrap">
+        <span nz-icon nzType="reload" aria-hidden="true"></span>
+        <span>Reintentar</span>
+      </button>
     </div>
-  </aside>
+  </div>
+}
 
-  <!-- Shell Main Area -->
-  <div class="shell-content-container">
-    <!-- Compact Accessible Header (56px) -->
-    <header class="app-header">
-      <div class="header-start">
-        <button
-          type="button"
-          class="mobile-toggle-btn"
-          (click)="toggleMobileMenu()"
-          [attr.aria-expanded]="isMobileMenuOpen()"
-          aria-controls="mobile-nav-drawer"
-          aria-label="Abrir menú de navegación"
-        >
-          <span nz-icon nzType="menu" aria-hidden="true"></span>
-        </button>
-        <div class="header-business-info" data-testid="header-business-info">
-          <h1 class="header-heading" data-testid="business-name">{{ businessDisplayName() }}</h1>
-          @if (businessState().status === 'loading') {
-            <span class="business-status-badge status-loading" aria-label="Cargando">
-              <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
-            </span>
-          } @else if (businessState().status === 'success') {
-            <span class="business-status-badge status-success" aria-label="Negocio verificado">
-              <span nz-icon nzType="check-circle" aria-hidden="true"></span>
-            </span>
-          } @else if (businessState().status === 'error') {
-            <span class="business-status-badge status-error" aria-label="Modo desconectado">
-              <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
-            </span>
+<!-- Bootstrap State: Onboarding -->
+@else if (bootstrapStatus() === 'onboarding') {
+  <app-business-onboarding></app-business-onboarding>
+}
+
+<!-- Bootstrap State: Business Selector -->
+@else if (bootstrapStatus() === 'selection') {
+  <app-business-selector></app-business-selector>
+}
+
+<!-- Bootstrap State: Context Ready (Role-Aware Shell) -->
+@else {
+  <div class="shell-layout" data-testid="shell-ready">
+    <!-- Desktop Sidebar (>= 769px) -->
+    <aside class="desktop-sidebar" aria-label="Navegación principal">
+      <div class="sidebar-header">
+        <div class="brand-badge" aria-hidden="true">RP</div>
+        <div class="brand-meta">
+          <span class="brand-title">Recon Platform</span>
+          <span class="brand-subtitle" data-testid="sidebar-business-name">{{ businessDisplayName() }}</span>
+        </div>
+      </div>
+
+      <div class="sidebar-role-indicator">
+        <div class="role-badge-row">
+          @if (roleBadgeText()) {
+            <span class="badge-role" [attr.data-role]="role()">{{ roleBadgeText() }}</span>
+          }
+          @if (modeBadgeText()) {
+            <span class="badge-mode">{{ modeBadgeText() }}</span>
           }
         </div>
       </div>
 
-      <div class="header-end">
-        @if (!isOnline()) {
-          <span class="network-badge badge-offline" data-testid="network-status-badge" aria-label="Sin conexión">
-            <span class="network-dot offline" aria-hidden="true"></span>
-            <span class="badge-text">Sin conexión</span>
-          </span>
-        } @else {
-          <span class="network-badge badge-online" data-testid="network-status-badge" aria-label="En línea">
-            <span class="network-dot online" aria-hidden="true"></span>
-            <span class="badge-text">En línea</span>
-          </span>
+      <nav class="sidebar-navigation" aria-label="Menú de escritorio">
+        <ul class="nav-list">
+          @for (item of desktopNavItems(); track item.path) {
+            <li class="nav-item">
+              <a
+                [routerLink]="item.path"
+                routerLinkActive="active-link"
+                [routerLinkActiveOptions]="{ exact: false }"
+                class="nav-link"
+                [class.nav-link-cta]="item.path === '/sales/new'"
+              >
+                <span nz-icon [nzType]="item.icon" class="nav-icon" aria-hidden="true"></span>
+                <span class="nav-text">{{ item.label }}</span>
+              </a>
+            </li>
+          }
+        </ul>
+      </nav>
+
+      <div class="sidebar-footer">
+        @if (availableBusinesses().length > 1) {
+          <button
+            type="button"
+            class="btn-switch-business-desktop"
+            (click)="openBusinessSelector()"
+            data-testid="btn-switch-business-desktop"
+          >
+            <span nz-icon nzType="sync" aria-hidden="true"></span>
+            <span>Cambiar negocio</span>
+          </button>
         }
-        <nz-tag nzColor="default" class="env-badge">Sprint 0 v1.1</nz-tag>
-      </div>
-    </header>
-
-    <!-- Global Connectivity Alert Strip (Discreet) -->
-    @if (!isOnline()) {
-      <div class="offline-strip" role="alert" aria-live="assertive" data-testid="offline-banner">
-        <span nz-icon nzType="wifi" class="strip-icon" aria-hidden="true"></span>
-        <span class="strip-text">Sin conexión. Para registrar ventas o pagos necesitas volver a estar en línea.</span>
-      </div>
-    }
-
-    <!-- PWA Update Strip (Discreet) -->
-    @if (updateAvailable()) {
-      <div class="update-strip" role="status" aria-live="polite" data-testid="update-banner">
-        <div class="update-info">
-          <span nz-icon nzType="cloud-sync" class="strip-icon" aria-hidden="true"></span>
-          <span class="strip-text">Nueva versión disponible.</span>
+        <div class="status-indicator">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span class="status-label">Sprint 0 v1.1</span>
         </div>
+      </div>
+    </aside>
+
+    <!-- Content Area Container -->
+    <div class="shell-content-container">
+      <!-- App Header -->
+      <header class="app-header">
+        <div class="header-start">
+          <div class="header-business-info" data-testid="header-business-info">
+            <h1 class="header-heading" data-testid="business-name">{{ businessDisplayName() }}</h1>
+            <span class="business-status-badge status-success" aria-label="Negocio activo">
+              <span nz-icon nzType="check-circle" aria-hidden="true"></span>
+            </span>
+          </div>
+
+          <div class="header-role-tags">
+            @if (roleBadgeText()) {
+              <span class="tag-role" [attr.data-role]="role()">{{ roleBadgeText() }}</span>
+            }
+            @if (modeBadgeText()) {
+              <span class="tag-mode">{{ modeBadgeText() }}</span>
+            }
+          </div>
+        </div>
+
+        <div class="header-end">
+          @if (availableBusinesses().length > 1) {
+            <button
+              type="button"
+              class="btn-switch-header mobile-only"
+              (click)="openBusinessSelector()"
+              aria-label="Cambiar negocio"
+              data-testid="btn-switch-business-header"
+            >
+              <span nz-icon nzType="sync" aria-hidden="true"></span>
+            </button>
+          }
+
+          @if (!isOnline()) {
+            <span class="network-badge badge-offline" data-testid="network-status-badge" aria-label="Sin conexión">
+              <span class="network-dot offline" aria-hidden="true"></span>
+              <span class="badge-text">Sin conexión</span>
+            </span>
+          } @else {
+            <span class="network-badge badge-online" data-testid="network-status-badge" aria-label="En línea">
+              <span class="network-dot online" aria-hidden="true"></span>
+              <span class="badge-text">En línea</span>
+            </span>
+          }
+
+          <nz-tag nzColor="default" class="env-badge">v1.1</nz-tag>
+        </div>
+      </header>
+
+      <!-- Connectivity Alert Strip -->
+      @if (!isOnline()) {
+        <div class="offline-strip" role="alert" aria-live="assertive" data-testid="offline-banner">
+          <span nz-icon nzType="wifi" class="strip-icon" aria-hidden="true"></span>
+          <span class="strip-text">Sin conexión. Para registrar ventas o pagos necesitas volver a estar en línea.</span>
+        </div>
+      }
+
+      <!-- PWA Update Strip -->
+      @if (updateAvailable()) {
+        <div class="update-strip" role="status" aria-live="polite" data-testid="update-banner">
+          <div class="update-info">
+            <span nz-icon nzType="cloud-sync" class="strip-icon" aria-hidden="true"></span>
+            <span class="strip-text">Nueva versión disponible.</span>
+          </div>
+          <button
+            type="button"
+            class="btn-update-action"
+            (click)="onApplyUpdate()"
+            [disabled]="!canSafelyReload()"
+            data-testid="btn-update-pwa"
+            [title]="canSafelyReload() ? 'Actualizar a la última versión' : 'Hay una transacción en curso. Completa la operación antes de actualizar.'"
+          >
+            <span nz-icon nzType="reload" aria-hidden="true"></span>
+            <span>{{ canSafelyReload() ? 'Actualizar' : 'Operación en curso' }}</span>
+          </button>
+        </div>
+      }
+
+      <!-- Main Router Outlet Area -->
+      <main id="main-content" class="app-main-content" tabindex="-1">
+        <router-outlet></router-outlet>
+      </main>
+
+      <!-- Mobile Bottom Navigation Bar (Primary Touch Surface) -->
+      <nav class="mobile-bottom-nav mobile-only" aria-label="Navegación principal móvil" data-testid="mobile-bottom-nav">
+        <!-- 1. Inicio -->
+        <a
+          routerLink="/dashboard"
+          routerLinkActive="active-bottom-tab"
+          [routerLinkActiveOptions]="{ exact: false }"
+          class="bottom-nav-item"
+          aria-label="Inicio"
+          data-testid="bottom-nav-inicio"
+        >
+          <span nz-icon nzType="dashboard" class="bottom-tab-icon" aria-hidden="true"></span>
+          <span class="bottom-tab-label">Inicio</span>
+        </a>
+
+        <!-- 2. Nueva Venta (Prominent Thumb CTA) -->
+        <a
+          routerLink="/sales/new"
+          routerLinkActive="active-bottom-tab"
+          class="bottom-nav-item thumb-cta-item"
+          aria-label="Nueva venta"
+          data-testid="bottom-nav-nueva-venta"
+        >
+          <div class="thumb-cta-button">
+            <span nz-icon nzType="plus" class="thumb-cta-icon" aria-hidden="true"></span>
+          </div>
+          <span class="bottom-tab-label thumb-label">Nueva venta</span>
+        </a>
+
+        <!-- 3. Caja -->
+        <a
+          routerLink="/cash"
+          routerLinkActive="active-bottom-tab"
+          [routerLinkActiveOptions]="{ exact: false }"
+          class="bottom-nav-item"
+          aria-label="Caja"
+          data-testid="bottom-nav-caja"
+        >
+          <span nz-icon nzType="wallet" class="bottom-tab-icon" aria-hidden="true"></span>
+          <span class="bottom-tab-label">Caja</span>
+        </a>
+
+        <!-- 4. Más (Drawer Trigger) -->
         <button
           type="button"
-          class="btn-update-action"
-          (click)="onApplyUpdate()"
-          [disabled]="!canSafelyReload()"
-          data-testid="btn-update-pwa"
-          [title]="canSafelyReload() ? 'Actualizar a la última versión' : 'Hay una transacción en curso. Completa la operación antes de actualizar.'"
+          class="bottom-nav-item btn-more-tab"
+          (click)="toggleMobileDrawer()"
+          [attr.aria-expanded]="isMobileDrawerOpen()"
+          aria-controls="mobile-more-drawer"
+          aria-label="Más opciones"
+          data-testid="bottom-nav-mas"
         >
-          <span nz-icon nzType="reload" aria-hidden="true"></span>
-          <span>{{ canSafelyReload() ? 'Actualizar' : 'Operación en curso' }}</span>
+          <span nz-icon nzType="menu" class="bottom-tab-icon" aria-hidden="true"></span>
+          <span class="bottom-tab-label">Más</span>
         </button>
-      </div>
-    }
-
-    <!-- Semantic Main Landmark with Router Outlet -->
-    <main id="main-content" class="app-main-content" tabindex="-1">
-      <router-outlet></router-outlet>
-    </main>
+      </nav>
+    </div>
   </div>
-</div>
 
-<!-- Mobile Navigation Drawer -->
-<nz-drawer
-  [nzVisible]="isMobileMenuOpen()"
-  nzPlacement="left"
-  nzTitle="Navegación"
-  (nzOnClose)="closeMobileMenu()"
-  [nzBodyStyle]="{ padding: '0px' }"
-  [nzWidth]="280"
-  id="mobile-nav-drawer"
->
-  <ng-container *nzDrawerContent>
-    <nav class="mobile-navigation" aria-label="Menú de navegación móvil">
-      <ul class="nav-list">
-        @for (item of navItems; track item.path) {
-          <li class="nav-item">
-            <a
-              [routerLink]="item.path"
-              routerLinkActive="active-link"
-              [routerLinkActiveOptions]="{ exact: false }"
-              class="nav-link mobile-touch-link"
-              (click)="closeMobileMenu()"
-            >
-              <span nz-icon [nzType]="item.icon" class="nav-icon" aria-hidden="true"></span>
-              <span class="nav-text">{{ item.label }}</span>
-            </a>
-          </li>
+  <!-- Mobile "Más" Navigation Drawer -->
+  <nz-drawer
+    [nzVisible]="isMobileDrawerOpen()"
+    nzPlacement="bottom"
+    nzTitle="Menú y Destinos"
+    (nzOnClose)="closeMobileDrawer()"
+    [nzBodyStyle]="{ padding: '0px' }"
+    [nzHeight]="'auto'"
+    id="mobile-more-drawer"
+  >
+    <ng-container *nzDrawerContent>
+      <div class="drawer-content-box">
+        <!-- Business Summary in Drawer -->
+        <div class="drawer-business-card">
+          <div class="drawer-biz-info">
+            <span class="drawer-biz-name">{{ businessDisplayName() }}</span>
+            <div class="drawer-biz-badges">
+              @if (roleBadgeText()) {
+                <span class="badge-role" [attr.data-role]="role()">{{ roleBadgeText() }}</span>
+              }
+              @if (modeBadgeText()) {
+                <span class="badge-mode">{{ modeBadgeText() }}</span>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- Section: Destinos Reales -->
+        <div class="drawer-section">
+          <span class="drawer-section-title">Operación y Registros</span>
+          <ul class="drawer-nav-list">
+            <li class="drawer-nav-item">
+              <a routerLink="/sales" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-sales">
+                <span nz-icon nzType="shopping-cart" class="drawer-nav-icon" aria-hidden="true"></span>
+                <span>Ventas registradas</span>
+              </a>
+            </li>
+            <li class="drawer-nav-item">
+              <a routerLink="/payments" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-payments">
+                <span nz-icon nzType="credit-card" class="drawer-nav-icon" aria-hidden="true"></span>
+                <span>Pagos y comprobantes OCR</span>
+              </a>
+            </li>
+            <li class="drawer-nav-item">
+              <a routerLink="/cash/close" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-cash-close">
+                <span nz-icon nzType="wallet" class="drawer-nav-icon" aria-hidden="true"></span>
+                <span>Cierre de caja</span>
+              </a>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Section: Gestión (ONLY for roles with view_financial_audit) -->
+        @if (canViewReports()) {
+          <div class="drawer-section" data-testid="drawer-section-management">
+            <span class="drawer-section-title">Gestión y Control</span>
+            <ul class="drawer-nav-list">
+              <li class="drawer-nav-item">
+                <a routerLink="/reports" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-reports">
+                  <span nz-icon nzType="bar-chart" class="drawer-nav-icon" aria-hidden="true"></span>
+                  <span>Reportes y auditoría financiera</span>
+                </a>
+              </li>
+            </ul>
+          </div>
         }
-      </ul>
-    </nav>
-  </ng-container>
-</nz-drawer>
+
+        <!-- Section: Negocios -->
+        <div class="drawer-section">
+          <span class="drawer-section-title">Negocio</span>
+          <ul class="drawer-nav-list">
+            @if (availableBusinesses().length > 1) {
+              <li class="drawer-nav-item">
+                <button
+                  type="button"
+                  class="drawer-nav-btn"
+                  (click)="openBusinessSelector()"
+                  data-testid="drawer-btn-switch-business"
+                >
+                  <span nz-icon nzType="sync" class="drawer-nav-icon" aria-hidden="true"></span>
+                  <span>Cambiar de negocio</span>
+                </button>
+              </li>
+            }
+            <li class="drawer-nav-item">
+              <button
+                type="button"
+                class="drawer-nav-btn"
+                (click)="startNewBusinessOnboarding()"
+                data-testid="drawer-btn-create-business"
+              >
+                <span nz-icon nzType="plus-circle" class="drawer-nav-icon" aria-hidden="true"></span>
+                <span>Registrar nuevo negocio</span>
+              </button>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </ng-container>
+  </nz-drawer>
+}
