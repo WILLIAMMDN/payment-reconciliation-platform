@@ -128,61 +128,15 @@
       </div>
     </div>
 
-    <div class="digital-grid">
-      <div class="digital-channel-card">
-        <div class="channel-header">
-          <span class="channel-name yape-color">Yape</span>
-          <span nz-icon nzType="mobile" class="channel-icon" aria-hidden="true"></span>
+    <div class="digital-notice-box" style="margin-top: 1rem; padding: 1rem 1.25rem; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; display: flex; align-items: flex-start; gap: 0.75rem;">
+      <span nz-icon nzType="info-circle" style="font-size: 1.25rem; color: #255DFF; margin-top: 2px;" aria-hidden="true"></span>
+      <div>
+        <div style="font-weight: 700; font-size: 0.875rem; color: #1e293b; margin-bottom: 0.25rem;">
+          Segregación financiera estricta (Efectivo vs. Digital)
         </div>
-        <app-money-display
-          [amountMinor]="digitalTotals().YAPE"
-          size="lg"
-        ></app-money-display>
-      </div>
-
-      <div class="digital-channel-card">
-        <div class="channel-header">
-          <span class="channel-name plin-color">Plin</span>
-          <span nz-icon nzType="mobile" class="channel-icon" aria-hidden="true"></span>
-        </div>
-        <app-money-display
-          [amountMinor]="digitalTotals().PLIN"
-          size="lg"
-        ></app-money-display>
-      </div>
-
-      <div class="digital-channel-card">
-        <div class="channel-header">
-          <span class="channel-name transfer-color">Transferencias</span>
-          <span nz-icon nzType="bank" class="channel-icon" aria-hidden="true"></span>
-        </div>
-        <app-money-display
-          [amountMinor]="digitalTotals().BANK_TRANSFER"
-          size="lg"
-        ></app-money-display>
-      </div>
-
-      <div class="digital-channel-card">
-        <div class="channel-header">
-          <span class="channel-name card-color">Tarjetas</span>
-          <span nz-icon nzType="credit-card" class="channel-icon" aria-hidden="true"></span>
-        </div>
-        <app-money-display
-          [amountMinor]="digitalTotals().CARD"
-          size="lg"
-        ></app-money-display>
-      </div>
-
-      <div class="digital-channel-card total-digital-card">
-        <div class="channel-header">
-          <span class="channel-name">Total Digital</span>
-          <span nz-icon nzType="check-circle" class="channel-icon" aria-hidden="true"></span>
-        </div>
-        <app-money-display
-          [amountMinor]="totalDigitalMinor()"
-          size="xl"
-          class="total-digital-display"
-        ></app-money-display>
+        <p style="margin: 0; font-size: 0.8125rem; color: #64748b; line-height: 1.4;">
+          Los cobros por canales electrónicos (Yape, Plin, Transferencia) se registran de manera aislada y no afectan el saldo esperado de la gaveta física. Las cifras consolidadas por banco se habilitarán con el motor de conciliación bancaria.
+        </p>
       </div>
     </div>
   </div>

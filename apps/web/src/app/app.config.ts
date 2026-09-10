@@ -31,6 +31,9 @@ import {
   SyncOutline,
   RollbackOutline,
   PlusCircleOutline,
+  CameraOutline,
+  UploadOutline,
+  FileImageOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { routes } from './app.routes';
@@ -68,6 +71,9 @@ const icons = [
   SyncOutline,
   RollbackOutline,
   PlusCircleOutline,
+  CameraOutline,
+  UploadOutline,
+  FileImageOutline,
 ];
 
 export const appConfig: ApplicationConfig = {

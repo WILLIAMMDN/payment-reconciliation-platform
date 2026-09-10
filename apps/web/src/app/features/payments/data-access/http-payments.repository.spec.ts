@@ -11,7 +11,10 @@ import { CashPaymentRead } from './payments-http.models';
 describe('HttpPaymentsRepository', () => {
   let repository: HttpPaymentsRepository;
   let paymentsApiMock: {
-    recordCashPayment: ReturnType<typeof vi.fn>;
+    recordPayment: ReturnType<typeof vi.fn>;
+    requestUploadIntent: ReturnType<typeof vi.fn>;
+    uploadToPresignedUrl: ReturnType<typeof vi.fn>;
+    finalizeEvidence: ReturnType<typeof vi.fn>;
   };
   let cashRepoMock: {
     refreshCashPosition: ReturnType<typeof vi.fn>;
@@ -19,7 +22,10 @@ describe('HttpPaymentsRepository', () => {
 
   beforeEach(() => {
     paymentsApiMock = {
-      recordCashPayment: vi.fn(),
+      recordPayment: vi.fn(),
+      requestUploadIntent: vi.fn(),
+      uploadToPresignedUrl: vi.fn(),
+      finalizeEvidence: vi.fn(),
     };
 
     cashRepoMock = {
@@ -57,7 +63,7 @@ describe('HttpPaymentsRepository', () => {
       },
     };
 
-    paymentsApiMock.recordCashPayment.mockReturnValue(of(mockPaymentRead));
+    paymentsApiMock.recordPayment.mockReturnValue(of(mockPaymentRead));
 
     const result = await repository.recordCashPayment(
       'sale-uuid-1',
@@ -71,7 +77,92 @@ describe('HttpPaymentsRepository', () => {
     expect(result.method).toBe('CASH');
     expect(result.amount).toBe('50.00');
 
-    // Requirement 35: verify backend cash-position reload is triggered
+    // Requirement: verify backend cash-position reload is triggered for cash
     expect(cashRepoMock.refreshCashPosition).toHaveBeenCalled();
+  });
+
+  it('should record digital payment without altering cash position', async () => {
+    const mockDigitalPayment: CashPaymentRead = {
+      id: 'pay-uuid-2',
+      business_id: 'biz-uuid-1',
+      shift_id: 'shift-uuid-1',
+      created_by_user_id: 'user-uuid-1',
+      method: 'YAPE',
+      amount: '25.00',
+      currency: 'PEN',
+      verification_status: 'RECORDED',
+      occurred_at: '2026-09-09T10:00:00Z',
+      created_at: '2026-09-09T10:00:00Z',
+      allocation: {
+        payment_id: 'pay-uuid-2',
+        sale_id: 'sale-uuid-2',
+        allocated_amount: '25.00',
+        currency: 'PEN',
+      },
+    };
+
+    paymentsApiMock.recordPayment.mockReturnValue(of(mockDigitalPayment));
+
+    const result = await repository.recordPayment(
+      'sale-uuid-2',
+      'VTA-1002',
+      '25.00',
+      'PEN',
+      'YAPE',
+      'key-pay-002'
+    );
+
+    expect(result.id).toBe('pay-uuid-2');
+    expect(result.method).toBe('YAPE');
+    expect(result.reference).toBe('Pago digital registrado');
+
+    // Drawer isolation: digital payments must NOT refresh or affect physical drawer
+    expect(cashRepoMock.refreshCashPosition).not.toHaveBeenCalled();
+  });
+
+  it('should handle evidence upload intent, direct PUT, and finalization', async () => {
+    const intentResponse = {
+      storage_key: 'business/biz-1/evidence/uuid-1.jpg',
+      upload_url: 'http://localhost:9000/presigned-put',
+      expires_at: '2026-09-09T10:15:00Z',
+      required_headers: { 'Content-Type': 'image/jpeg' },
+    };
+    paymentsApiMock.requestUploadIntent.mockReturnValue(of(intentResponse));
+    paymentsApiMock.uploadToPresignedUrl.mockReturnValue(of(undefined));
+
+    const finalizeResponse = {
+      id: 'evi-1',
+      business_id: 'biz-1',
+      payment_id: 'pay-uuid-2',
+      storage_key: intentResponse.storage_key,
+      sha256: 'a'.repeat(64),
+      mime_type: 'image/jpeg',
+      size_bytes: 1234,
+      evidence_type: 'PAYMENT_RECEIPT' as const,
+      capture_source: 'CAMERA' as const,
+      status: 'UPLOADED' as const,
+      captured_at: '2026-09-09T10:00:00Z',
+      created_at: '2026-09-09T10:01:00Z',
+    };
+    paymentsApiMock.finalizeEvidence.mockReturnValue(of(finalizeResponse));
+
+    const intent = await repository.requestUploadIntent('pay-uuid-2', 'image/jpeg', 1234, 'CAMERA');
+    expect(intent.storage_key).toBe(intentResponse.storage_key);
+
+    const blob = new Blob(['mock-data'], { type: 'image/jpeg' });
+    await repository.uploadToPresignedUrl(intent.upload_url, blob, 'image/jpeg');
+    expect(paymentsApiMock.uploadToPresignedUrl).toHaveBeenCalled();
+
+    const finalized = await repository.finalizeEvidence('pay-uuid-2', {
+      storage_key: intent.storage_key,
+      sha256: 'a'.repeat(64),
+      mime_type: 'image/jpeg',
+      size_bytes: 1234,
+      evidence_type: 'PAYMENT_RECEIPT',
+      capture_source: 'CAMERA',
+      captured_at: '2026-09-09T10:00:00Z',
+    });
+    expect(finalized.status).toBe('UPLOADED');
+    expect(finalized.id).toBe('evi-1');
   });
 });

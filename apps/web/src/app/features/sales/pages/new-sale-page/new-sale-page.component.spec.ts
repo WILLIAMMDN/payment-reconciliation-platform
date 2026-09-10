@@ -3,15 +3,20 @@ import { provideRouter } from '@angular/router';
 import { provideNzIcons } from 'ng-zorro-antd/icon';
 import {
   ArrowLeftOutline,
+  ArrowRightOutline,
   CheckOutline,
+  CheckCircleOutline,
   DollarOutline,
   MobileOutline,
   CreditCardOutline,
   BankOutline,
   ExclamationCircleOutline,
   CloseCircleOutline,
+  InfoCircleOutline,
   SyncOutline,
   WalletOutline,
+  CameraOutline,
+  UploadOutline,
 } from '@ant-design/icons-angular/icons';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { of } from 'rxjs';
@@ -38,15 +43,20 @@ describe('NewSalePageComponent', () => {
         provideRouter([{ path: 'sales', component: NewSalePageComponent }]),
         provideNzIcons([
           ArrowLeftOutline,
+          ArrowRightOutline,
           CheckOutline,
+          CheckCircleOutline,
           DollarOutline,
           MobileOutline,
           CreditCardOutline,
           BankOutline,
           ExclamationCircleOutline,
           CloseCircleOutline,
+          InfoCircleOutline,
           SyncOutline,
           WalletOutline,
+          CameraOutline,
+          UploadOutline,
         ]),
         { provide: SalesRepository, useClass: InMemorySalesRepository },
         { provide: PaymentsRepository, useClass: InMemoryPaymentsRepository },
@@ -74,14 +84,15 @@ describe('NewSalePageComponent', () => {
         {
           provide: NzMessageService,
           useValue: {
-            success: () => {},
-            error: () => {},
-            warning: () => {},
+            success: (msg: string) => recordedMessages.push({ type: 'success', msg }),
+            error: (msg: string) => recordedMessages.push({ type: 'error', msg }),
+            warning: (msg: string) => recordedMessages.push({ type: 'warning', msg }),
           },
         },
       ],
     }).compileComponents();
 
+    recordedMessages = [];
     salesRepo = TestBed.inject(SalesRepository);
     paymentsRepo = TestBed.inject(PaymentsRepository);
     shiftContext = TestBed.inject(ShiftContextService);
@@ -106,6 +117,8 @@ describe('NewSalePageComponent', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
   });
+
+  let recordedMessages: { type: string; msg: string }[] = [];
 
   it('should create new sale page component', () => {
     expect(component).toBeTruthy();
@@ -231,5 +244,127 @@ describe('NewSalePageComponent', () => {
     expect(component.paymentState()).toBe('success');
     expect(capturedKeys.length).toBe(2);
     expect(capturedKeys[0]).toBe(capturedKeys[1]); // Idempotency key attempt 1 == attempt 2
+  });
+
+  it('should record digital payment with RECORDED status and exact "Pago digital registrado" copy', async () => {
+    component.amountInput.set('35.00');
+    component.selectedMethod.set('PLIN');
+
+    await component.submitSale();
+
+    expect(component.saleState()).toBe('success');
+    expect(component.paymentState()).toBe('success');
+    expect(component.recordedPayment()).not.toBeNull();
+    expect(component.recordedPayment()?.method).toBe('PLIN');
+    expect(component.recordedPayment()?.status).toBe('RECORDED');
+
+    // Invariant: Copy strictly says "Pago digital registrado" (NEVER "confirmado" or "fondos verificados")
+    const successMsgs = recordedMessages.filter((m) => m.type === 'success').map((m) => m.msg);
+    expect(successMsgs).toContain('Pago digital registrado');
+    for (const msg of successMsgs) {
+      expect(msg.toLowerCase()).not.toContain('confirmado');
+      expect(msg.toLowerCase()).not.toContain('fondos verificados');
+    }
+
+    // Template transition to Step 2
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="evidence-attachment-step"]')).not.toBeNull();
+    expect(el.textContent).toContain('Paso 2: Adjuntar comprobante');
+    expect(el.textContent).toContain('Pago digital registrado');
+  });
+
+  it('should configure mobile-web camera and file inputs with correct capture and accept attributes', async () => {
+    component.amountInput.set('25.00');
+    component.selectedMethod.set('YAPE');
+
+    await component.submitSale();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const cameraInput = el.querySelector('[data-testid="camera-input"]') as HTMLInputElement;
+    const fileInput = el.querySelector('[data-testid="file-input"]') as HTMLInputElement;
+
+    expect(cameraInput).not.toBeNull();
+    expect(cameraInput.getAttribute('capture')).toBe('environment');
+    expect(cameraInput.getAttribute('accept')).toBe('image/jpeg,image/png,image/webp');
+
+    expect(fileInput).not.toBeNull();
+    expect(fileInput.getAttribute('accept')).toBe('image/jpeg,image/png,image/webp');
+  });
+
+  it('should execute direct presigned upload and finalize evidence', async () => {
+    component.amountInput.set('25.00');
+    component.selectedMethod.set('YAPE');
+
+    await component.submitSale();
+    fixture.detectChanges();
+
+    const uploadIntentSpy = vi.spyOn(paymentsRepo, 'requestUploadIntent');
+    const uploadUrlSpy = vi.spyOn(paymentsRepo, 'uploadToPresignedUrl');
+    const finalizeSpy = vi.spyOn(paymentsRepo, 'finalizeEvidence');
+
+    const fakeFile = new File(['voucher-content'], 'voucher.jpg', { type: 'image/jpeg' });
+    await component.processEvidenceUpload(fakeFile, 'CAMERA');
+
+    expect(uploadIntentSpy).toHaveBeenCalled();
+    expect(uploadUrlSpy).toHaveBeenCalled();
+    expect(finalizeSpy).toHaveBeenCalled();
+
+    expect(component.evidenceState()).toBe('uploaded');
+    expect(component.uploadedEvidence()?.status).toBe('UPLOADED');
+    expect(component.uploadedEvidence()?.capture_source).toBe('CAMERA');
+
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Comprobante recibido exitosamente (UPLOADED)');
+  });
+
+  it('should retry evidence finalization reusing same idempotency key when finalization fails', async () => {
+    component.amountInput.set('25.00');
+    component.selectedMethod.set('BANK_TRANSFER');
+
+    await component.submitSale();
+    fixture.detectChanges();
+
+    let finalizeAttempts = 0;
+    const capturedFinalizeKeys: (string | undefined)[] = [];
+    const origFinalize = paymentsRepo.finalizeEvidence.bind(paymentsRepo);
+    vi.spyOn(paymentsRepo, 'finalizeEvidence').mockImplementation(async (pid, payload, key) => {
+      finalizeAttempts++;
+      capturedFinalizeKeys.push(key);
+      if (finalizeAttempts === 1) {
+        throw new Error('Temporary 500 error on finalize');
+      }
+      return origFinalize(pid, payload, key);
+    });
+
+    const fakeFile = new File(['transfer-slip'], 'transfer.png', { type: 'image/png' });
+    await component.processEvidenceUpload(fakeFile, 'FILE');
+
+    expect(finalizeAttempts).toBe(1);
+    expect(component.evidenceState()).toBe('error');
+    expect(component.evidenceErrorMessage()).toBe('Temporary 500 error on finalize');
+
+    // User clicks retry evidence
+    await component.retryEvidence();
+
+    expect(finalizeAttempts).toBe(2);
+    expect(component.evidenceState()).toBe('uploaded');
+    expect(capturedFinalizeKeys.length).toBe(2);
+    expect(capturedFinalizeKeys[0]).toBe(capturedFinalizeKeys[1]); // Same idempotency key on finalize retry
+  });
+
+  it('should allow skipping evidence attachment and navigate to sales', async () => {
+    component.amountInput.set('25.00');
+    component.selectedMethod.set('YAPE');
+
+    await component.submitSale();
+    fixture.detectChanges();
+
+    const routerSpy = vi.spyOn(component['router'], 'navigate');
+    component.finishAndNavigate();
+
+    expect(routerSpy).toHaveBeenCalledWith(['/sales']);
   });
 });

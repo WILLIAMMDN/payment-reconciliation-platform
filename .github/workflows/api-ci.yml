@@ -34,9 +34,20 @@ jobs:
     env:
       DATABASE_URL: postgresql+asyncpg://recon_user:recon_dev_password_change_me@localhost:5432/recon_db
       RUN_DATABASE_INTEGRATION_TESTS: 1
+      S3_ENDPOINT_URL: http://localhost:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: recon-evidence
+      S3_ACCESS_KEY_ID: minioadmin
+      S3_SECRET_ACCESS_KEY: minioadminpassword
+      S3_SECURE: "false"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Start MinIO service
+        run: |
+          docker compose up -d minio
+          until curl -s -f http://localhost:9000/minio/health/live; do echo "Waiting for MinIO..."; sleep 1; done
 
       - name: Set up Python
         uses: actions/setup-python@v5

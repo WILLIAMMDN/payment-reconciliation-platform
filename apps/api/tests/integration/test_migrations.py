@@ -15,7 +15,7 @@ from sqlalchemy.pool import NullPool
 pytestmark = pytest.mark.integration
 
 _API_ROOT = Path(__file__).parents[2]
-_HEAD_REVISION = "0006_cash_close_reconciliation"
+_HEAD_REVISION = "0007_digital_payment_evidence"
 
 
 async def _create_database(database_url: str, database_name: str) -> None:
@@ -112,6 +112,7 @@ def test_migration_chain_step_by_step(
         "0004_shift_currency_snapshot",
         "0005_financial_cash_ledger",
         "0006_cash_close_reconciliation",
+        "0007_digital_payment_evidence",
     ]
 
     asyncio.run(_create_database(integration_database_url, database_name))
@@ -300,5 +301,85 @@ def test_migration_backfills_legacy_shift_currency(
                 await engine.dispose()
 
         asyncio.run(_verify_column_removed())
+    finally:
+        asyncio.run(_drop_database(integration_database_url, database_name))
+
+
+def test_migration_0007_digital_payment_evidence_upgrade_and_downgrade(
+    integration_database_url: str,
+) -> None:
+    """Verify upgrade to 0007 expands payment methods and adds payment_evidence table."""
+    database_name = f"recon_migration_0007_test_{uuid4().hex}"
+    migration_url = make_url(integration_database_url).set(database=database_name)
+    rendered_migration_url = migration_url.render_as_string(hide_password=False)
+    config = Config(str(_API_ROOT / "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", rendered_migration_url.replace("%", "%%"))
+
+    asyncio.run(_create_database(integration_database_url, database_name))
+    try:
+        # 1. Upgrade to 0006
+        command.upgrade(config, "0006_cash_close_reconciliation")
+        rev_0006 = asyncio.run(_current_revision(rendered_migration_url))
+        assert rev_0006 == "0006_cash_close_reconciliation"
+
+        # 2. Upgrade to 0007
+        command.upgrade(config, "0007_digital_payment_evidence")
+        rev_0007 = asyncio.run(_current_revision(rendered_migration_url))
+        assert rev_0007 == "0007_digital_payment_evidence"
+
+        # 3. Verify payment_evidence table and payments.duplicate_status exist
+        async def _verify_upgrade() -> None:
+            engine = create_async_engine(rendered_migration_url, poolclass=NullPool)
+            try:
+                async with engine.connect() as conn:
+                    table_exists = await conn.scalar(
+                        text(
+                            "SELECT COUNT(*) FROM information_schema.tables "
+                            "WHERE table_name = 'payment_evidence'"
+                        )
+                    )
+                    assert table_exists == 1
+
+                    col_exists = await conn.scalar(
+                        text(
+                            "SELECT COUNT(*) FROM information_schema.columns "
+                            "WHERE table_name = 'payments' AND column_name = 'duplicate_status'"
+                        )
+                    )
+                    assert col_exists == 1
+            finally:
+                await engine.dispose()
+
+        asyncio.run(_verify_upgrade())
+
+        # 4. Downgrade to 0006
+        command.downgrade(config, "0006_cash_close_reconciliation")
+        rev_down = asyncio.run(_current_revision(rendered_migration_url))
+        assert rev_down == "0006_cash_close_reconciliation"
+
+        # 5. Verify payment_evidence table and duplicate_status removed
+        async def _verify_downgrade() -> None:
+            engine = create_async_engine(rendered_migration_url, poolclass=NullPool)
+            try:
+                async with engine.connect() as conn:
+                    table_exists = await conn.scalar(
+                        text(
+                            "SELECT COUNT(*) FROM information_schema.tables "
+                            "WHERE table_name = 'payment_evidence'"
+                        )
+                    )
+                    assert table_exists == 0
+
+                    col_exists = await conn.scalar(
+                        text(
+                            "SELECT COUNT(*) FROM information_schema.columns "
+                            "WHERE table_name = 'payments' AND column_name = 'duplicate_status'"
+                        )
+                    )
+                    assert col_exists == 0
+            finally:
+                await engine.dispose()
+
+        asyncio.run(_verify_downgrade())
     finally:
         asyncio.run(_drop_database(integration_database_url, database_name))

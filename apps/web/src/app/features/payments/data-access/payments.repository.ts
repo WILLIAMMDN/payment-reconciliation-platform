@@ -1,11 +1,28 @@
 import { Signal } from '@angular/core';
 import { Payment } from '../domain/payment.model';
+import {
+  EvidenceCaptureSource,
+  EvidenceFinalizeRequest,
+  EvidenceUploadIntentResponse,
+  PaymentEvidenceRead,
+  PaymentMethod,
+} from './payments-http.models';
 
 /**
- * Abstract repository port for Payments.
+ * Abstract repository port for Payments and Evidence.
  */
 export abstract class PaymentsRepository {
   abstract getPayments(): Signal<readonly Payment[]>;
+
+  abstract recordPayment(
+    saleId: string,
+    saleNumber: string,
+    amount: string,
+    currency: string,
+    method: PaymentMethod,
+    idempotencyKey?: string
+  ): Promise<Payment>;
+
   abstract recordCashPayment(
     saleId: string,
     saleNumber: string,
@@ -13,4 +30,25 @@ export abstract class PaymentsRepository {
     currency: string,
     idempotencyKey?: string
   ): Promise<Payment>;
+
+  abstract requestUploadIntent(
+    paymentId: string,
+    mimeType: string,
+    sizeBytes: number,
+    captureSource: EvidenceCaptureSource
+  ): Promise<EvidenceUploadIntentResponse>;
+
+  abstract uploadToPresignedUrl(
+    uploadUrl: string,
+    file: Blob,
+    mimeType: string,
+    requiredHeaders?: Record<string, string>
+  ): Promise<void>;
+
+  abstract finalizeEvidence(
+    paymentId: string,
+    payload: EvidenceFinalizeRequest,
+    idempotencyKey?: string
+  ): Promise<PaymentEvidenceRead>;
 }
+

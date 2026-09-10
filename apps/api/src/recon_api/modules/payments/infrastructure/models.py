@@ -20,21 +20,37 @@ from sqlalchemy.orm import Mapped, mapped_column
 from recon_api.core.database.base import Base
 from recon_api.modules.businesses.infrastructure.models import BusinessRecord  # noqa: F401
 from recon_api.modules.identity_access.infrastructure.models import UserRecord  # noqa: F401
-from recon_api.modules.payments.domain.entities import Payment, PaymentAllocation
-from recon_api.modules.payments.domain.enums import PaymentMethod, PaymentVerificationStatus
+from recon_api.modules.payments.domain.entities import Payment, PaymentAllocation, PaymentEvidence
+from recon_api.modules.payments.domain.enums import (
+    CaptureSource,
+    DuplicateStatus,
+    EvidenceStatus,
+    EvidenceType,
+    PaymentMethod,
+    PaymentVerificationStatus,
+)
 from recon_api.modules.sales.infrastructure.models import SaleRecord  # noqa: F401
 from recon_api.modules.shifts.infrastructure.models import ShiftRecord  # noqa: F401
 
 
 class PaymentRecord(Base):
-    """Persistent cash tender with immutable currency and Shift snapshots."""
+    """Persistent payment tender with immutable currency and Shift snapshots."""
 
     __tablename__ = "payments"
     __table_args__ = (
-        CheckConstraint("method = 'CASH'", name="ck_payments_method"),
+        CheckConstraint(
+            "method IN ('CASH', 'YAPE', 'PLIN', 'BANK_TRANSFER')",
+            name="ck_payments_method",
+        ),
         CheckConstraint("amount > 0", name="ck_payments_amount_positive"),
         CheckConstraint("currency ~ '^[A-Z]{3}$'", name="ck_payments_currency_iso_format"),
         CheckConstraint("verification_status = 'RECORDED'", name="ck_payments_status"),
+        CheckConstraint(
+            "duplicate_status IN ("
+            "'NONE', 'POSSIBLE_DUPLICATE', 'CONFIRMED_DUPLICATE', 'RESOLVED_NOT_DUPLICATE'"
+            ")",
+            name="ck_payments_duplicate_status",
+        ),
         UniqueConstraint("id", "business_id", name="uq_payments_id_business_id"),
         ForeignKeyConstraint(
             ["shift_id", "business_id"],
@@ -56,6 +72,7 @@ class PaymentRecord(Base):
     amount: Mapped[Decimal] = mapped_column(Numeric(18, 2), nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     verification_status: Mapped[str] = mapped_column(String(24), nullable=False)
+    duplicate_status: Mapped[str] = mapped_column(String(32), default="NONE", nullable=False)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
@@ -70,6 +87,78 @@ class PaymentRecord(Base):
             currency=self.currency,
             verification_status=PaymentVerificationStatus(self.verification_status),
             occurred_at=self.occurred_at,
+            created_at=self.created_at,
+            duplicate_status=DuplicateStatus(self.duplicate_status),
+        )
+
+
+class PaymentEvidenceRecord(Base):
+    """Uploaded payment evidence artifacts backing digital payments."""
+
+    __tablename__ = "payment_evidence"
+    __table_args__ = (
+        CheckConstraint(
+            "mime_type IN ('image/jpeg', 'image/png', 'image/webp')",
+            name="ck_payment_evidence_mime_type",
+        ),
+        CheckConstraint(
+            "size_bytes > 0 AND size_bytes <= 10485760",
+            name="ck_payment_evidence_size_bytes",
+        ),
+        CheckConstraint(
+            "evidence_type = 'PAYMENT_RECEIPT'",
+            name="ck_payment_evidence_type",
+        ),
+        CheckConstraint(
+            "capture_source IN ('CAMERA', 'FILE')",
+            name="ck_payment_evidence_capture_source",
+        ),
+        CheckConstraint(
+            "status IN ('UPLOADED', 'PROCESSING', 'EXTRACTED', 'FAILED', 'REVIEWED')",
+            name="ck_payment_evidence_status",
+        ),
+        CheckConstraint(
+            "sha256 ~ '^[0-9a-f]{64}$'",
+            name="ck_payment_evidence_sha256",
+        ),
+        UniqueConstraint("id", "business_id", name="uq_payment_evidence_id_business_id"),
+        ForeignKeyConstraint(
+            ["payment_id", "business_id"],
+            ["payments.id", "payments.business_id"],
+            name="fk_payment_evidence_payment_business",
+        ),
+        Index("ix_payment_evidence_business_id_payment_id", "business_id", "payment_id"),
+        Index("ix_payment_evidence_business_id_sha256", "business_id", "sha256"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PostgreSQLUUID(as_uuid=True), primary_key=True, default=uuid4)
+    business_id: Mapped[UUID] = mapped_column(
+        PostgreSQLUUID(as_uuid=True), ForeignKey("businesses.id"), nullable=False
+    )
+    payment_id: Mapped[UUID] = mapped_column(PostgreSQLUUID(as_uuid=True), nullable=False)
+    storage_key: Mapped[str] = mapped_column(String(512), nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    mime_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Numeric(20, 0), nullable=False)
+    evidence_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    capture_source: Mapped[str] = mapped_column(String(32), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    def to_entity(self) -> PaymentEvidence:
+        return PaymentEvidence(
+            id=self.id,
+            business_id=self.business_id,
+            payment_id=self.payment_id,
+            storage_key=self.storage_key,
+            sha256=self.sha256,
+            mime_type=self.mime_type,
+            size_bytes=int(self.size_bytes),
+            evidence_type=EvidenceType(self.evidence_type),
+            capture_source=CaptureSource(self.capture_source),
+            status=EvidenceStatus(self.status),
+            captured_at=self.captured_at,
             created_at=self.created_at,
         )
 

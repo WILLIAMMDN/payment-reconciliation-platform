@@ -3,6 +3,13 @@ import { firstValueFrom } from 'rxjs';
 
 import { PaymentsRepository } from './payments.repository';
 import { Payment } from '../domain/payment.model';
+import {
+  EvidenceCaptureSource,
+  EvidenceFinalizeRequest,
+  EvidenceUploadIntentResponse,
+  PaymentEvidenceRead,
+  PaymentMethod,
+} from './payments-http.models';
 import { PaymentsApiService } from './payments-api.service';
 import { InMemorySessionStore } from '../../../core/session/in-memory-session.store';
 import { generateIdempotencyKey } from '../../../core/idempotency/idempotency';
@@ -20,20 +27,21 @@ export class HttpPaymentsRepository extends PaymentsRepository {
     return this.store.payments;
   }
 
-  override async recordCashPayment(
+  override async recordPayment(
     saleId: string,
     saleNumber: string,
     amount: string,
     currency: string,
+    method: PaymentMethod,
     idempotencyKey?: string
   ): Promise<Payment> {
     const key = idempotencyKey || generateIdempotencyKey();
 
     const paymentRead = await firstValueFrom(
-      this.paymentsApi.recordCashPayment(
+      this.paymentsApi.recordPayment(
         {
           sale_id: saleId,
-          method: 'CASH',
+          method,
           amount,
           currency,
         },
@@ -48,22 +56,69 @@ export class HttpPaymentsRepository extends PaymentsRepository {
       amount: paymentRead.amount,
       amountString: paymentRead.amount,
       currency: paymentRead.currency,
-      method: 'CASH',
+      method,
       status: 'RECORDED',
       createdAt: paymentRead.created_at,
-      reference: 'Pago en efectivo registrado',
+      reference: method === 'CASH' ? 'Pago en efectivo registrado' : 'Pago digital registrado',
     };
 
     // Prepend to local session list
     this.store.payments.update((prev) => [payment, ...prev]);
 
-    // Reload backend cash position if shift is active
-    try {
-      await this.cashRepo.refreshCashPosition();
-    } catch {
-      // Non-blocking
+    // Only cash impacts physical drawer position
+    if (method === 'CASH') {
+      try {
+        await this.cashRepo.refreshCashPosition();
+      } catch {
+        // Non-blocking
+      }
     }
 
     return payment;
+  }
+
+  override async recordCashPayment(
+    saleId: string,
+    saleNumber: string,
+    amount: string,
+    currency: string,
+    idempotencyKey?: string
+  ): Promise<Payment> {
+    return this.recordPayment(saleId, saleNumber, amount, currency, 'CASH', idempotencyKey);
+  }
+
+  override async requestUploadIntent(
+    paymentId: string,
+    mimeType: string,
+    sizeBytes: number,
+    captureSource: EvidenceCaptureSource
+  ): Promise<EvidenceUploadIntentResponse> {
+    return firstValueFrom(
+      this.paymentsApi.requestUploadIntent(paymentId, {
+        mime_type: mimeType,
+        size_bytes: sizeBytes,
+        capture_source: captureSource,
+      })
+    );
+  }
+
+  override async uploadToPresignedUrl(
+    uploadUrl: string,
+    file: Blob,
+    mimeType: string,
+    requiredHeaders?: Record<string, string>
+  ): Promise<void> {
+    return firstValueFrom(
+      this.paymentsApi.uploadToPresignedUrl(uploadUrl, file, mimeType, requiredHeaders)
+    );
+  }
+
+  override async finalizeEvidence(
+    paymentId: string,
+    payload: EvidenceFinalizeRequest,
+    idempotencyKey?: string
+  ): Promise<PaymentEvidenceRead> {
+    const key = idempotencyKey || generateIdempotencyKey();
+    return firstValueFrom(this.paymentsApi.finalizeEvidence(paymentId, payload, key));
   }
 }

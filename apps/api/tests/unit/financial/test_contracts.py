@@ -41,7 +41,7 @@ def test_money_boundary_preserves_decimal_exactness() -> None:
     assert first.total_amount + second.total_amount == Decimal("0.30")
 
 
-def test_payment_rejects_shift_source_and_non_cash_method() -> None:
+def test_payment_rejects_shift_source_and_unsupported_methods() -> None:
     base = {
         "sale_id": str(uuid4()),
         "method": "CASH",
@@ -53,7 +53,11 @@ def test_payment_rejects_shift_source_and_non_cash_method() -> None:
     with pytest.raises(ValidationError):
         CashPaymentCreate.model_validate({**base, "source": "MANUAL"})
     with pytest.raises(ValidationError):
-        CashPaymentCreate.model_validate({**base, "method": "YAPE"})
+        CashPaymentCreate.model_validate({**base, "method": "CARD"})
+
+    for method in ("YAPE", "PLIN", "BANK_TRANSFER"):
+        model = CashPaymentCreate.model_validate({**base, "method": method})
+        assert model.method == method
 
 
 def test_movement_boundary_forbids_direct_reversal_and_blank_reasons() -> None:
