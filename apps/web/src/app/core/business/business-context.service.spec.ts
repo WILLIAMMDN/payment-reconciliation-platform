@@ -247,6 +247,146 @@ describe('BusinessContextService', () => {
       expect(service.errorMessage()).toBeTruthy();
       expect(service.availableBusinesses()).toEqual([]);
     });
+
+    it('Case C: single business bootstrap where GET /businesses/current returns 403 invalidates context without unhandled subscription error', () => {
+      const singleBiz: UserBusiness = {
+        id: 'biz-forbidden',
+        name: 'Bodega Prohibida',
+        currency: 'PEN',
+        timezone: 'America/Lima',
+        operating_mode: 'SOLO',
+        role: 'OWNER',
+      };
+
+      let completed = false;
+      let emittedValue: unknown = 'unemitted';
+      service.bootstrap().subscribe({
+        next: (val) => {
+          emittedValue = val;
+        },
+        complete: () => {
+          completed = true;
+        },
+      });
+
+      const reqList = httpMock.expectOne('/api/v1/businesses');
+      reqList.flush([singleBiz]);
+
+      const reqCurrent = httpMock.expectOne('/api/v1/businesses/current');
+      expect(reqCurrent.request.headers.get('X-Business-Id')).toBe('biz-forbidden');
+      reqCurrent.flush(
+        { application_code: 'business_access_denied', detail: 'No tienes acceso a este negocio' },
+        { status: 403, statusText: 'Forbidden' }
+      );
+
+      expect(completed).toBe(true);
+      expect(emittedValue).toBeNull();
+      expect(service.bootstrapStatus()).toBe('selection');
+      expect(service.activeBusiness()).toBeNull();
+      expect(service.activeBusinessId()).toBeNull();
+      expect(sessionStorage.getItem('recon_active_business_id')).toBeNull();
+      expect(service.errorMessage()).toBe('El negocio seleccionado ya no está disponible o no tienes acceso.');
+    });
+
+    it('Case D: single business bootstrap where GET /businesses/current returns 500 sets coherent error state without detached error', () => {
+      const singleBiz: UserBusiness = {
+        id: 'biz-server-err',
+        name: 'Bodega Inalcanzable',
+        currency: 'PEN',
+        timezone: 'America/Lima',
+        operating_mode: 'SOLO',
+        role: 'OWNER',
+      };
+
+      let completed = false;
+      let emittedValue: unknown = 'unemitted';
+      service.bootstrap().subscribe({
+        next: (val) => {
+          emittedValue = val;
+        },
+        complete: () => {
+          completed = true;
+        },
+      });
+
+      const reqList = httpMock.expectOne('/api/v1/businesses');
+      reqList.flush([singleBiz]);
+
+      const reqCurrent = httpMock.expectOne('/api/v1/businesses/current');
+      reqCurrent.flush(
+        { detail: 'Internal server error' },
+        { status: 500, statusText: 'Server Error' }
+      );
+
+      expect(completed).toBe(true);
+      expect(emittedValue).toBeNull();
+      expect(service.bootstrapStatus()).toBe('error');
+      expect(service.activeBusiness()).toBeNull();
+      expect(service.activeBusinessId()).toBeNull();
+      expect(service.errorMessage()).toBeTruthy();
+    });
+
+    it('Case E: multiple businesses with stored valid ID where /current fails transitions coherently without detached subscription', () => {
+      sessionStorage.setItem('recon_active_business_id', 'biz-2');
+
+      const multiple: UserBusiness[] = [
+        {
+          id: 'biz-1',
+          name: 'Bodega San José',
+          currency: 'PEN',
+          timezone: 'America/Lima',
+          operating_mode: 'SOLO',
+          role: 'OWNER',
+        },
+        {
+          id: 'biz-2',
+          name: 'Farmacia Santa María',
+          currency: 'PEN',
+          timezone: 'America/Lima',
+          operating_mode: 'TEAM',
+          role: 'WORKER',
+        },
+      ];
+
+      let completed = false;
+      let emittedValue: unknown = 'unemitted';
+      service.bootstrap().subscribe({
+        next: (val) => {
+          emittedValue = val;
+        },
+        complete: () => {
+          completed = true;
+        },
+      });
+
+      const reqList = httpMock.expectOne('/api/v1/businesses');
+      reqList.flush(multiple);
+
+      const reqCurrent = httpMock.expectOne('/api/v1/businesses/current');
+      expect(reqCurrent.request.headers.get('X-Business-Id')).toBe('biz-2');
+      reqCurrent.flush(
+        { detail: 'Database connection failed' },
+        { status: 500, statusText: 'Server Error' }
+      );
+
+      expect(completed).toBe(true);
+      expect(emittedValue).toBeNull();
+      expect(service.bootstrapStatus()).toBe('error');
+      expect(service.activeBusiness()).toBeNull();
+    });
+
+    it('should share in-flight bootstrap observable across concurrent subscribers and avoid duplicate requests', () => {
+      let emittedCount = 0;
+      service.bootstrap().subscribe(() => emittedCount++);
+      service.ensureBootstrapped().subscribe(() => emittedCount++);
+
+      // Exactly 1 request initiated
+      const req = httpMock.expectOne('/api/v1/businesses');
+      req.flush([]);
+
+      expect(emittedCount).toBe(2);
+      expect(service.bootstrapStatus()).toBe('onboarding');
+    });
   });
 
   describe('Business Switching & Isolation', () => {
@@ -382,9 +522,111 @@ describe('BusinessContextService', () => {
       expect(caught.err).toBeTruthy();
       expect(caught.err?.message).toContain('Sin conexión');
       httpMock.expectNone('/api/v1/businesses');
+    });
 
+    it('Case F: POST /businesses returns 201 then GET /businesses/current fails does NOT retry POST, has no naked RxJS error, and sets coherent state', () => {
+      const createDto = {
+        name: 'Bodega Fallida',
+        operating_mode: 'SOLO' as const,
+        currency: 'PEN' as const,
+        timezone: 'America/Lima',
+      };
+      const key = 'idem-fail-post-then-current';
 
+      let completed = false;
+      let emittedResult: unknown = null;
+      service.createBusiness(createDto, key).subscribe({
+        next: (res) => {
+          emittedResult = res;
+        },
+        complete: () => {
+          completed = true;
+        },
+      });
 
+      const reqCreate = httpMock.expectOne('/api/v1/businesses');
+      expect(reqCreate.request.method).toBe('POST');
+      expect(reqCreate.request.headers.get('Idempotency-Key')).toBe(key);
+
+      reqCreate.flush({
+        id: 'biz-created-201',
+        name: 'Bodega Fallida',
+        currency: 'PEN',
+        timezone: 'America/Lima',
+        operating_mode: 'SOLO',
+        role: 'OWNER',
+        created_at: '2026-09-04T01:04:07Z',
+        updated_at: '2026-09-04T01:04:07Z',
+      });
+
+      const reqCurrent = httpMock.expectOne('/api/v1/businesses/current');
+      expect(reqCurrent.request.headers.get('X-Business-Id')).toBe('biz-created-201');
+      reqCurrent.flush(
+        { detail: 'Internal failure loading context' },
+        { status: 500, statusText: 'Internal Server Error' }
+      );
+
+      // Invariant: Business creation is NOT retried/duplicated
+      httpMock.expectNone('/api/v1/businesses');
+
+      // Completed without naked RxJS error
+      expect(completed).toBe(true);
+      expect(emittedResult).toBeTruthy();
+      expect((emittedResult as { id: string }).id).toBe('biz-created-201');
+
+      // Available businesses contains the created business
+      expect(service.availableBusinesses().some((b) => b.id === 'biz-created-201')).toBe(true);
+
+      // Active context was not set
+      expect(service.activeBusiness()).toBeNull();
+
+      // Error status and coherent user-facing recovery message
+      expect(service.bootstrapStatus()).toBe('error');
+      expect(service.errorMessage()).toBe(
+        'El negocio se registró, pero no pudimos cargarlo. Intenta volver a entrar.'
+      );
+    });
+
+    it('Case G: successful create completes POST -> current context -> ready', () => {
+      const createDto = {
+        name: 'Bodega Exitosa',
+        operating_mode: 'SOLO' as const,
+        currency: 'PEN' as const,
+        timezone: 'America/Lima',
+      };
+      const key = 'idem-success-flow';
+
+      let result: unknown = null;
+      service.createBusiness(createDto, key).subscribe((res) => {
+        result = res;
+      });
+
+      const reqCreate = httpMock.expectOne('/api/v1/businesses');
+      reqCreate.flush({
+        id: 'biz-g-1',
+        name: 'Bodega Exitosa',
+        currency: 'PEN',
+        timezone: 'America/Lima',
+        operating_mode: 'SOLO',
+        role: 'OWNER',
+        created_at: '2026-09-04T01:04:07Z',
+        updated_at: '2026-09-04T01:04:07Z',
+      });
+
+      const reqCurrent = httpMock.expectOne('/api/v1/businesses/current');
+      expect(reqCurrent.request.headers.get('X-Business-Id')).toBe('biz-g-1');
+      reqCurrent.flush({
+        ...sampleOwnerResponse,
+        id: 'biz-g-1',
+        name: 'Bodega Exitosa',
+      });
+
+      expect(result).toBeTruthy();
+      expect((result as { id: string }).id).toBe('biz-g-1');
+      expect(service.bootstrapStatus()).toBe('ready');
+      expect(service.activeBusinessId()).toBe('biz-g-1');
+      expect(service.activeBusiness()?.name).toBe('Bodega Exitosa');
+      expect(service.hasPermission('view_financial_audit')).toBe(true);
     });
   });
 

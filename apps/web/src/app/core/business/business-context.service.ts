@@ -1,6 +1,16 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable, catchError, map, of, tap, throwError } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  finalize,
+  map,
+  of,
+  shareReplay,
+  switchMap,
+  tap,
+  throwError,
+} from 'rxjs';
 
 import { APP_CONFIG } from '../config/app-config.token';
 import {
@@ -28,8 +38,11 @@ export class BusinessContextService {
   private readonly sessionStore = inject(InMemorySessionStore);
   private readonly shiftContext = inject(ShiftContextService);
 
-  // Delegated reactive state signals
+  private inFlightBootstrap$: Observable<CurrentBusiness | null> | null = null;
+
+  // Delegated reactive state signals and streams
   readonly bootstrapStatus = this.state.bootstrapStatus;
+  readonly bootstrapStatus$ = this.state.bootstrapStatus$;
   readonly errorMessage = this.state.errorMessage;
   readonly availableBusinesses = this.state.availableBusinesses;
   readonly activeBusiness = this.state.activeBusiness;
@@ -46,40 +59,70 @@ export class BusinessContextService {
   }
 
   /**
+   * Ensures business context bootstrap is running or completed.
+   * Prevents duplicate in-flight requests during concurrent navigation / guard execution.
+   */
+  ensureBootstrapped(): Observable<CurrentBusiness | null> {
+    if (this.state.bootstrapStatus() !== 'loading') {
+      return of(this.state.activeBusiness());
+    }
+    return this.bootstrap();
+  }
+
+  /**
    * Application bootstrap lifecycle according to Section 3:
    * GET /businesses
    * - 0 businesses -> onboarding
    * - 1 business -> auto-select and load /businesses/current
    * - >1 businesses -> show selector or load last valid session business
+   * Composed with switchMap to eliminate detached subscriptions.
    */
   bootstrap(): Observable<CurrentBusiness | null> {
+    if (this.inFlightBootstrap$) {
+      return this.inFlightBootstrap$;
+    }
+
     this.state.setBootstrapStatus('loading');
     this.state.setErrorMessage(null);
 
-    return this.listBusinesses().pipe(
-      tap((businesses) => {
+    const bootstrap$ = this.listBusinesses().pipe(
+      switchMap((businesses) => {
         this.state.setAvailableBusinesses(businesses);
         if (businesses.length === 0) {
           this.state.setBootstrapStatus('onboarding');
-        } else if (businesses.length === 1) {
-          this.selectBusiness(businesses[0].id).subscribe();
-        } else {
-          const storedId = this.state.getStoredBusinessId();
-          if (storedId && businesses.some((b) => b.id === storedId)) {
-            this.selectBusiness(storedId).subscribe();
-          } else {
-            this.state.setBootstrapStatus('selection');
-          }
+          return of(null);
         }
+
+        if (businesses.length === 1) {
+          return this.selectBusiness(businesses[0].id).pipe(
+            catchError(() => of(null))
+          );
+        }
+
+        const storedId = this.state.getStoredBusinessId();
+        if (storedId && businesses.some((b) => b.id === storedId)) {
+          return this.selectBusiness(storedId).pipe(
+            catchError(() => of(null))
+          );
+        }
+
+        this.state.setBootstrapStatus('selection');
+        return of(null);
       }),
-      map(() => this.activeBusiness()),
       catchError((err: unknown) => {
         this.state.setBootstrapStatus('error');
         const message = getApiErrorMessage(err, 'Error al consultar negocios disponibles');
         this.state.setErrorMessage(message);
         return of(null);
-      })
+      }),
+      finalize(() => {
+        this.inFlightBootstrap$ = null;
+      }),
+      shareReplay(1)
     );
+
+    this.inFlightBootstrap$ = bootstrap$;
+    return bootstrap$;
   }
 
   /**
@@ -172,6 +215,8 @@ export class BusinessContextService {
   /**
    * Idempotent business creation via POST /businesses.
    * Requires stable Idempotency-Key.
+   * Composed with switchMap to select active context without naked subscriptions.
+   * Preserves idempotency and coherent state if POST succeeds but /current fails.
    */
   createBusiness(dto: BusinessCreateDto, idempotencyKey: string): Observable<BusinessCreateResponse> {
     if (!this.connectivity.isOnline()) {
@@ -184,7 +229,7 @@ export class BusinessContextService {
     const headers = new HttpHeaders().set('Idempotency-Key', idempotencyKey);
 
     return this.http.post<BusinessCreateResponse>(url, dto, { headers }).pipe(
-      tap((created) => {
+      switchMap((created) => {
         const userBusiness: UserBusiness = {
           id: created.id,
           name: created.name,
@@ -195,8 +240,21 @@ export class BusinessContextService {
         };
         const updatedList = [...this.state.availableBusinesses(), userBusiness];
         this.state.setAvailableBusinesses(updatedList);
-        // Automatically select the new business as active
-        this.selectBusiness(created.id).subscribe();
+
+        // Automatically select the new business as active via composition
+        return this.selectBusiness(created.id).pipe(
+          map(() => created),
+          catchError(() => {
+            // Business creation succeeded (201) and was registered.
+            // But loading active context failed.
+            // Do NOT retry POST or treat creation as failed.
+            // State is already set to 'error' or 'selection' by selectBusiness.
+            const fallbackMsg =
+              'El negocio se registró, pero no pudimos cargarlo. Intenta volver a entrar.';
+            this.state.setErrorMessage(fallbackMsg);
+            return of(created);
+          })
+        );
       }),
       catchError((err: unknown) => {
         const msg = getApiErrorMessage(err, 'Error al registrar el negocio');

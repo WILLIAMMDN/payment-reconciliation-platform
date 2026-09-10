@@ -1,4 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
+import { BehaviorSubject } from 'rxjs';
 import {
   CurrentBusiness,
   Permission,
@@ -22,6 +23,9 @@ export const STORAGE_ACTIVE_BUSINESS_ID = 'recon_active_business_id';
   providedIn: 'root',
 })
 export class ActiveBusinessState {
+  private readonly bootstrapStatusSubject = new BehaviorSubject<BootstrapStatus>('loading');
+  readonly bootstrapStatus$ = this.bootstrapStatusSubject.asObservable();
+
   readonly bootstrapStatus = signal<BootstrapStatus>('loading');
   readonly errorMessage = signal<string | null>(null);
   readonly availableBusinesses = signal<readonly UserBusiness[]>([]);
@@ -55,6 +59,7 @@ export class ActiveBusinessState {
 
   setBootstrapStatus(status: BootstrapStatus): void {
     this.bootstrapStatus.set(status);
+    this.bootstrapStatusSubject.next(status);
   }
 
   setErrorMessage(msg: string | null): void {
