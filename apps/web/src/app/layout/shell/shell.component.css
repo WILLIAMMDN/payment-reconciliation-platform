@@ -261,3 +261,118 @@
     font-size: 14px;
   }
 }
+
+/* Network Connectivity Badges */
+.network-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--recon-space-1);
+  padding: 3px 8px;
+  border-radius: var(--recon-radius-sm, 4px);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.network-badge.badge-online {
+  background-color: #F0FDF4;
+  color: #166534;
+  border: 1px solid #BBF7D0;
+}
+
+.network-badge.badge-offline {
+  background-color: #FEF2F2;
+  color: #991B1B;
+  border: 1px solid #FECACA;
+}
+
+.network-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.network-dot.online {
+  background-color: #22C55E;
+}
+
+.network-dot.offline {
+  background-color: #EF4444;
+}
+
+/* Offline Alert Strip (Discreet) */
+.offline-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--recon-space-1-5);
+  padding: var(--recon-space-1) var(--recon-space-3);
+  background-color: #FEF2F2;
+  border-bottom: 1px solid #FECACA;
+  color: #991B1B;
+  font-size: 13px;
+  font-weight: 500;
+  z-index: 4;
+}
+
+.offline-strip .strip-icon {
+  font-size: 15px;
+  color: #DC2626;
+  flex-shrink: 0;
+}
+
+.offline-strip .strip-text {
+  flex: 1;
+}
+
+/* Update Strip (Discreet) */
+.update-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--recon-space-2);
+  padding: var(--recon-space-1) var(--recon-space-3);
+  background-color: #EFF6FF;
+  border-bottom: 1px solid #BFDBFE;
+  color: #1E40AF;
+  font-size: 13px;
+  font-weight: 500;
+  z-index: 4;
+}
+
+.update-info {
+  display: flex;
+  align-items: center;
+  gap: var(--recon-space-1-5);
+}
+
+.update-strip .strip-icon {
+  font-size: 15px;
+  color: var(--recon-color-primary, #255DFF);
+  flex-shrink: 0;
+}
+
+.btn-update-action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--recon-space-1);
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: var(--recon-radius-sm, 4px);
+  background-color: var(--recon-color-primary, #255DFF);
+  color: #FFFFFF;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.btn-update-action:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.btn-update-action:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background-color: #94A3B8;
+}
+

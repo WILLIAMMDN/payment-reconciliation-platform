@@ -20,6 +20,7 @@
     "@angular/forms": "^22.1.5",
     "@angular/platform-browser": "^22.1.5",
     "@angular/router": "^22.1.5",
+    "@angular/service-worker": "^22.1.5",
     "@ant-design/icons-angular": "^22.0.0",
     "@recon/design-tokens": "workspace:*",
     "ng-zorro-antd": "^22.0.1",

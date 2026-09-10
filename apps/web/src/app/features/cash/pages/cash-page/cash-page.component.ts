@@ -21,6 +21,8 @@ import {
   parseExactMoneyToBigInt,
 } from '../../../../shared/domain/money';
 import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
+import { ConnectivityService } from '../../../../core/connectivity/connectivity.service';
+import { TransactionTrackerService } from '../../../../core/transaction/transaction-tracker.service';
 
 @Component({
   selector: 'app-cash-page',
@@ -46,6 +48,10 @@ export class CashPageComponent {
   private readonly store = inject(InMemorySessionStore);
   private readonly message = inject(NzMessageService);
   private readonly config = inject(APP_CONFIG);
+  private readonly connectivity = inject(ConnectivityService);
+  private readonly transactionTracker = inject(TransactionTrackerService);
+
+  readonly isOnline = this.connectivity.isOnline;
 
   readonly position = this.cashRepo.getCashPosition();
   readonly movements = this.cashRepo.getCashMovements();
@@ -135,8 +141,14 @@ export class CashPageComponent {
       return;
     }
 
+    if (!this.connectivity.isOnline()) {
+      this.message.warning('Sin conexión. Para registrar movimientos de caja necesitas volver a estar en línea.');
+      return;
+    }
+
     if (this.isSubmittingMovement()) return;
 
+    const endOp = this.transactionTracker.startOperation();
     this.isSubmittingMovement.set(true);
     this.movementError.set(null);
 
@@ -160,6 +172,7 @@ export class CashPageComponent {
       this.message.error(msg);
     } finally {
       this.isSubmittingMovement.set(false);
+      endOp();
     }
   }
 
@@ -185,8 +198,14 @@ export class CashPageComponent {
     const target = this.targetMovement();
     if (!target || !this.reversalReason().trim()) return;
 
+    if (!this.connectivity.isOnline()) {
+      this.message.warning('Sin conexión. Para revertir movimientos necesitas volver a estar en línea.');
+      return;
+    }
+
     if (this.isSubmittingReversal()) return;
 
+    const endOp = this.transactionTracker.startOperation();
     this.isSubmittingReversal.set(true);
     this.reversalError.set(null);
 
@@ -207,6 +226,7 @@ export class CashPageComponent {
       this.message.error(msg);
     } finally {
       this.isSubmittingReversal.set(false);
+      endOp();
     }
   }
 

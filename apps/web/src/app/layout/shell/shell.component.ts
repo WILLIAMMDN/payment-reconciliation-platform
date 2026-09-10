@@ -6,6 +6,8 @@ import { NzTagComponent } from 'ng-zorro-antd/tag';
 
 import { BusinessContextService } from '../../core/business/business-context.service';
 import { CurrentBusiness } from '../../core/business/current-business.model';
+import { ConnectivityService } from '../../core/connectivity/connectivity.service';
+import { PwaUpdateService } from '../../core/pwa/pwa-update.service';
 
 export interface NavItem {
   readonly label: string;
@@ -36,6 +38,12 @@ export interface BusinessState {
 })
 export class ShellComponent {
   private readonly businessService = inject(BusinessContextService);
+  private readonly connectivity = inject(ConnectivityService);
+  private readonly pwaUpdate = inject(PwaUpdateService);
+
+  readonly isOnline = this.connectivity.isOnline;
+  readonly updateAvailable = this.pwaUpdate.updateAvailable;
+  readonly canSafelyReload = this.pwaUpdate.canSafelyReload;
 
   readonly isMobileMenuOpen = signal<boolean>(false);
 
@@ -98,5 +106,9 @@ export class ShellComponent {
     if (this.isMobileMenuOpen()) {
       this.closeMobileMenu();
     }
+  }
+
+  async onApplyUpdate(): Promise<void> {
+    await this.pwaUpdate.applyUpdate();
   }
 }

@@ -1,7 +1,8 @@
-import { ApplicationConfig, provideZonelessChangeDetection } from '@angular/core';
+import { ApplicationConfig, isDevMode, provideZonelessChangeDetection } from '@angular/core';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideServiceWorker } from '@angular/service-worker';
 import { registerLocaleData } from '@angular/common';
 import es from '@angular/common/locales/es';
 
@@ -34,6 +35,9 @@ import {
   CameraOutline,
   UploadOutline,
   FileImageOutline,
+  WifiOutline,
+  CloudSyncOutline,
+  ReloadOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { routes } from './app.routes';
@@ -74,6 +78,9 @@ const icons = [
   CameraOutline,
   UploadOutline,
   FileImageOutline,
+  WifiOutline,
+  CloudSyncOutline,
+  ReloadOutline,
 ];
 
 export const appConfig: ApplicationConfig = {
@@ -82,6 +89,10 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes, withComponentInputBinding()),
     provideAnimationsAsync(),
     provideHttpClient(withInterceptors([businessContextInterceptor])),
+    provideServiceWorker('ngsw-worker.js', {
+      enabled: !isDevMode(),
+      registrationStrategy: 'registerWhenStable:30000',
+    }),
     provideNzI18n(es_ES),
     provideNzIcons(icons),
     { provide: SalesRepository, useClass: HttpSalesRepository },

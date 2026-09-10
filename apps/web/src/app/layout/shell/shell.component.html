@@ -71,9 +71,49 @@
       </div>
 
       <div class="header-end">
+        @if (!isOnline()) {
+          <span class="network-badge badge-offline" data-testid="network-status-badge" aria-label="Sin conexión">
+            <span class="network-dot offline" aria-hidden="true"></span>
+            <span class="badge-text">Sin conexión</span>
+          </span>
+        } @else {
+          <span class="network-badge badge-online" data-testid="network-status-badge" aria-label="En línea">
+            <span class="network-dot online" aria-hidden="true"></span>
+            <span class="badge-text">En línea</span>
+          </span>
+        }
         <nz-tag nzColor="default" class="env-badge">Sprint 0 v1.1</nz-tag>
       </div>
     </header>
+
+    <!-- Global Connectivity Alert Strip (Discreet) -->
+    @if (!isOnline()) {
+      <div class="offline-strip" role="alert" aria-live="assertive" data-testid="offline-banner">
+        <span nz-icon nzType="wifi" class="strip-icon" aria-hidden="true"></span>
+        <span class="strip-text">Sin conexión. Para registrar ventas o pagos necesitas volver a estar en línea.</span>
+      </div>
+    }
+
+    <!-- PWA Update Strip (Discreet) -->
+    @if (updateAvailable()) {
+      <div class="update-strip" role="status" aria-live="polite" data-testid="update-banner">
+        <div class="update-info">
+          <span nz-icon nzType="cloud-sync" class="strip-icon" aria-hidden="true"></span>
+          <span class="strip-text">Nueva versión disponible.</span>
+        </div>
+        <button
+          type="button"
+          class="btn-update-action"
+          (click)="onApplyUpdate()"
+          [disabled]="!canSafelyReload()"
+          data-testid="btn-update-pwa"
+          [title]="canSafelyReload() ? 'Actualizar a la última versión' : 'Hay una transacción en curso. Completa la operación antes de actualizar.'"
+        >
+          <span nz-icon nzType="reload" aria-hidden="true"></span>
+          <span>{{ canSafelyReload() ? 'Actualizar' : 'Operación en curso' }}</span>
+        </button>
+      </div>
+    }
 
     <!-- Semantic Main Landmark with Router Outlet -->
     <main id="main-content" class="app-main-content" tabindex="-1">

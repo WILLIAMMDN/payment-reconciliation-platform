@@ -17,6 +17,7 @@ import {
   WalletOutline,
   CameraOutline,
   UploadOutline,
+  WifiOutline,
 } from '@ant-design/icons-angular/icons';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { of } from 'rxjs';
@@ -29,6 +30,7 @@ import { InMemoryPaymentsRepository } from '../../../payments/data-access/in-mem
 import { ShiftContextService } from '../../../../core/shifts/shift-context.service';
 import { ShiftsApiService } from '../../../../core/shifts/shifts-api.service';
 import { EvidenceFinalizeRequest } from '../../../payments/data-access/payments-http.models';
+import { ConnectivityService } from '../../../../core/connectivity/connectivity.service';
 
 describe('NewSalePageComponent', () => {
   let component: NewSalePageComponent;
@@ -36,6 +38,7 @@ describe('NewSalePageComponent', () => {
   let salesRepo: SalesRepository;
   let paymentsRepo: PaymentsRepository;
   let shiftContext: ShiftContextService;
+  let connectivity: ConnectivityService;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -58,6 +61,7 @@ describe('NewSalePageComponent', () => {
           WalletOutline,
           CameraOutline,
           UploadOutline,
+          WifiOutline,
         ]),
         { provide: SalesRepository, useClass: InMemorySalesRepository },
         { provide: PaymentsRepository, useClass: InMemoryPaymentsRepository },
@@ -97,6 +101,8 @@ describe('NewSalePageComponent', () => {
     salesRepo = TestBed.inject(SalesRepository);
     paymentsRepo = TestBed.inject(PaymentsRepository);
     shiftContext = TestBed.inject(ShiftContextService);
+    connectivity = TestBed.inject(ConnectivityService);
+    connectivity.setMockOnline(true);
 
     // Initialize with open shift by default
     shiftContext.currentShift.set({
@@ -402,5 +408,111 @@ describe('NewSalePageComponent', () => {
     component.finishAndNavigate();
 
     expect(routerSpy).toHaveBeenCalledWith(['/sales']);
+  });
+
+  describe('Offline Behavior and Safe Gating (WEB-PWA-001)', () => {
+    it('should disable confirm sale button and render offline notice when offline', () => {
+      component.amountInput.set('25.00');
+      connectivity.setMockOnline(false);
+      fixture.detectChanges();
+
+      const btn = fixture.nativeElement.querySelector('[data-testid="btn-confirm-sale"]') as HTMLButtonElement;
+      expect(btn).not.toBeNull();
+      expect(btn.disabled).toBe(true);
+      expect(btn.textContent).toContain('Sin conexión');
+
+      const notice = fixture.nativeElement.querySelector('[data-testid="form-offline-notice"]');
+      expect(notice).not.toBeNull();
+      expect(notice.textContent).toContain('Sin conexión. Para registrar ventas o pagos necesitas volver a estar en línea.');
+    });
+
+    it('should block submitSale when offline, issue warning, and strictly preserve form values in memory', async () => {
+      component.amountInput.set('55.00');
+      component.selectedMethod.set('PLIN');
+      component.reference.set('REF-98765');
+      component.customerNote.set('Cliente frecuente');
+      component.cashierName.set('Cajero Turno Tarde');
+
+      connectivity.setMockOnline(false);
+      const createSaleSpy = vi.spyOn(salesRepo, 'createSale');
+
+      await component.submitSale();
+
+      expect(createSaleSpy).not.toHaveBeenCalled();
+      expect(recordedMessages.some((m) => m.type === 'warning' && m.msg.includes('Sin conexión'))).toBe(true);
+
+      // Financial Invariant: Form data must NOT be cleared when offline
+      expect(component.amountInput()).toBe('55.00');
+      expect(component.selectedMethod()).toBe('PLIN');
+      expect(component.reference()).toBe('REF-98765');
+      expect(component.customerNote()).toBe('Cliente frecuente');
+      expect(component.cashierName()).toBe('Cajero Turno Tarde');
+    });
+
+    it('should prevent double submit regression when already submitting', async () => {
+      component.amountInput.set('20.00');
+      component.saleState.set('loading');
+
+      const createSaleSpy = vi.spyOn(salesRepo, 'createSale');
+      await component.submitSale();
+
+      expect(createSaleSpy).not.toHaveBeenCalled();
+    });
+
+    it('should allow submitting previously entered form when network is restored', async () => {
+      component.amountInput.set('75.00');
+      component.selectedMethod.set('CASH');
+      component.reference.set('Venta mostrador');
+
+      // Attempt while offline
+      connectivity.setMockOnline(false);
+      await component.submitSale();
+      expect(component.saleState()).toBe('idle');
+
+      // Network restored
+      connectivity.setMockOnline(true);
+      fixture.detectChanges();
+
+      const btn = fixture.nativeElement.querySelector('[data-testid="btn-confirm-sale"]') as HTMLButtonElement;
+      expect(btn.disabled).toBe(false);
+
+      await component.submitSale();
+      expect(component.saleState()).toBe('success');
+      expect(component.createdSaleContext()?.totalAmount).toBe('75.00');
+    });
+
+    it('should disable evidence buttons and show offline hint when offline during evidence upload', async () => {
+      component.amountInput.set('25.00');
+      component.selectedMethod.set('YAPE');
+      await component.submitSale();
+      fixture.detectChanges();
+
+      connectivity.setMockOnline(false);
+      fixture.detectChanges();
+
+      const btnCamera = fixture.nativeElement.querySelector('[data-testid="btn-camera"]') as HTMLButtonElement;
+      const btnFile = fixture.nativeElement.querySelector('[data-testid="btn-file"]') as HTMLButtonElement;
+      expect(btnCamera.disabled).toBe(true);
+      expect(btnFile.disabled).toBe(true);
+
+      const hint = fixture.nativeElement.querySelector('[data-testid="evidence-offline-hint"]');
+      expect(hint).not.toBeNull();
+      expect(hint.textContent).toContain('Sin conexión. Vuelve a conectarte para subir comprobantes.');
+    });
+
+    it('should block processEvidenceUpload when offline without losing selected file', async () => {
+      component.amountInput.set('25.00');
+      component.selectedMethod.set('YAPE');
+      await component.submitSale();
+      fixture.detectChanges();
+
+      connectivity.setMockOnline(false);
+      const fakeFile = new File(['offline-img'], 'receipt.jpg', { type: 'image/jpeg' });
+      await component.processEvidenceUpload(fakeFile, 'CAMERA');
+
+      expect(component.evidenceState()).toBe('error');
+      expect(component.evidenceErrorMessage()).toContain('Sin conexión');
+      expect(component['selectedEvidenceFile']).toBe(fakeFile);
+    });
   });
 });
