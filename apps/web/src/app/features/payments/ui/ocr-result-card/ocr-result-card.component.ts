@@ -1,0 +1,285 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  Input,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { NzIconDirective } from 'ng-zorro-antd/icon';
+
+import { PaymentsRepository } from '../../data-access/payments.repository';
+import {
+  EvidenceExtractionRead,
+  EvidenceStatus,
+  PaymentEvidenceRead,
+} from '../../data-access/payments-http.models';
+import { ConnectivityService } from '../../../../core/connectivity/connectivity.service';
+import {
+  ConfidenceLevel,
+  OCR_DISCLAIMER_COPY,
+  OCR_OFFLINE_COPY,
+  OCR_TIMEOUT_COPY,
+  formatConfidence,
+  getConfidenceLevel,
+  getEvidenceStatusLabel,
+  getSafeExtractionErrorMessage,
+} from '../../domain/ocr-presentation';
+
+export type OcrCardState =
+  | 'idle'
+  | 'uploaded'
+  | 'processing'
+  | 'extracted'
+  | 'failed'
+  | 'timeout'
+  | 'offline'
+  | 'no-evidence';
+
+@Component({
+  selector: 'app-ocr-result-card',
+  standalone: true,
+  imports: [NzIconDirective],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './ocr-result-card.component.html',
+  styleUrl: './ocr-result-card.component.css',
+})
+export class OcrResultCardComponent implements OnInit {
+  private readonly paymentsRepo = inject(PaymentsRepository);
+  private readonly connectivity = inject(ConnectivityService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  @Input({ required: true }) paymentId!: string;
+  @Input() initialEvidenceId?: string;
+  @Input() autoStart: boolean = true;
+
+  readonly isOnline = this.connectivity.isOnline;
+
+  readonly cardState = signal<OcrCardState>('idle');
+  readonly evidence = signal<PaymentEvidenceRead | null>(null);
+  readonly extraction = signal<EvidenceExtractionRead | null>(null);
+  readonly safeErrorMessage = signal<string | null>(null);
+  readonly isPollingActive = signal<boolean>(false);
+
+  private pollTimerId: ReturnType<typeof setTimeout> | null = null;
+  private pollCount = 0;
+  private isDestroyed = false;
+
+  readonly MAX_POLL_ATTEMPTS = 25; // 25 attempts * 2s = ~50 seconds bounded limit
+  readonly POLL_INTERVAL_MS = 2000;
+
+  readonly disclaimerCopy = OCR_DISCLAIMER_COPY;
+  readonly timeoutCopy = OCR_TIMEOUT_COPY;
+  readonly offlineCopy = OCR_OFFLINE_COPY;
+
+  readonly overallConfidenceLevel = computed<ConfidenceLevel | null>(() => {
+    const ext = this.extraction();
+    if (!ext || ext.overall_confidence == null) return null;
+    return getConfidenceLevel(ext.overall_confidence);
+  });
+
+  readonly formattedOverallConfidence = computed<string | null>(() => {
+    const ext = this.extraction();
+    if (!ext || ext.overall_confidence == null) return null;
+    return formatConfidence(ext.overall_confidence);
+  });
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.isDestroyed = true;
+      this.stopPolling();
+    });
+  }
+
+  ngOnInit(): void {
+    if (this.autoStart) {
+      this.startTracking();
+    }
+  }
+
+  startTracking(): void {
+    this.pollCount = 0;
+    this.safeErrorMessage.set(null);
+
+    if (!this.connectivity.isOnline()) {
+      this.cardState.set('offline');
+      return;
+    }
+
+    this.runPollCycle();
+  }
+
+  retryOrRefresh(): void {
+    if (!this.connectivity.isOnline()) {
+      this.cardState.set('offline');
+      return;
+    }
+    this.pollCount = 0;
+    this.runPollCycle();
+  }
+
+  private stopPolling(): void {
+    this.isPollingActive.set(false);
+    if (this.pollTimerId !== null) {
+      clearTimeout(this.pollTimerId);
+      this.pollTimerId = null;
+    }
+  }
+
+  private async runPollCycle(): Promise<void> {
+    if (this.isDestroyed) return;
+
+    if (!this.connectivity.isOnline()) {
+      this.stopPolling();
+      this.cardState.set('offline');
+      return;
+    }
+
+    this.isPollingActive.set(true);
+
+    try {
+      const evidenceList = await this.paymentsRepo.listEvidence(this.paymentId);
+      if (this.isDestroyed) return;
+
+      if (!evidenceList || evidenceList.length === 0) {
+        // No evidence found yet
+        this.pollCount++;
+        if (this.pollCount >= this.MAX_POLL_ATTEMPTS) {
+          this.stopPolling();
+          this.cardState.set('timeout');
+        } else {
+          this.scheduleNextPoll();
+        }
+        return;
+      }
+
+      // Match initial evidence ID if provided, otherwise latest evidence
+      const currentEvidence = this.initialEvidenceId
+        ? evidenceList.find((e) => e.id === this.initialEvidenceId) || evidenceList[evidenceList.length - 1]
+        : evidenceList[evidenceList.length - 1];
+
+      this.evidence.set(currentEvidence);
+
+      switch (currentEvidence.status) {
+        case 'UPLOADED': {
+          this.cardState.set('uploaded');
+          this.pollCount++;
+          if (this.pollCount >= this.MAX_POLL_ATTEMPTS) {
+            this.stopPolling();
+            this.cardState.set('timeout');
+          } else {
+            this.scheduleNextPoll();
+          }
+          break;
+        }
+
+        case 'PROCESSING': {
+          this.cardState.set('processing');
+          this.pollCount++;
+          if (this.pollCount >= this.MAX_POLL_ATTEMPTS) {
+            this.stopPolling();
+            this.cardState.set('timeout');
+          } else {
+            this.scheduleNextPoll();
+          }
+          break;
+        }
+
+        case 'EXTRACTED':
+        case 'REVIEWED': {
+          this.stopPolling();
+          await this.loadExtraction(currentEvidence.id);
+          this.cardState.set('extracted');
+          break;
+        }
+
+        case 'FAILED': {
+          this.stopPolling();
+          await this.loadExtraction(currentEvidence.id);
+          const ext = this.extraction();
+          const safeMsg = getSafeExtractionErrorMessage(ext?.error_code);
+          this.safeErrorMessage.set(safeMsg);
+          this.cardState.set('failed');
+          break;
+        }
+
+        default: {
+          this.stopPolling();
+          break;
+        }
+      }
+    } catch {
+      if (this.isDestroyed) return;
+      this.pollCount++;
+      if (this.pollCount >= this.MAX_POLL_ATTEMPTS) {
+        this.stopPolling();
+        this.cardState.set('timeout');
+      } else {
+        this.scheduleNextPoll();
+      }
+    }
+  }
+
+  private scheduleNextPoll(): void {
+    if (this.isDestroyed) return;
+    this.pollTimerId = setTimeout(() => {
+      void this.runPollCycle();
+    }, this.POLL_INTERVAL_MS);
+  }
+
+  private async loadExtraction(evidenceId: string): Promise<void> {
+    try {
+      const extractionResult = await this.paymentsRepo.getEvidenceExtraction(
+        this.paymentId,
+        evidenceId
+      );
+      if (!this.isDestroyed) {
+        this.extraction.set(extractionResult);
+      }
+    } catch {
+      // If extraction read fails or not found, leave extraction as null
+    }
+  }
+
+  getStatusBadgeText(status: EvidenceStatus): string {
+    return getEvidenceStatusLabel(status);
+  }
+
+  getConfidenceText(confidence: number): string {
+    return formatConfidence(confidence);
+  }
+
+  formatFieldAmount(amountValue: string | undefined | null, currencyValue?: string | null): string {
+    if (!amountValue) return 'No detectado';
+    const curr = currencyValue || 'PEN';
+    const symbol = curr === 'USD' ? '$' : 'S/';
+    return `${symbol} ${amountValue}`;
+  }
+
+  formatFieldMethod(methodValue: string | undefined | null): string {
+    if (!methodValue) return 'No detectado';
+    const upper = methodValue.toUpperCase();
+    if (upper === 'YAPE') return 'Yape';
+    if (upper === 'PLIN') return 'Plin';
+    if (upper === 'BANK_TRANSFER') return 'Transferencia';
+    return methodValue;
+  }
+
+  formatFieldDate(dateValue: string | undefined | null): string {
+    if (!dateValue) return 'No detectado';
+    try {
+      const d = new Date(dateValue);
+      if (isNaN(d.getTime())) return dateValue;
+      const day = String(d.getDate()).padStart(2, '0');
+      const month = String(d.getMonth() + 1).padStart(2, '0');
+      const year = d.getFullYear();
+      const hours = String(d.getHours()).padStart(2, '0');
+      const minutes = String(d.getMinutes()).padStart(2, '0');
+      return `${day}/${month}/${year} ${hours}:${minutes}`;
+    } catch {
+      return dateValue;
+    }
+  }
+}

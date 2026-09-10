@@ -5,6 +5,7 @@ import { PaymentsRepository } from './payments.repository';
 import { Payment } from '../domain/payment.model';
 import {
   EvidenceCaptureSource,
+  EvidenceExtractionRead,
   EvidenceFinalizeRequest,
   EvidenceUploadIntentResponse,
   PaymentEvidenceRead,
@@ -121,5 +122,16 @@ export class HttpPaymentsRepository extends PaymentsRepository {
   ): Promise<PaymentEvidenceRead> {
     const key = idempotencyKey || generateIdempotencyKey();
     return firstValueFrom(this.paymentsApi.finalizeEvidence(paymentId, payload, key));
+  }
+
+  override async listEvidence(paymentId: string): Promise<readonly PaymentEvidenceRead[]> {
+    return firstValueFrom(this.paymentsApi.listEvidence(paymentId));
+  }
+
+  override async getEvidenceExtraction(
+    paymentId: string,
+    evidenceId: string
+  ): Promise<EvidenceExtractionRead> {
+    return firstValueFrom(this.paymentsApi.getEvidenceExtraction(paymentId, evidenceId));
   }
 }

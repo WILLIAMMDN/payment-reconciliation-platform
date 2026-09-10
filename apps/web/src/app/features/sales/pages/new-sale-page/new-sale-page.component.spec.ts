@@ -18,6 +18,9 @@ import {
   CameraOutline,
   UploadOutline,
   WifiOutline,
+  FileTextOutline,
+  FileSearchOutline,
+  UpOutline,
 } from '@ant-design/icons-angular/icons';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { of } from 'rxjs';
@@ -62,6 +65,9 @@ describe('NewSalePageComponent', () => {
           CameraOutline,
           UploadOutline,
           WifiOutline,
+          FileTextOutline,
+          FileSearchOutline,
+          UpOutline,
         ]),
         { provide: SalesRepository, useClass: InMemorySalesRepository },
         { provide: PaymentsRepository, useClass: InMemoryPaymentsRepository },
@@ -325,6 +331,22 @@ describe('NewSalePageComponent', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Comprobante recibido exitosamente (UPLOADED)');
+  });
+
+  it('should render app-ocr-result-card and post-upload tracking section when evidence is uploaded', async () => {
+    component.amountInput.set('25.00');
+    component.selectedMethod.set('YAPE');
+
+    await component.submitSale();
+    fixture.detectChanges();
+
+    const fakeFile = new File(['voucher-content'], 'voucher.jpg', { type: 'image/jpeg' });
+    await component.processEvidenceUpload(fakeFile, 'CAMERA');
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="evidence-post-upload-flow"]')).not.toBeNull();
+    expect(el.querySelector('app-ocr-result-card')).not.toBeNull();
   });
 
   it('should retry evidence finalization reusing exact same body (deepEqual) and same idempotency key', async () => {

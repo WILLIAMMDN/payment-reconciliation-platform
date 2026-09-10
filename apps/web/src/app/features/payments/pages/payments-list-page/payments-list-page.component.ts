@@ -9,6 +9,7 @@ import { MoneyDisplayComponent } from '../../../../shared/ui/money-display/money
 import { PaymentMethodBadgeComponent } from '../../../../shared/ui/payment-method-badge/payment-method-badge.component';
 import { PaymentStatusBadgeComponent } from '../../../../shared/ui/payment-status-badge/payment-status-badge.component';
 import { isDigitalMethod } from '../../domain/payment.model';
+import { OcrResultCardComponent } from '../../ui/ocr-result-card/ocr-result-card.component';
 
 import { formatBigIntToExactMoney, parseExactMoneyToBigInt } from '../../../../shared/domain/money';
 
@@ -23,6 +24,7 @@ import { formatBigIntToExactMoney, parseExactMoneyToBigInt } from '../../../../s
     MoneyDisplayComponent,
     PaymentMethodBadgeComponent,
     PaymentStatusBadgeComponent,
+    OcrResultCardComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './payments-list-page.component.html',
@@ -33,6 +35,13 @@ export class PaymentsListPageComponent {
 
   readonly allPayments = this.paymentsRepo.getPayments();
   readonly filterType = signal<'ALL' | 'CASH' | 'DIGITAL'>('ALL');
+  readonly selectedPaymentId = signal<string | null>(null);
+
+  readonly isDigitalMethod = isDigitalMethod;
+
+  toggleOcrView(paymentId: string): void {
+    this.selectedPaymentId.update((curr) => (curr === paymentId ? null : paymentId));
+  }
 
   readonly filteredPayments = computed(() => {
     const list = this.allPayments();

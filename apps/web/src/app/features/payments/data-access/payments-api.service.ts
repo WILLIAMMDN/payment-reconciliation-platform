@@ -11,6 +11,7 @@ import {
   EvidenceUploadIntentResponse,
   PaymentCreateRequest,
   PaymentEvidenceRead,
+  EvidenceExtractionRead,
   PaymentRead,
 } from './payments-http.models';
 
@@ -85,6 +86,19 @@ export class PaymentsApiService {
       'Idempotency-Key': idempotencyKey,
     });
     return this.http.post<PaymentEvidenceRead>(url, payload, { headers });
+  }
+
+  listEvidence(paymentId: string): Observable<PaymentEvidenceRead[]> {
+    const url = `${this.config.apiBaseUrl}/payments/${paymentId}/evidence`;
+    return this.http.get<PaymentEvidenceRead[]>(url);
+  }
+
+  getEvidenceExtraction(
+    paymentId: string,
+    evidenceId: string
+  ): Observable<EvidenceExtractionRead> {
+    const url = `${this.config.apiBaseUrl}/payments/${paymentId}/evidence/${evidenceId}/extraction`;
+    return this.http.get<EvidenceExtractionRead>(url);
   }
 }
 
