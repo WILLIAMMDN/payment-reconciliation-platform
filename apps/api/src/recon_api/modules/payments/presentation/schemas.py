@@ -116,6 +116,6 @@ class PaymentEvidenceRead(BaseModel):
     size_bytes: int
     evidence_type: Literal[EvidenceType.PAYMENT_RECEIPT]
     capture_source: CaptureSource
-    status: Literal[EvidenceStatus.UPLOADED]
+    status: EvidenceStatus
     captured_at: datetime
     created_at: datetime

@@ -345,3 +345,25 @@ class S3CompatibleStorageAdapter(StoragePort):
                 raise EvidenceVerificationFailedError(f"Storage copy failed: {code}") from e
 
         await asyncio.to_thread(_do_copy)
+
+    async def download_object(self, *, storage_key: str) -> bytes:
+        """Read a private object directly; no presigned client URL is involved."""
+
+        def _download() -> bytes:
+            try:
+                response = self._client.get_object(Bucket=self._bucket, Key=storage_key)
+            except ClientError as error:
+                code = error.response.get("Error", {}).get("Code")
+                if code in ("404", "NoSuchKey", "NotFound"):
+                    raise EvidenceObjectNotFoundError from error
+                raise
+            with response["Body"] as body:
+                payload: bytes = body.read(MAX_EVIDENCE_DOWNLOAD_BYTES + 1)
+            if len(payload) > MAX_EVIDENCE_DOWNLOAD_BYTES:
+                raise EvidenceVerificationFailedError("Evidence object exceeds 10 MiB.")
+            return payload
+
+        return await asyncio.to_thread(_download)
+
+
+MAX_EVIDENCE_DOWNLOAD_BYTES = 10 * 1024 * 1024

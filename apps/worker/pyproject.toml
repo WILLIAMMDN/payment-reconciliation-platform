@@ -1,7 +1,7 @@
 [project]
 name = "recon-worker"
 version = "0.1.0"
-description = "Transactional outbox dispatcher for the payment reconciliation platform"
+description = "Transactional outbox dispatcher and local OCR consumer"
 requires-python = ">=3.12"
 dependencies = [
     "asyncpg==0.31.0",

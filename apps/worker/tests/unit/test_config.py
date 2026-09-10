@@ -16,6 +16,8 @@ def test_worker_settings_have_safe_development_transport_defaults(
     assert str(settings.redis_url) == "redis://localhost:6379/0"
     assert settings.redis_stream_name == "recon:events"
     assert settings.batch_size == 100
+    assert settings.ocr_consumer_group == "recon:ocr"
+    assert settings.tesseract_languages == "spa+eng"
 
 
 def test_worker_settings_require_async_database_driver() -> None:

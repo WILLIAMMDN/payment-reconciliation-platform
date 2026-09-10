@@ -79,6 +79,34 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  ocr-worker:
+    image: recon-worker:local
+    build:
+      context: .
+      dockerfile: infra/docker/worker.Dockerfile
+    command: ["recon-worker", "consume-evidence"]
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-recon_user}:${POSTGRES_PASSWORD:-recon_dev_password_change_me}@postgres:5432/${POSTGRES_DB:-recon_db}
+      REDIS_URL: redis://redis:6379/0
+      REDIS_STREAM_NAME: recon:events
+      OCR_CONSUMER_GROUP: recon:ocr
+      S3_ENDPOINT_URL: http://minio:9000
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-payment-evidence}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-minio_admin}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-minio_dev_password_change_me}
+      TESSERACT_LANGUAGES: spa+eng
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      migrations:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
 volumes:
   postgres_data:
   redis_data:

@@ -7,7 +7,7 @@ import signal
 from collections.abc import Callable
 from functools import partial
 
-from recon_worker.bootstrap import WorkerRuntime
+from recon_worker.bootstrap import OcrRuntime, WorkerRuntime
 from recon_worker.config import get_settings
 from recon_worker.logging import configure_logging, log_event
 
@@ -22,6 +22,10 @@ def _parser() -> argparse.ArgumentParser:
         help="dispatch at most one outbox batch and exit",
     )
     subcommands.add_parser("run", help="poll and dispatch until SIGINT or SIGTERM")
+    subcommands.add_parser(
+        "consume-evidence",
+        help="consume evidence.uploaded events and run local OCR until shutdown",
+    )
     return parser
 
 
@@ -40,16 +44,26 @@ def _install_signal_handlers(stop_event: asyncio.Event) -> list[Callable[[], Non
 async def _run_command(command: str) -> int:
     settings = get_settings()
     configure_logging(settings.log_level)
-    runtime = WorkerRuntime.from_settings(settings)
     stop_event = asyncio.Event()
     remove_signal_handlers: list[Callable[[], None]] = []
     log_event(logger, logging.INFO, "worker_started", command=command)
+    runtime: WorkerRuntime | OcrRuntime
+    runtime = (
+        OcrRuntime.from_settings(settings)
+        if command == "consume-evidence"
+        else WorkerRuntime.from_settings(settings)
+    )
     try:
         if command == "dispatch-once":
+            if not isinstance(runtime, WorkerRuntime):
+                raise RuntimeError("dispatch-once requires the outbox runtime")
             result = await runtime.dispatcher.dispatch_once()
             return 1 if result.failed else 0
 
         remove_signal_handlers = _install_signal_handlers(stop_event)
+        if isinstance(runtime, OcrRuntime):
+            await runtime.runner.run(stop_event)
+            return 0
         await runtime.runner.run(stop_event)
         return 0
     finally:

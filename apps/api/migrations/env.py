@@ -13,6 +13,7 @@ from recon_api.modules.branches.infrastructure.models import BranchRecord
 from recon_api.modules.businesses.infrastructure.models import BusinessRecord, MembershipRecord
 from recon_api.modules.cash_movements.infrastructure.models import CashMovementRecord
 from recon_api.modules.closing.infrastructure.models import CashCloseRecord
+from recon_api.modules.extraction.infrastructure.models import PaymentEvidenceExtractionRecord
 from recon_api.modules.financial_controls.infrastructure.models import (
     AuditEventRecord,
     IdempotencyKeyRecord,
@@ -45,6 +46,7 @@ _MAPPED_MODELS = (
     IdempotencyKeyRecord,
     AuditEventRecord,
     OutboxEventRecord,
+    PaymentEvidenceExtractionRecord,
 )
 
 

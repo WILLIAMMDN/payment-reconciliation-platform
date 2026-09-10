@@ -17,6 +17,8 @@ from recon_api.modules.businesses.presentation.dependencies import (
     get_business_context,
     require_permission,
 )
+from recon_api.modules.extraction.application.queries import EvidenceQueries
+from recon_api.modules.extraction.presentation.schemas import EvidenceExtractionRead
 from recon_api.modules.financial_controls.presentation.dependencies import require_idempotency_key
 from recon_api.modules.payments.application.ports import StoragePort
 from recon_api.modules.payments.application.use_cases import (
@@ -172,4 +174,38 @@ async def finalize_evidence(
         idempotency_key=idempotency_key,
         request_id=get_request_id(),
         storage=storage,
+    )
+
+
+@router.get(
+    "/{payment_id}/evidence",
+    response_model=list[PaymentEvidenceRead],
+)
+async def list_evidence(
+    payment_id: UUID,
+    context: Annotated[BusinessContext, Depends(get_business_context)],
+    session: Annotated[AsyncSession, Depends(get_database_session)],
+) -> list[dict[str, object]]:
+    """List PaymentEvidence records inside the active Business boundary."""
+    return await EvidenceQueries(session).list_for_payment(
+        business_id=context.current_business.id,
+        payment_id=payment_id,
+    )
+
+
+@router.get(
+    "/{payment_id}/evidence/{evidence_id}/extraction",
+    response_model=EvidenceExtractionRead,
+)
+async def get_evidence_extraction(
+    payment_id: UUID,
+    evidence_id: UUID,
+    context: Annotated[BusinessContext, Depends(get_business_context)],
+    session: Annotated[AsyncSession, Depends(get_database_session)],
+) -> dict[str, object]:
+    """Return one normalized OCR result without raw text or storage credentials."""
+    return await EvidenceQueries(session).get_extraction(
+        business_id=context.current_business.id,
+        payment_id=payment_id,
+        evidence_id=evidence_id,
     )

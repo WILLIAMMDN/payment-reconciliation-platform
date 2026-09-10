@@ -588,6 +588,85 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - payments
+      summary: List Evidence
+      description: List PaymentEvidence records inside the active Business boundary.
+      operationId: list_evidence_api_v1_payments__payment_id__evidence_get
+      parameters:
+      - name: payment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Payment Id
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PaymentEvidenceRead'
+                title: Response List Evidence Api V1 Payments  Payment Id  Evidence Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/payments/{payment_id}/evidence/{evidence_id}/extraction:
+    get:
+      tags:
+      - payments
+      summary: Get Evidence Extraction
+      description: Return one normalized OCR result without raw text or storage credentials.
+      operationId: get_evidence_extraction_api_v1_payments__payment_id__evidence__evidence_id__extraction_get
+      parameters:
+      - name: payment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Payment Id
+      - name: evidence_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Evidence Id
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceExtractionRead'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/cash-movements:
     post:
       tags:
@@ -1300,6 +1379,93 @@ components:
       - RESOLVED_NOT_DUPLICATE
       title: DuplicateStatus
       description: Duplicate evaluation vocabulary for payments.
+    DetectedFieldRead:
+      properties:
+        value:
+          type: string
+          title: Value
+        confidence:
+          type: integer
+          maximum: 100.0
+          minimum: 0.0
+          title: Confidence
+      additionalProperties: false
+      type: object
+      required:
+      - value
+      - confidence
+      title: DetectedFieldRead
+      description: One normalized detected value and its OCR-derived confidence.
+    EvidenceExtractionRead:
+      properties:
+        evidence_id:
+          type: string
+          format: uuid
+          title: Evidence Id
+        status:
+          $ref: '#/components/schemas/ExtractionStatus'
+        engine:
+          type: string
+          const: tesseract
+          title: Engine
+        engine_version:
+          type: string
+          title: Engine Version
+        fields:
+          $ref: '#/components/schemas/NormalizedFieldsRead'
+        overall_confidence:
+          anyOf:
+          - type: integer
+            maximum: 100.0
+            minimum: 0.0
+          - type: 'null'
+          title: Overall Confidence
+        error_code:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error Code
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        completed_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Completed At
+      additionalProperties: false
+      type: object
+      required:
+      - evidence_id
+      - status
+      - engine
+      - engine_version
+      - fields
+      - error_code
+      - created_at
+      - completed_at
+      title: EvidenceExtractionRead
+      description: Public extraction state; raw OCR and storage credentials remain private.
+    EvidenceStatus:
+      type: string
+      enum:
+      - UPLOADED
+      - PROCESSING
+      - EXTRACTED
+      - FAILED
+      - REVIEWED
+      title: EvidenceStatus
+      description: Lifecycle states of payment evidence.
+    ExtractionStatus:
+      type: string
+      enum:
+      - PROCESSING
+      - EXTRACTED
+      - FAILED
+      title: ExtractionStatus
+      description: Durable extraction lifecycle owned by the OCR processor.
     EvidenceFinalizeRequest:
       properties:
         storage_key:
@@ -1424,6 +1590,36 @@ components:
       - opening_cash
       title: OpenShiftRequest
       description: Payload to open a new shift.
+    NormalizedFieldsRead:
+      properties:
+        payment_method:
+          anyOf:
+          - $ref: '#/components/schemas/DetectedFieldRead'
+          - type: 'null'
+        amount:
+          anyOf:
+          - $ref: '#/components/schemas/DetectedFieldRead'
+          - type: 'null'
+        currency:
+          anyOf:
+          - $ref: '#/components/schemas/DetectedFieldRead'
+          - type: 'null'
+        operation_code:
+          anyOf:
+          - $ref: '#/components/schemas/DetectedFieldRead'
+          - type: 'null'
+        recipient:
+          anyOf:
+          - $ref: '#/components/schemas/DetectedFieldRead'
+          - type: 'null'
+        occurred_at:
+          anyOf:
+          - $ref: '#/components/schemas/DetectedFieldRead'
+          - type: 'null'
+      additionalProperties: false
+      type: object
+      title: NormalizedFieldsRead
+      description: MVP fields; absent observations are explicit nulls.
     PaymentAllocationRead:
       properties:
         payment_id:
@@ -1520,9 +1716,7 @@ components:
         capture_source:
           $ref: '#/components/schemas/CaptureSource'
         status:
-          type: string
-          const: UPLOADED
-          title: Status
+          $ref: '#/components/schemas/EvidenceStatus'
         captured_at:
           type: string
           format: date-time

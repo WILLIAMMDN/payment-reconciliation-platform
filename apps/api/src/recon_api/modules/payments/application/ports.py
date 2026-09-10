@@ -76,3 +76,7 @@ class StoragePort(Protocol):
         to preserve retry safety if a database transaction fails before commit.
         """
         ...
+
+    async def download_object(self, *, storage_key: str) -> bytes:
+        """Download one private object with server-side credentials."""
+        ...

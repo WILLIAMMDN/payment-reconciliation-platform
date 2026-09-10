@@ -43,9 +43,26 @@ jobs:
       DATABASE_URL: postgresql+asyncpg://recon_user:recon_dev_password_change_me@localhost:5432/recon_db
       REDIS_URL: redis://localhost:6379/0
       RUN_WORKER_INTEGRATION_TESTS: 1
+      S3_ENDPOINT_URL: http://localhost:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: payment-evidence
+      S3_ACCESS_KEY: minio_admin
+      S3_SECRET_KEY: minio_dev_password_change_me
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Install local OCR engine
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes tesseract-ocr tesseract-ocr-eng tesseract-ocr-spa
+          tesseract --version
+          tesseract --list-langs
+
+      - name: Start MinIO service
+        run: |
+          docker compose up -d minio
+          until curl -s -f http://localhost:9000/minio/health/live; do echo "Waiting for MinIO..."; sleep 1; done
 
       - name: Set up Python
         uses: actions/setup-python@v5
