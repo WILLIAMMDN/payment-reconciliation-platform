@@ -105,8 +105,40 @@
             <td>
               <app-payment-status-badge [status]="payment.status"></app-payment-status-badge>
             </td>
-            <td class="col-reference">{{ payment.reference || payment.note || '—' }}</td>
+            <td class="col-reference">
+              <div class="reference-cell-box">
+                <span class="ref-text">{{ payment.reference || payment.note || '—' }}</span>
+                @if (isDigitalMethod(payment.method)) {
+                  <button
+                    type="button"
+                    class="btn-ocr-toggle"
+                    [class.active]="selectedPaymentId() === payment.id"
+                    (click)="toggleOcrView(payment.id)"
+                    data-testid="btn-toggle-ocr"
+                  >
+                    <span nz-icon [nzType]="selectedPaymentId() === payment.id ? 'up' : 'file-search'" aria-hidden="true"></span>
+                    <span>{{ selectedPaymentId() === payment.id ? 'Ocultar OCR' : 'Ver análisis OCR' }}</span>
+                  </button>
+                }
+              </div>
+            </td>
           </tr>
+          @if (selectedPaymentId() === payment.id) {
+            <tr class="expanded-ocr-row">
+              <td colspan="6" class="expanded-ocr-cell">
+                <div class="inline-ocr-panel">
+                  <div class="inline-ocr-header">
+                    <span class="panel-title">Análisis OCR — Venta #{{ payment.saleNumber }}</span>
+                    <button type="button" class="btn-close-panel" (click)="toggleOcrView(payment.id)">
+                      <span nz-icon nzType="close" aria-hidden="true"></span>
+                      <span>Cerrar</span>
+                    </button>
+                  </div>
+                  <app-ocr-result-card [paymentId]="payment.id"></app-ocr-result-card>
+                </div>
+              </td>
+            </tr>
+          }
         } @empty {
           <tr>
             <td colspan="6" class="empty-cell">
@@ -141,6 +173,24 @@
             <span class="label-ref">{{ payment.reference }}</span>
           }
         </div>
+        @if (isDigitalMethod(payment.method)) {
+          <div class="card-row card-ocr-action">
+            <button
+              type="button"
+              class="btn-mobile-ocr"
+              [class.active]="selectedPaymentId() === payment.id"
+              (click)="toggleOcrView(payment.id)"
+            >
+              <span nz-icon [nzType]="selectedPaymentId() === payment.id ? 'up' : 'file-search'" aria-hidden="true"></span>
+              <span>{{ selectedPaymentId() === payment.id ? 'Ocultar OCR' : 'Ver análisis OCR' }}</span>
+            </button>
+          </div>
+          @if (selectedPaymentId() === payment.id) {
+            <div class="mobile-ocr-panel">
+              <app-ocr-result-card [paymentId]="payment.id"></app-ocr-result-card>
+            </div>
+          }
+        }
       </div>
     } @empty {
       <div class="empty-state-box">

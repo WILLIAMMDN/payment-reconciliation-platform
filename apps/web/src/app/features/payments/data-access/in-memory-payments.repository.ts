@@ -5,7 +5,9 @@ import { InMemorySessionStore } from '../../../core/session/in-memory-session.st
 import { parseExactMoneyToBigInt } from '../../../shared/domain/money';
 import {
   EvidenceCaptureSource,
+  EvidenceExtractionRead,
   EvidenceFinalizeRequest,
+  EvidenceStatus,
   EvidenceUploadIntentResponse,
   PaymentEvidenceRead,
   PaymentMethod,
@@ -16,6 +18,8 @@ import {
 })
 export class InMemoryPaymentsRepository extends PaymentsRepository {
   private readonly store = inject(InMemorySessionStore);
+  private readonly evidenceByPaymentId = new Map<string, PaymentEvidenceRead[]>();
+  private readonly extractionsByEvidenceId = new Map<string, EvidenceExtractionRead>();
 
   override getPayments(): Signal<readonly Payment[]> {
     return this.store.payments;
@@ -96,7 +100,7 @@ export class InMemoryPaymentsRepository extends PaymentsRepository {
     idempotencyKey?: string
   ): Promise<PaymentEvidenceRead> {
     void idempotencyKey;
-    return {
+    const evidence: PaymentEvidenceRead = {
       id: `evi-${Date.now()}`,
       business_id: 'test-business',
       payment_id: paymentId,
@@ -110,6 +114,40 @@ export class InMemoryPaymentsRepository extends PaymentsRepository {
       captured_at: payload.captured_at,
       created_at: new Date().toISOString(),
     };
+
+    const existing = this.evidenceByPaymentId.get(paymentId) ?? [];
+    this.evidenceByPaymentId.set(paymentId, [...existing, evidence]);
+    return evidence;
+  }
+
+  override async listEvidence(paymentId: string): Promise<readonly PaymentEvidenceRead[]> {
+    return this.evidenceByPaymentId.get(paymentId) ?? [];
+  }
+
+  override async getEvidenceExtraction(
+    paymentId: string,
+    evidenceId: string
+  ): Promise<EvidenceExtractionRead> {
+    void paymentId;
+    const extraction = this.extractionsByEvidenceId.get(evidenceId);
+    if (!extraction) {
+      throw new Error(`Extraction not found for evidence ${evidenceId}`);
+    }
+    return extraction;
+  }
+
+  setMockExtraction(evidenceId: string, extraction: EvidenceExtractionRead): void {
+    this.extractionsByEvidenceId.set(evidenceId, extraction);
+  }
+
+  updateEvidenceStatus(paymentId: string, evidenceId: string, status: EvidenceStatus): void {
+    const list = this.evidenceByPaymentId.get(paymentId);
+    if (list) {
+      const idx = list.findIndex((e) => e.id === evidenceId);
+      if (idx >= 0) {
+        list[idx] = { ...list[idx], status };
+      }
+    }
   }
 }
 

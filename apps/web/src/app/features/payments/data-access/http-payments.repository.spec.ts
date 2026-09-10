@@ -15,6 +15,8 @@ describe('HttpPaymentsRepository', () => {
     requestUploadIntent: ReturnType<typeof vi.fn>;
     uploadToPresignedUrl: ReturnType<typeof vi.fn>;
     finalizeEvidence: ReturnType<typeof vi.fn>;
+    listEvidence: ReturnType<typeof vi.fn>;
+    getEvidenceExtraction: ReturnType<typeof vi.fn>;
   };
   let cashRepoMock: {
     refreshCashPosition: ReturnType<typeof vi.fn>;
@@ -26,6 +28,8 @@ describe('HttpPaymentsRepository', () => {
       requestUploadIntent: vi.fn(),
       uploadToPresignedUrl: vi.fn(),
       finalizeEvidence: vi.fn(),
+      listEvidence: vi.fn(),
+      getEvidenceExtraction: vi.fn(),
     };
 
     cashRepoMock = {
@@ -176,5 +180,55 @@ describe('HttpPaymentsRepository', () => {
     });
     expect(finalized.status).toBe('UPLOADED');
     expect(finalized.id).toBe('evi-1');
+  });
+
+  it('should call api listEvidence and return evidence array', async () => {
+    const mockList = [
+      {
+        id: 'evi-1',
+        business_id: 'biz-1',
+        payment_id: 'pay-uuid-2',
+        storage_key: 'key-1',
+        sha256: 'a'.repeat(64),
+        mime_type: 'image/jpeg',
+        size_bytes: 1234,
+        evidence_type: 'PAYMENT_RECEIPT' as const,
+        capture_source: 'CAMERA' as const,
+        status: 'EXTRACTED' as const,
+        captured_at: '2026-09-09T10:00:00Z',
+        created_at: '2026-09-09T10:01:00Z',
+      },
+    ];
+    paymentsApiMock.listEvidence.mockReturnValue(of(mockList));
+
+    const result = await repository.listEvidence('pay-uuid-2');
+    expect(result).toEqual(mockList);
+    expect(paymentsApiMock.listEvidence).toHaveBeenCalledWith('pay-uuid-2');
+  });
+
+  it('should call api getEvidenceExtraction and return extraction result', async () => {
+    const mockExtraction = {
+      evidence_id: 'evi-1',
+      status: 'EXTRACTED' as const,
+      engine: 'tesseract',
+      engine_version: '5.3.0',
+      fields: {
+        payment_method: { value: 'YAPE', confidence: 96 },
+        amount: { value: '50.00', confidence: 94 },
+        currency: { value: 'PEN', confidence: 94 },
+        operation_code: { value: '123456789', confidence: 91 },
+        recipient: { value: 'Comercial ABC', confidence: 82 },
+        occurred_at: { value: '2026-09-09T20:10:00Z', confidence: 88 },
+      },
+      overall_confidence: 87,
+      error_code: null,
+      created_at: '2026-09-09T10:01:00Z',
+      completed_at: '2026-09-09T10:01:03Z',
+    };
+    paymentsApiMock.getEvidenceExtraction.mockReturnValue(of(mockExtraction));
+
+    const result = await repository.getEvidenceExtraction('pay-uuid-2', 'evi-1');
+    expect(result).toEqual(mockExtraction);
+    expect(paymentsApiMock.getEvidenceExtraction).toHaveBeenCalledWith('pay-uuid-2', 'evi-1');
   });
 });

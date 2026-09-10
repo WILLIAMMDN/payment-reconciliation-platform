@@ -26,6 +26,7 @@ import { IdempotencyTracker } from '../../../../core/idempotency/idempotency';
 import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
 import { ConnectivityService } from '../../../../core/connectivity/connectivity.service';
 import { TransactionTrackerService } from '../../../../core/transaction/transaction-tracker.service';
+import { OcrResultCardComponent } from '../../../payments/ui/ocr-result-card/ocr-result-card.component';
 
 export type MutationState = 'idle' | 'loading' | 'success' | 'error';
 export type EvidenceUploadState =
@@ -44,6 +45,7 @@ export type EvidenceUploadState =
     FormsModule,
     SlicePipe,
     NzIconDirective,
+    OcrResultCardComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './new-sale-page.component.html',

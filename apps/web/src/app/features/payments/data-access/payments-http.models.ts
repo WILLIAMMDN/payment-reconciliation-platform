@@ -72,8 +72,36 @@ export interface PaymentEvidenceRead {
   readonly size_bytes: number;
   readonly evidence_type: 'PAYMENT_RECEIPT';
   readonly capture_source: EvidenceCaptureSource;
-  readonly status: 'UPLOADED';
+  readonly status: EvidenceStatus;
   readonly captured_at: string;
   readonly created_at: string;
+}
+
+export type ExtractionStatus = 'PROCESSING' | 'EXTRACTED' | 'FAILED';
+
+export interface DetectedFieldRead {
+  readonly value: string;
+  readonly confidence: number;
+}
+
+export interface NormalizedFieldsRead {
+  readonly payment_method: DetectedFieldRead | null;
+  readonly amount: DetectedFieldRead | null;
+  readonly currency: DetectedFieldRead | null;
+  readonly operation_code: DetectedFieldRead | null;
+  readonly recipient: DetectedFieldRead | null;
+  readonly occurred_at: DetectedFieldRead | null;
+}
+
+export interface EvidenceExtractionRead {
+  readonly evidence_id: string;
+  readonly status: ExtractionStatus;
+  readonly engine: string;
+  readonly engine_version: string;
+  readonly fields: NormalizedFieldsRead;
+  readonly overall_confidence: number | null;
+  readonly error_code: string | null;
+  readonly created_at: string;
+  readonly completed_at: string | null;
 }
 

@@ -2,6 +2,7 @@ import { Signal } from '@angular/core';
 import { Payment } from '../domain/payment.model';
 import {
   EvidenceCaptureSource,
+  EvidenceExtractionRead,
   EvidenceFinalizeRequest,
   EvidenceUploadIntentResponse,
   PaymentEvidenceRead,
@@ -51,5 +52,12 @@ export abstract class PaymentsRepository {
     payload: EvidenceFinalizeRequest,
     idempotencyKey?: string
   ): Promise<PaymentEvidenceRead>;
+
+  abstract listEvidence(paymentId: string): Promise<readonly PaymentEvidenceRead[]>;
+
+  abstract getEvidenceExtraction(
+    paymentId: string,
+    evidenceId: string
+  ): Promise<EvidenceExtractionRead>;
 }
 

@@ -1,0 +1,302 @@
+<div class="ocr-card-container" data-testid="ocr-result-card">
+  <!-- Status Badge & Header -->
+  <div class="ocr-header-row">
+    <div class="header-status-badge">
+      @if (cardState() === 'load-error') {
+        <span class="ocr-status-pill pill-warning" role="status" data-testid="pill-load-error">
+          <span nz-icon nzType="warning" class="status-icon" aria-hidden="true"></span>
+          <span>Resultado pendiente de carga</span>
+        </span>
+      } @else if (evidence(); as evi) {
+        <span
+          class="ocr-status-pill"
+          [class.pill-uploaded]="evi.status === 'UPLOADED'"
+          [class.pill-processing]="evi.status === 'PROCESSING'"
+          [class.pill-extracted]="evi.status === 'EXTRACTED'"
+          [class.pill-reviewed]="evi.status === 'REVIEWED'"
+          [class.pill-failed]="evi.status === 'FAILED'"
+          role="status"
+          aria-live="polite"
+        >
+          @if (evi.status === 'UPLOADED' || evi.status === 'PROCESSING') {
+            <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
+          } @else if (evi.status === 'EXTRACTED' || evi.status === 'REVIEWED') {
+            <span nz-icon nzType="check" class="status-icon" aria-hidden="true"></span>
+          } @else if (evi.status === 'FAILED') {
+            <span nz-icon nzType="exclamation-circle" class="status-icon" aria-hidden="true"></span>
+          }
+          <span>{{ getStatusBadgeText(evi.status) }}</span>
+        </span>
+      } @else if (cardState() === 'offline') {
+        <span class="ocr-status-pill pill-offline" role="status">
+          <span nz-icon nzType="wifi" class="status-icon" aria-hidden="true"></span>
+          <span>Sin conexión</span>
+        </span>
+      } @else if (cardState() === 'timeout') {
+        <span class="ocr-status-pill pill-timeout" role="status">
+          <span nz-icon nzType="clock-circle" class="status-icon" aria-hidden="true"></span>
+          <span>Tiempo de espera agotado</span>
+        </span>
+      } @else {
+        <span class="ocr-status-pill pill-loading" role="status">
+          <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
+          <span>Consultando análisis...</span>
+        </span>
+      }
+    </div>
+
+    @if (cardState() === 'extracted' && formattedOverallConfidence(); as overallConf) {
+      <div class="overall-confidence-badge" data-testid="overall-confidence-badge">
+        <span class="conf-prefix">Confianza general:</span>
+        <strong class="conf-value" [attr.data-level]="overallConfidenceLevel()">
+          {{ overallConf }}
+        </strong>
+      </div>
+    }
+  </div>
+
+  <!-- State 1: Uploaded (polling) -->
+  @if (cardState() === 'uploaded') {
+    <div class="ocr-state-box state-uploaded" role="status" aria-live="polite">
+      <div class="state-icon-col">
+        <span nz-icon nzType="file-text" class="box-icon" aria-hidden="true"></span>
+      </div>
+      <div class="state-body-col">
+        <h4 class="state-title">Comprobante recibido</h4>
+        <p class="state-desc">
+          El comprobante fue guardado en el servidor y está a la espera de procesamiento por el motor OCR.
+        </p>
+        <div class="polling-indicator">
+          <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
+          <span>Esperando turno de procesamiento...</span>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- State 2: Processing (polling) -->
+  @if (cardState() === 'processing') {
+    <div class="ocr-state-box state-processing" role="status" aria-live="polite">
+      <div class="state-icon-col">
+        <span nz-icon nzType="sync" [nzSpin]="true" class="box-icon text-primary" aria-hidden="true"></span>
+      </div>
+      <div class="state-body-col">
+        <h4 class="state-title">Analizando comprobante...</h4>
+        <p class="state-desc">
+          Extrayendo texto, montos y códigos de operación de la imagen del comprobante.
+        </p>
+        <div class="polling-indicator">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span>Lectura óptica en curso...</span>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- State 3: Extracted (success result card) -->
+  @if (cardState() === 'extracted') {
+    <div class="extracted-results-wrapper" data-testid="extracted-results-section">
+      <div class="section-title-row">
+        <div class="title-with-tag">
+          <h4 class="section-title">Datos detectados</h4>
+          @if (isReviewed()) {
+            <span class="ocr-origin-tag" data-testid="reviewed-origin-tag">{{ originalReadCopy }}</span>
+          }
+        </div>
+        <span class="section-note" data-testid="extraction-section-note">
+          @if (isReviewed()) {
+            {{ originalReadCopy }}
+          } @else {
+            Valores extraídos automáticamente por el motor OCR
+          }
+        </span>
+      </div>
+
+      <!-- Detected Fields List -->
+      <div class="detected-fields-grid">
+        @if (extraction(); as ext) {
+          <!-- Método de Pago -->
+          <div class="field-item-card" data-testid="field-payment-method">
+            <div class="field-header">
+              <span class="field-label">Método</span>
+              @if (ext.fields.payment_method; as fMethod) {
+                <span class="field-conf" [attr.data-level]="getConfidenceText(fMethod.confidence).split(' · ')[0]">
+                  {{ getConfidenceText(fMethod.confidence) }}
+                </span>
+              }
+            </div>
+            <div class="field-value-row">
+              <span class="field-value" [class.empty]="!ext.fields.payment_method">
+                {{ formatFieldMethod(ext.fields.payment_method?.value) }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Monto -->
+          <div class="field-item-card" data-testid="field-amount">
+            <div class="field-header">
+              <span class="field-label">Monto</span>
+              @if (ext.fields.amount; as fAmount) {
+                <span class="field-conf" [attr.data-level]="getConfidenceText(fAmount.confidence).split(' · ')[0]">
+                  {{ getConfidenceText(fAmount.confidence) }}
+                </span>
+              }
+            </div>
+            <div class="field-value-row">
+              <span class="field-value font-mono highlight" [class.empty]="!ext.fields.amount">
+                {{ formatFieldAmount(ext.fields.amount?.value, ext.fields.currency?.value) }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Operación -->
+          <div class="field-item-card" data-testid="field-operation-code">
+            <div class="field-header">
+              <span class="field-label">Operación</span>
+              @if (ext.fields.operation_code; as fOp) {
+                <span class="field-conf" [attr.data-level]="getConfidenceText(fOp.confidence).split(' · ')[0]">
+                  {{ getConfidenceText(fOp.confidence) }}
+                </span>
+              }
+            </div>
+            <div class="field-value-row">
+              <span class="field-value font-mono" [class.empty]="!ext.fields.operation_code">
+                {{ ext.fields.operation_code?.value || 'No detectado' }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Fecha y hora -->
+          <div class="field-item-card" data-testid="field-occurred-at">
+            <div class="field-header">
+              <span class="field-label">Fecha y hora</span>
+              @if (ext.fields.occurred_at; as fDate) {
+                <span class="field-conf" [attr.data-level]="getConfidenceText(fDate.confidence).split(' · ')[0]">
+                  {{ getConfidenceText(fDate.confidence) }}
+                </span>
+              }
+            </div>
+            <div class="field-value-row">
+              <span class="field-value" [class.empty]="!ext.fields.occurred_at">
+                {{ formatFieldDate(ext.fields.occurred_at?.value) }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Destinatario -->
+          <div class="field-item-card" data-testid="field-recipient">
+            <div class="field-header">
+              <span class="field-label">Destinatario</span>
+              @if (ext.fields.recipient; as fRecip) {
+                <span class="field-conf" [attr.data-level]="getConfidenceText(fRecip.confidence).split(' · ')[0]">
+                  {{ getConfidenceText(fRecip.confidence) }}
+                </span>
+              }
+            </div>
+            <div class="field-value-row">
+              <span class="field-value" [class.empty]="!ext.fields.recipient">
+                {{ ext.fields.recipient?.value || 'No detectado' }}
+              </span>
+            </div>
+          </div>
+        }
+      </div>
+
+      <!-- Overall Disclaimer Banner -->
+      <div class="ocr-disclaimer-strip" role="note" data-testid="ocr-disclaimer">
+        <span nz-icon nzType="info-circle" class="disclaimer-icon" aria-hidden="true"></span>
+        <span class="disclaimer-text">{{ disclaimerCopy }}</span>
+      </div>
+    </div>
+  }
+
+  <!-- State 4: Failed -->
+  @if (cardState() === 'failed') {
+    <div class="ocr-state-box state-failed" role="alert" data-testid="ocr-failed-box">
+      <div class="state-icon-col">
+        <span nz-icon nzType="close-circle" class="box-icon text-danger" aria-hidden="true"></span>
+      </div>
+      <div class="state-body-col">
+        <h4 class="state-title">No pudimos leer este comprobante</h4>
+        <p class="state-desc">
+          {{ safeErrorMessage() || 'No encontramos texto legible en la imagen.' }}
+        </p>
+        <span class="failed-note">
+          El pago digital permanece registrado para su posterior verificación manual.
+        </span>
+      </div>
+    </div>
+  }
+
+  <!-- State 5: Timeout (Frontend polling limit reached) -->
+  @if (cardState() === 'timeout') {
+    <div class="ocr-state-box state-timeout" role="status" data-testid="ocr-timeout-box">
+      <div class="state-icon-col">
+        <span nz-icon nzType="clock-circle" class="box-icon text-muted" aria-hidden="true"></span>
+      </div>
+      <div class="state-body-col">
+        <h4 class="state-title">{{ timeoutCopy }}</h4>
+        <p class="state-desc">
+          El servidor aún se encuentra procesando el comprobante o la conexión tardó más de lo esperado.
+        </p>
+        <div class="timeout-actions-row">
+          <button
+            type="button"
+            class="btn-refresh-state"
+            (click)="retryOrRefresh()"
+            data-testid="btn-refresh-status"
+          >
+            <span nz-icon nzType="sync" aria-hidden="true"></span>
+            <span>Actualizar estado</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- State 6: Offline -->
+  @if (cardState() === 'offline') {
+    <div class="ocr-state-box state-offline" role="status" data-testid="ocr-offline-box">
+      <div class="state-icon-col">
+        <span nz-icon nzType="wifi" class="box-icon text-warning" aria-hidden="true"></span>
+      </div>
+      <div class="state-body-col">
+        <h4 class="state-title">Sin conexión</h4>
+        <p class="state-desc">{{ offlineCopy }}</p>
+        <button
+          type="button"
+          class="btn-refresh-state"
+          (click)="retryOrRefresh()"
+          data-testid="btn-retry-offline"
+        >
+          <span nz-icon nzType="sync" aria-hidden="true"></span>
+          <span>Reintentar consulta</span>
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- State 7: Load Error (Analysis finished on server, but extraction read failed/404) -->
+  @if (cardState() === 'load-error') {
+    <div class="ocr-state-box state-load-error" role="status" data-testid="ocr-load-error-box">
+      <div class="state-icon-col">
+        <span nz-icon nzType="warning" class="box-icon text-warning" aria-hidden="true"></span>
+      </div>
+      <div class="state-body-col">
+        <h4 class="state-title">{{ loadErrorCopy }}</h4>
+        <p class="state-desc">
+          No pudimos consultar los datos extraídos en este momento. La evidencia mantiene su estado en el servidor.
+        </p>
+        <button
+          type="button"
+          class="btn-refresh-state"
+          (click)="retryOrRefresh()"
+          data-testid="btn-retry-extraction"
+        >
+          <span nz-icon nzType="sync" aria-hidden="true"></span>
+          <span>Volver a intentar</span>
+        </button>
+      </div>
+    </div>
+  }
+</div>

@@ -173,4 +173,70 @@ describe('PaymentsApiService', () => {
       });
     }
   });
+
+  it('should call GET /api/v1/payments/{payment_id}/evidence on listEvidence', () => {
+    const paymentId = 'pay-uuid-abc';
+    const mockEvidenceList = [
+      {
+        id: 'evi-1',
+        business_id: 'biz-1',
+        payment_id: paymentId,
+        storage_key: 'path/to/file.jpg',
+        sha256: 'a'.repeat(64),
+        mime_type: 'image/jpeg',
+        size_bytes: 5000,
+        evidence_type: 'PAYMENT_RECEIPT' as const,
+        capture_source: 'CAMERA' as const,
+        status: 'UPLOADED' as const,
+        captured_at: '2026-09-09T10:00:00Z',
+        created_at: '2026-09-09T10:01:00Z',
+      },
+    ];
+
+    service.listEvidence(paymentId).subscribe((res) => {
+      expect(res.length).toBe(1);
+      expect(res[0].id).toBe('evi-1');
+      expect(res[0].status).toBe('UPLOADED');
+    });
+
+    const req = httpMock.expectOne(`/api/v1/payments/${paymentId}/evidence`);
+    expect(req.request.method).toBe('GET');
+    req.flush(mockEvidenceList);
+  });
+
+  it('should call GET /api/v1/payments/{payment_id}/evidence/{evidence_id}/extraction on getEvidenceExtraction', () => {
+    const paymentId = 'pay-uuid-abc';
+    const evidenceId = 'evi-uuid-123';
+    const mockExtraction = {
+      evidence_id: evidenceId,
+      status: 'EXTRACTED' as const,
+      engine: 'tesseract',
+      engine_version: '5.3.0',
+      fields: {
+        payment_method: { value: 'YAPE', confidence: 95 },
+        amount: { value: '50.00', confidence: 92 },
+        currency: { value: 'PEN', confidence: 92 },
+        operation_code: { value: '12345678', confidence: 90 },
+        recipient: { value: 'Tienda ABC', confidence: 85 },
+        occurred_at: { value: '2026-09-09T10:00:00Z', confidence: 88 },
+      },
+      overall_confidence: 90,
+      error_code: null,
+      created_at: '2026-09-09T10:01:00Z',
+      completed_at: '2026-09-09T10:01:02Z',
+    };
+
+    service.getEvidenceExtraction(paymentId, evidenceId).subscribe((res) => {
+      expect(res.evidence_id).toBe(evidenceId);
+      expect(res.status).toBe('EXTRACTED');
+      expect(res.overall_confidence).toBe(90);
+      expect(res.fields.amount?.value).toBe('50.00');
+    });
+
+    const req = httpMock.expectOne(
+      `/api/v1/payments/${paymentId}/evidence/${evidenceId}/extraction`
+    );
+    expect(req.request.method).toBe('GET');
+    req.flush(mockExtraction);
+  });
 });
