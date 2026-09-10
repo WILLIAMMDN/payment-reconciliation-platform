@@ -60,6 +60,49 @@ number of attempts.
 Loop mode handles `SIGINT` and `SIGTERM` by setting a stop signal. It finishes and commits the
 active batch, avoids starting a new batch, then closes Redis and PostgreSQL connections.
 
+The Compose worker runs `recon-worker run` directly as the container process, so
+`docker compose stop worker` delivers `SIGTERM` to that handler. The development restart policy is
+`unless-stopped`, which restarts unexpected exits but honors an explicit stop.
+
+## Local Docker Compose runtime
+
+The local runtime contains PostgreSQL, MinIO, Redis 7.4, a one-shot `migrations` service, and the
+long-running `worker`. Redis persists development data in the `redis_data` volume with append-only
+files enabled. The worker image installs the locked production dependency set with `uv`, runs as a
+non-root user, and contains no development test or lint tools.
+
+Startup ordering is enforced by Compose:
+
+1. PostgreSQL and Redis must pass their real health checks.
+2. `migrations` runs `alembic upgrade head` once and must exit successfully.
+3. `worker` starts with Docker-internal `postgres` and `redis` hostnames.
+
+Start the complete local stack:
+
+```bash
+docker compose up
+```
+
+Add `--build` after changing the worker image inputs.
+
+Inspect or stop only the dispatcher:
+
+```bash
+docker compose logs --follow worker
+docker compose stop worker
+```
+
+Validate configuration and run the isolated end-to-end smoke test:
+
+```bash
+docker compose config --quiet
+infra/scripts/smoke-worker-runtime.sh
+```
+
+The smoke test uses its own Compose project and volumes, inserts one UUID-scoped outbox event,
+waits at most 30 seconds for Redis and PostgreSQL acknowledgements, checks graceful `SIGTERM`
+handling, and then removes its temporary containers and volumes.
+
 ## Commands
 
 Dispatch at most one batch and exit:
@@ -73,6 +116,10 @@ Poll until `SIGINT` or `SIGTERM`:
 ```bash
 uv run --package recon-worker recon-worker run
 ```
+
+Those host-run commands retain the worker's `localhost` defaults. If `.env.example` was copied for
+Compose, override `REDIS_URL=redis://localhost:6379/0` and use a localhost `DATABASE_URL` when
+running the process directly on the host.
 
 Configuration is environment-backed:
 

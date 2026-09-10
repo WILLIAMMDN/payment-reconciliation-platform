@@ -77,3 +77,9 @@ jobs:
 
       - name: Run worker tests
         run: uv run --package recon-worker pytest apps/worker/tests
+
+      - name: Validate Docker Compose
+        run: docker compose config --quiet
+
+      - name: Smoke test local worker runtime
+        run: infra/scripts/smoke-worker-runtime.sh
