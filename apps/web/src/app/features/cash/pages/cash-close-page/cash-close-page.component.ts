@@ -14,6 +14,8 @@ import { ShiftContextService } from '../../../../core/shifts/shift-context.servi
 import { IdempotencyTracker } from '../../../../core/idempotency/idempotency';
 import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
 import { PendingCashCloseService } from '../../data-access/pending-cash-close.service';
+import { ConnectivityService } from '../../../../core/connectivity/connectivity.service';
+import { TransactionTrackerService } from '../../../../core/transaction/transaction-tracker.service';
 import {
   formatBigIntToExactMoney,
   formatExactMoneyDisplay,
@@ -46,6 +48,10 @@ export class CashClosePageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly message = inject(NzMessageService);
   private readonly pendingCloseService = inject(PendingCashCloseService);
+  private readonly connectivity = inject(ConnectivityService);
+  private readonly transactionTracker = inject(TransactionTrackerService);
+
+  readonly isOnline = this.connectivity.isOnline;
 
   readonly position = this.cashRepo.getCashPosition();
   readonly activeClose = this.cashRepo.getActiveClose();
@@ -276,6 +282,11 @@ export class CashClosePageComponent implements OnInit {
       return;
     }
 
+    if (!this.connectivity.isOnline()) {
+      this.message.warning('Sin conexión. Para realizar el arqueo y cierre de caja necesitas volver a estar en línea.');
+      return;
+    }
+
     const shift = this.currentShift();
     if (!shift || shift.status !== 'OPEN') {
       this.message.warning('El turno de caja no está abierto.');
@@ -319,6 +330,7 @@ export class CashClosePageComponent implements OnInit {
     // Ensure recoverable URL
     void this.router.navigate(['/cash/close', shiftId], { replaceUrl: true });
 
+    const endOp = this.transactionTracker.startOperation();
     this.closeMutationState.set('submitting');
     this.closeErrorMessage.set(null);
 
@@ -339,6 +351,8 @@ export class CashClosePageComponent implements OnInit {
       const msg = getApiErrorMessage(err, 'Error al efectuar el cierre de caja.');
       this.closeErrorMessage.set(msg);
       this.message.error(msg);
+    } finally {
+      endOp();
     }
   }
 }

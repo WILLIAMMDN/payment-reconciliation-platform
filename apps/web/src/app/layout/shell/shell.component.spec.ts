@@ -14,16 +14,23 @@ import {
   SyncOutline,
   CheckCircleOutline,
   ExclamationCircleOutline,
+  WifiOutline,
+  CloudSyncOutline,
+  ReloadOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { ShellComponent } from './shell.component';
 import { BusinessContextService } from '../../core/business/business-context.service';
 import { CurrentBusiness } from '../../core/business/current-business.model';
+import { ConnectivityService } from '../../core/connectivity/connectivity.service';
+import { PwaUpdateService } from '../../core/pwa/pwa-update.service';
 
 describe('ShellComponent', () => {
   let component: ShellComponent;
   let fixture: ComponentFixture<ShellComponent>;
   let mockBusinessService: { getCurrentBusiness: ReturnType<typeof vi.fn> };
+  let connectivityService: ConnectivityService;
+  let pwaUpdateService: PwaUpdateService;
 
   const defaultBusiness: CurrentBusiness = {
     id: '00000000-0000-0000-0000-000000000001',
@@ -55,10 +62,16 @@ describe('ShellComponent', () => {
           SyncOutline,
           CheckCircleOutline,
           ExclamationCircleOutline,
+          WifiOutline,
+          CloudSyncOutline,
+          ReloadOutline,
         ]),
         { provide: BusinessContextService, useValue: mockBusinessService },
       ],
     }).compileComponents();
+
+    connectivityService = TestBed.inject(ConnectivityService);
+    pwaUpdateService = TestBed.inject(PwaUpdateService);
 
     fixture = TestBed.createComponent(ShellComponent);
     component = fixture.componentInstance;
@@ -136,6 +149,57 @@ describe('ShellComponent', () => {
       expect(component.businessDisplayName()).toBe('Mi Negocio');
       const el = fixture.nativeElement as HTMLElement;
       expect(el.querySelector('[data-testid="business-name"]')?.textContent?.trim()).toBe('Mi Negocio');
+    });
+  });
+
+  describe('Connectivity and PWA Updates Display', () => {
+    it('should render online status badge when online and hide offline banner', () => {
+      connectivityService.setMockOnline(true);
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      const badge = el.querySelector('[data-testid="network-status-badge"]');
+      expect(badge?.textContent?.trim()).toContain('En línea');
+      expect(el.querySelector('[data-testid="offline-banner"]')).toBeNull();
+    });
+
+    it('should render offline badge and discreet offline strip when offline', () => {
+      connectivityService.setMockOnline(false);
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      const badge = el.querySelector('[data-testid="network-status-badge"]');
+      expect(badge?.textContent?.trim()).toContain('Sin conexión');
+
+      const banner = el.querySelector('[data-testid="offline-banner"]');
+      expect(banner).not.toBeNull();
+      expect(banner?.textContent).toContain('Sin conexión. Para registrar ventas o pagos necesitas volver a estar en línea.');
+    });
+
+    it('should render update banner when a new PWA version is available', () => {
+      pwaUpdateService.setMockUpdateAvailable(false);
+      fixture.detectChanges();
+      let el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('[data-testid="update-banner"]')).toBeNull();
+
+      pwaUpdateService.setMockUpdateAvailable(true);
+      fixture.detectChanges();
+      el = fixture.nativeElement as HTMLElement;
+      const banner = el.querySelector('[data-testid="update-banner"]');
+      expect(banner).not.toBeNull();
+      expect(banner?.textContent).toContain('Nueva versión disponible.');
+    });
+
+    it('should invoke applyUpdate when update action button is clicked', () => {
+      const applySpy = vi.spyOn(pwaUpdateService, 'applyUpdate').mockResolvedValue(true);
+      pwaUpdateService.setMockUpdateAvailable(true);
+      fixture.detectChanges();
+
+      const btn = fixture.nativeElement.querySelector('[data-testid="btn-update-pwa"]') as HTMLButtonElement;
+      expect(btn).not.toBeNull();
+      btn.click();
+
+      expect(applySpy).toHaveBeenCalled();
     });
   });
 });

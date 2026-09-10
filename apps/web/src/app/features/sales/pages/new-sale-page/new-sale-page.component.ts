@@ -24,6 +24,8 @@ import {
 import { ShiftContextService } from '../../../../core/shifts/shift-context.service';
 import { IdempotencyTracker } from '../../../../core/idempotency/idempotency';
 import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
+import { ConnectivityService } from '../../../../core/connectivity/connectivity.service';
+import { TransactionTrackerService } from '../../../../core/transaction/transaction-tracker.service';
 
 export type MutationState = 'idle' | 'loading' | 'success' | 'error';
 export type EvidenceUploadState =
@@ -53,6 +55,10 @@ export class NewSalePageComponent {
   private readonly shiftContext = inject(ShiftContextService);
   private readonly router = inject(Router);
   private readonly message = inject(NzMessageService);
+  private readonly connectivity = inject(ConnectivityService);
+  private readonly transactionTracker = inject(TransactionTrackerService);
+
+  readonly isOnline = this.connectivity.isOnline;
 
   // Shift state
   readonly isShiftOpen = this.shiftContext.isShiftOpen;
@@ -168,10 +174,16 @@ export class NewSalePageComponent {
       return;
     }
 
+    if (!this.connectivity.isOnline()) {
+      this.message.warning('Sin conexión. Para registrar ventas o pagos necesitas volver a estar en línea.');
+      return;
+    }
+
     if (!this.isValidAmount() || this.isSubmitting()) {
       return;
     }
 
+    const endOp = this.transactionTracker.startOperation();
     this.saleState.set('loading');
     this.saleErrorMessage.set(null);
 
@@ -226,6 +238,8 @@ export class NewSalePageComponent {
       const errorMsg = getApiErrorMessage(err, 'Error al registrar la venta.');
       this.saleErrorMessage.set(errorMsg);
       this.message.error(errorMsg);
+    } finally {
+      endOp();
     }
   }
 
@@ -236,6 +250,14 @@ export class NewSalePageComponent {
     currency: string,
     isRetry: boolean = false
   ): Promise<void> {
+    if (!this.connectivity.isOnline()) {
+      this.paymentState.set('error');
+      this.paymentErrorMessage.set('Sin conexión. Para registrar ventas o pagos necesitas volver a estar en línea.');
+      this.message.warning('Sin conexión. Para registrar ventas o pagos necesitas volver a estar en línea.');
+      return;
+    }
+
+    const endOp = this.transactionTracker.startOperation();
     this.paymentState.set('loading');
     this.paymentErrorMessage.set(null);
 
@@ -262,6 +284,8 @@ export class NewSalePageComponent {
       const errorMsg = getApiErrorMessage(err, 'Error al registrar el pago en efectivo.');
       this.paymentErrorMessage.set(errorMsg);
       this.message.error(errorMsg);
+    } finally {
+      endOp();
     }
   }
 
@@ -273,6 +297,14 @@ export class NewSalePageComponent {
     method: PaymentMethod,
     isRetry: boolean = false
   ): Promise<void> {
+    if (!this.connectivity.isOnline()) {
+      this.paymentState.set('error');
+      this.paymentErrorMessage.set('Sin conexión. Para registrar ventas o pagos necesitas volver a estar en línea.');
+      this.message.warning('Sin conexión. Para registrar ventas o pagos necesitas volver a estar en línea.');
+      return;
+    }
+
+    const endOp = this.transactionTracker.startOperation();
     this.paymentState.set('loading');
     this.paymentErrorMessage.set(null);
 
@@ -299,14 +331,24 @@ export class NewSalePageComponent {
       const errorMsg = getApiErrorMessage(err, 'Error al registrar el pago digital.');
       this.paymentErrorMessage.set(errorMsg);
       this.message.error(errorMsg);
+    } finally {
+      endOp();
     }
   }
 
   async retrySale(): Promise<void> {
+    if (!this.connectivity.isOnline()) {
+      this.message.warning('Sin conexión. Para registrar ventas o pagos necesitas volver a estar en línea.');
+      return;
+    }
     await this.submitSale(true);
   }
 
   async retryPayment(): Promise<void> {
+    if (!this.connectivity.isOnline()) {
+      this.message.warning('Sin conexión. Para registrar ventas o pagos necesitas volver a estar en línea.');
+      return;
+    }
     const sale = this.createdSaleContext();
     if (!sale) return;
     if (this.selectedMethod() === 'CASH') {
@@ -358,6 +400,15 @@ export class NewSalePageComponent {
 
     this.selectedEvidenceFile = file;
     this.selectedCaptureSource = source;
+
+    if (!this.connectivity.isOnline()) {
+      this.evidenceErrorMessage.set('Sin conexión. Para registrar ventas o pagos necesitas volver a estar en línea.');
+      this.evidenceState.set('error');
+      this.message.warning('Sin conexión. Para registrar ventas o pagos necesitas volver a estar en línea.');
+      return;
+    }
+
+    const endOp = this.transactionTracker.startOperation();
     this.evidenceErrorMessage.set(null);
     this.failedStage = null;
 
@@ -435,15 +486,23 @@ export class NewSalePageComponent {
       );
       this.evidenceErrorMessage.set(errorMsg);
       this.message.error(errorMsg);
+    } finally {
+      endOp();
     }
   }
 
   async retryEvidence(): Promise<void> {
     if (!this.selectedEvidenceFile || !this.selectedCaptureSource) return;
 
+    if (!this.connectivity.isOnline()) {
+      this.message.warning('Sin conexión. Para registrar ventas o pagos necesitas volver a estar en línea.');
+      return;
+    }
+
     if (this.failedStage === 'finalize' && this.lastFinalizeCommand) {
       // Reintentar finalize usando EXACTAMENTE el mismo body y la misma Idempotency-Key
       const stored = this.lastFinalizeCommand;
+      const endOp = this.transactionTracker.startOperation();
       this.evidenceState.set('finalizing');
       this.evidenceErrorMessage.set(null);
 
@@ -462,6 +521,8 @@ export class NewSalePageComponent {
         const errorMsg = getApiErrorMessage(err, 'Error al reintentar la finalización del comprobante.');
         this.evidenceErrorMessage.set(errorMsg);
         this.message.error(errorMsg);
+      } finally {
+        endOp();
       }
     } else {
       // Si falla subida, solicita nuevo upload intent y reintenta la subida

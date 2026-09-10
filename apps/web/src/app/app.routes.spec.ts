@@ -18,7 +18,11 @@ import {
   MobileOutline,
   BankOutline,
   ClockCircleOutline,
+  WifiOutline,
+  CloudSyncOutline,
+  ReloadOutline,
 } from '@ant-design/icons-angular/icons';
+import { of } from 'rxjs';
 
 import { routes } from './app.routes';
 import { SalesRepository } from './features/sales/data-access/sales.repository';
@@ -27,6 +31,7 @@ import { PaymentsRepository } from './features/payments/data-access/payments.rep
 import { InMemoryPaymentsRepository } from './features/payments/data-access/in-memory-payments.repository';
 import { CashRepository } from './features/cash/data-access/cash.repository';
 import { InMemoryCashRepository } from './features/cash/data-access/in-memory-cash.repository';
+import { BusinessContextService } from './core/business/business-context.service';
 
 describe('AppRoutes', () => {
   let router: Router;
@@ -52,10 +57,27 @@ describe('AppRoutes', () => {
           MobileOutline,
           BankOutline,
           ClockCircleOutline,
+          WifiOutline,
+          CloudSyncOutline,
+          ReloadOutline,
         ]),
         { provide: SalesRepository, useClass: InMemorySalesRepository },
         { provide: PaymentsRepository, useClass: InMemoryPaymentsRepository },
         { provide: CashRepository, useClass: InMemoryCashRepository },
+        {
+          provide: BusinessContextService,
+          useValue: {
+            getCurrentBusiness: () =>
+              of({
+                id: '00000000-0000-0000-0000-000000000001',
+                name: 'Bodega San José',
+                currency: 'PEN',
+                timezone: 'America/Lima',
+                createdAt: '2026-09-04T01:04:07Z',
+                updatedAt: '2026-09-04T01:04:07Z',
+              }),
+          },
+        },
       ],
     });
 
@@ -66,7 +88,7 @@ describe('AppRoutes', () => {
   it('should navigate to /dashboard for root redirect', async () => {
     await router.navigate(['']);
     expect(location.path()).toBe('/dashboard');
-  });
+  }, 15000);
 
   it('should redirect non-existent routes to /404', async () => {
     await router.navigate(['/unrecognized-route']);

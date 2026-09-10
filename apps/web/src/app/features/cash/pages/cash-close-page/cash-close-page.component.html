@@ -204,16 +204,25 @@
               </div>
             }
 
+            <!-- Offline Notice -->
+            @if (!isOnline()) {
+              <div class="form-offline-notice" role="alert" data-testid="cash-close-offline-notice">
+                <span nz-icon nzType="wifi" aria-hidden="true"></span>
+                <span>Sin conexión. Para realizar el arqueo y cierre de caja necesitas volver a estar en línea.</span>
+              </div>
+            }
+
             <!-- Form Actions -->
             <div class="form-actions">
               <a routerLink="/cash" class="btn-cancel">Cancelar</a>
               <button
                 type="submit"
                 class="btn-confirm-close"
-                [disabled]="!isValidCounted() || closeMutationState() === 'submitting'"
+                [disabled]="!isValidCounted() || closeMutationState() === 'submitting' || !isOnline()"
+                data-testid="btn-confirm-close"
               >
                 <span nz-icon [nzType]="closeMutationState() === 'submitting' ? 'loading' : 'wallet'" aria-hidden="true"></span>
-                <span>{{ closeMutationState() === 'submitting' ? 'Cerrando Turno...' : 'Confirmar Cierre de Caja' }}</span>
+                <span>{{ closeMutationState() === 'submitting' ? 'Cerrando Turno...' : (!isOnline() ? 'Sin conexión' : 'Confirmar Cierre de Caja') }}</span>
               </button>
             </div>
           </form>

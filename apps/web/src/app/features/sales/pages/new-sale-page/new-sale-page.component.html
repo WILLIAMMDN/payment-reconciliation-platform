@@ -140,6 +140,7 @@
                 type="button"
                 class="btn-evidence-camera"
                 (click)="cameraInput.click()"
+                [disabled]="!isOnline()"
                 data-testid="btn-camera"
               >
                 <span nz-icon nzType="camera" class="action-btn-icon" aria-hidden="true"></span>
@@ -151,6 +152,7 @@
                 type="button"
                 class="btn-evidence-file"
                 (click)="fileInput.click()"
+                [disabled]="!isOnline()"
                 data-testid="btn-file"
               >
                 <span nz-icon nzType="upload" class="action-btn-icon" aria-hidden="true"></span>
@@ -159,6 +161,12 @@
               </button>
             </div>
             <span class="upload-specs-note">Formatos admitidos: JPG, PNG o WebP (máximo 10 MiB)</span>
+            @if (!isOnline()) {
+              <div class="evidence-offline-hint" role="status" data-testid="evidence-offline-hint">
+                <span nz-icon nzType="wifi" aria-hidden="true"></span>
+                <span>Sin conexión. Vuelve a conectarte para subir comprobantes.</span>
+              </div>
+            }
           </div>
         }
 
@@ -375,16 +383,25 @@
           </div>
         </div>
 
+        <!-- Offline Notice for Sales Form -->
+        @if (!isOnline()) {
+          <div class="form-offline-notice" role="alert" data-testid="form-offline-notice">
+            <span nz-icon nzType="wifi" class="notice-icon" aria-hidden="true"></span>
+            <span class="notice-text">Sin conexión. Para registrar ventas o pagos necesitas volver a estar en línea. Los datos ingresados se mantendrán en pantalla.</span>
+          </div>
+        }
+
         <!-- Form Actions -->
         <div class="form-actions">
           <a routerLink="/sales" class="btn-cancel">Cancelar</a>
           <button
             type="submit"
             class="btn-confirm-sale"
-            [disabled]="!isShiftOpen() || !isValidAmount() || isSubmitting()"
+            [disabled]="!isShiftOpen() || !isValidAmount() || isSubmitting() || !isOnline()"
+            data-testid="btn-confirm-sale"
           >
             <span nz-icon [nzType]="isSubmitting() ? 'sync' : 'check'" [nzSpin]="isSubmitting()" aria-hidden="true"></span>
-            <span>{{ isSubmitting() ? 'Registrando...' : 'Confirmar Venta' }}</span>
+            <span>{{ isSubmitting() ? 'Registrando...' : (!isOnline() ? 'Sin conexión' : 'Confirmar Venta') }}</span>
           </button>
         </div>
       </form>
