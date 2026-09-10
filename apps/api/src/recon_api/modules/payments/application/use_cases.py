@@ -7,6 +7,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recon_api.modules.financial_controls.application.service import (
@@ -36,6 +37,7 @@ from recon_api.modules.payments.domain.enums import (
     PaymentVerificationStatus,
 )
 from recon_api.modules.payments.domain.errors import (
+    EvidenceAlreadyFinalizedError,
     EvidenceNotAllowedForCashError,
     EvidencePayloadTooLargeError,
     EvidenceVerificationFailedError,
@@ -46,7 +48,7 @@ from recon_api.modules.payments.domain.errors import (
 )
 from recon_api.modules.payments.infrastructure.repositories import SqlAlchemyPaymentRepository
 from recon_api.modules.payments.infrastructure.storage import (
-    generate_evidence_storage_key,
+    derive_final_evidence_storage_key,
     generate_staging_storage_key,
     validate_storage_key,
 )
@@ -385,30 +387,44 @@ class FinalizePaymentEvidence:
         if decision.is_replay:
             return decision.replay_body or {}
 
-        # Promote verified staging object to immutable final server key
-        final_storage_key = generate_evidence_storage_key(business_id, payment_id)
+        # Promote verified staging object to deterministic immutable final server key
+        final_storage_key = derive_final_evidence_storage_key(
+            storage_key,
+            expected_business_id=business_id,
+            expected_payment_id=payment_id,
+        )
+
+        existing_evidence = await repo.get_evidence_by_storage_key(business_id, final_storage_key)
+        if existing_evidence is not None:
+            raise EvidenceAlreadyFinalizedError
+
         await storage.promote_staging_object(
             staging_key=storage_key,
             final_key=final_storage_key,
         )
 
         now = datetime.now(UTC)
-        evidence = await repo.create_evidence(
-            PaymentEvidence(
-                id=uuid4(),
-                business_id=business_id,
-                payment_id=payment.id,
-                storage_key=final_storage_key,
-                sha256=sha256_clean,
-                mime_type=mime_type,
-                size_bytes=size_bytes,
-                evidence_type=evidence_type,
-                capture_source=capture_source,
-                status=EvidenceStatus.UPLOADED,
-                captured_at=captured_at,
-                created_at=now,
-            )
-        )
+        try:
+            async with self._session.begin_nested():
+                evidence = await repo.create_evidence(
+                    PaymentEvidence(
+                        id=uuid4(),
+                        business_id=business_id,
+                        payment_id=payment.id,
+                        storage_key=final_storage_key,
+                        sha256=sha256_clean,
+                        mime_type=mime_type,
+                        size_bytes=size_bytes,
+                        evidence_type=evidence_type,
+                        capture_source=capture_source,
+                        status=EvidenceStatus.UPLOADED,
+                        captured_at=captured_at,
+                        created_at=now,
+                    )
+                )
+        except IntegrityError as err:
+            raise EvidenceAlreadyFinalizedError from err
+
         body = evidence_response(evidence)
 
         # Atomic AuditEvent + OutboxEvent in the same transaction

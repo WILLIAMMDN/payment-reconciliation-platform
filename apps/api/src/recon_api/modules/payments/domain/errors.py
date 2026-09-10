@@ -114,3 +114,15 @@ class EvidenceVerificationFailedError(ApplicationError):
             status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
             public_detail=f"Evidence verification failed: {reason}",
         )
+
+
+class EvidenceAlreadyFinalizedError(ApplicationError):
+    """Raised when evidence for this staging object or storage key is already finalized."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            code="evidence_already_finalized",
+            message="Evidence for this storage key has already been finalized.",
+            status_code=HTTPStatus.CONFLICT,
+            public_detail="Evidence for this storage key has already been finalized.",
+        )

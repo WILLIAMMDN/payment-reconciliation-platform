@@ -57,7 +57,7 @@ Like cash, digital payments require:
 The platform utilizes a direct presigned upload architecture with storage-level boundary enforcement and server-controlled immutability:
 1. Client requests an upload intent; backend generates a payment-bound staging key (`business/{business_id}/payments/{payment_id}/staging/{uuid}`) and a presigned POST policy enforcing `content-length-range: [1, 10485760]`.
 2. Client uploads directly to MinIO/S3 using multipart/form-data.
-3. Client invokes finalize; backend verifies staging object metadata and streaming SHA-256, atomically promotes the verified object to an immutable final server key (`business/{business_id}/payments/{payment_id}/evidence/{uuid}`), and deletes the staging object. The client never holds write capability over the final object.
+3. Client invokes finalize; backend verifies staging object metadata and streaming SHA-256, promotes the verified object to a deterministic immutable final server key (`business/{business_id}/payments/{payment_id}/evidence/{object_id}`), and preserves the staging object for recovery safety (staging cleanup deferred to lifecycle policies). The client never holds write capability over the final object.
 
 ```text
 Angular (Web Client)              FastAPI (recon-api)                  MinIO / S3 Storage
@@ -82,8 +82,8 @@ Angular (Web Client)              FastAPI (recon-api)                  MinIO / S
        │                                  │ 6. HeadObject & Stream SHA-256     │
        │                                  ├───────────────────────────────────>│
        │                                  │<───────────────────────────────────┤
-       │                                  │ 7. Copy staging -> immutable final │
-       │                                  │    Delete staging key              │
+       │                                  │ 7. Copy staging -> final key       │
+       │                                  │    (deterministic; cleanup def.)   │
        │                                  ├───────────────────────────────────>│
        │                                  │<───────────────────────────────────┤
        │                                  │ 8. Atomic DB Transaction:          │
@@ -197,7 +197,7 @@ Angular (Web Client)              FastAPI (recon-api)                  MinIO / S
   4. Content length matches declared `size_bytes` (and `<= 10 MiB`);
   5. Content type matches declared `mime_type`;
   6. Streaming SHA-256 computed over object payload matches declared `sha256`;
-  7. Atomic promotion from staging object to server-controlled final immutable key (`business/{business_id}/payments/{payment_id}/evidence/*`) and deletion of staging object.
+  7. Promotion from staging object to server-controlled final immutable deterministic key (`business/{business_id}/payments/{payment_id}/evidence/{object_id}`) with staging cleanup deferred for retry safety.
 - **Request Body** (`EvidenceFinalizeRequest`):
 ```json
 {
@@ -216,7 +216,7 @@ Angular (Web Client)              FastAPI (recon-api)                  MinIO / S
   "id": "018f01b5-fbbb-780a-80ba-45bb21b758d1",
   "business_id": "018f01b5-5fc8-7d9d-a062-4e1ed10de327",
   "payment_id": "018f01b5-d2f5-780a-80ba-45bb21b758d9",
-  "storage_key": "business/018f01b5-5fc8-7d9d-a062-4e1ed10de327/payments/018f01b5-d2f5-780a-80ba-45bb21b758d9/evidence/018f01b5-faaa-780a-80ba-45bb21b758e9",
+  "storage_key": "business/018f01b5-5fc8-7d9d-a062-4e1ed10de327/payments/018f01b5-d2f5-780a-80ba-45bb21b758d9/evidence/018f01b5-faaa-780a-80ba-45bb21b758d0",
   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "mime_type": "image/jpeg",
   "size_bytes": 1048576,
@@ -233,7 +233,8 @@ Angular (Web Client)              FastAPI (recon-api)                  MinIO / S
 ## 4. Storage & Tenant Isolation
 
 - **Bucket**: Private bucket (`payment-evidence`). Never public.
-- **Key naming**: `business/{business_id}/evidence/{random_uuid}`. Never includes customer name, phone number, operation reference, or monetary amount.
+- **Key naming**: Staging keys follow `business/{business_id}/payments/{payment_id}/staging/{object_id}`. Final immutable keys deterministically follow `business/{business_id}/payments/{payment_id}/evidence/{object_id}` with the same `object_id`. Never includes customer name, phone number, operation reference, or monetary amount.
+- **Database Constraints**: `payment_evidence` enforces `UNIQUE(business_id, storage_key)` (no unique constraint on `payment_id`).
 - **Tenant scoping**: Storage keys referencing other businesses are rejected with `422 invalid_storage_key` or `404`. Cross-tenant payments are rejected with `404 payment_not_found` without leaking tenant existence.
 
 ---
@@ -252,7 +253,7 @@ When evidence finalization succeeds:
   "evidence_id": "018f01b5-fbbb-780a-80ba-45bb21b758d1",
   "payment_id": "018f01b5-d2f5-780a-80ba-45bb21b758d9",
   "business_id": "018f01b5-5fc8-7d9d-a062-4e1ed10de327",
-  "storage_key": "business/018f01b5-5fc8-7d9d-a062-4e1ed10de327/evidence/018f01b5-faaa-780a-80ba-45bb21b758d0"
+  "storage_key": "business/018f01b5-5fc8-7d9d-a062-4e1ed10de327/payments/018f01b5-d2f5-780a-80ba-45bb21b758d9/evidence/018f01b5-faaa-780a-80ba-45bb21b758d0"
 }
 ```
 *Guarantees*: No binary content, base64 data, or temporary presigned URLs are written to the database, audit log, or outbox.

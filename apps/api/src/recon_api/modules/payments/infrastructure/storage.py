@@ -40,9 +40,31 @@ def generate_staging_storage_key(business_id: UUID, payment_id: UUID) -> str:
     return f"business/{business_id}/payments/{payment_id}/staging/{uuid4()}"
 
 
-def generate_evidence_storage_key(business_id: UUID, payment_id: UUID) -> str:
+def generate_evidence_storage_key(
+    business_id: UUID, payment_id: UUID, object_id: UUID | None = None
+) -> str:
     """Generate an opaque tenant- and payment-scoped final immutable evidence storage key."""
-    return f"business/{business_id}/payments/{payment_id}/evidence/{uuid4()}"
+    oid = object_id if object_id is not None else uuid4()
+    return f"business/{business_id}/payments/{payment_id}/evidence/{oid}"
+
+
+def derive_final_evidence_storage_key(
+    staging_key: str,
+    *,
+    expected_business_id: UUID,
+    expected_payment_id: UUID,
+) -> str:
+    """Deterministically derive the immutable final storage key from a verified staging key.
+
+    business/{b}/payments/{p}/staging/{object_id} -> business/{b}/payments/{p}/evidence/{object_id}
+    """
+    parsed = validate_storage_key(
+        staging_key,
+        expected_business_id=expected_business_id,
+        expected_payment_id=expected_payment_id,
+        allowed_categories=("staging",),
+    )
+    return f"business/{parsed.business_id}/payments/{parsed.payment_id}/evidence/{parsed.object_id}"
 
 
 def generate_storage_key(business_id: UUID, payment_id: UUID, category: str = "staging") -> str:
@@ -276,16 +298,16 @@ class S3CompatibleStorageAdapter(StoragePort):
         staging_key: str,
         final_key: str,
     ) -> None:
-        """Atomically copy staging object to immutable final server key and delete staging."""
+        """Copy staging object to deterministic immutable final server key.
+
+        Staging object is intentionally NOT deleted here to guarantee retry safety
+        if a database transaction fails before commit. Staging cleanup is deferred
+        to object lifecycle policies or background cleanup workers.
+        """
         copy_source = {"Bucket": self._bucket, "Key": staging_key}
         await asyncio.to_thread(
             self._client.copy_object,
             Bucket=self._bucket,
             CopySource=copy_source,  # type: ignore[arg-type]
             Key=final_key,
-        )
-        await asyncio.to_thread(
-            self._client.delete_object,
-            Bucket=self._bucket,
-            Key=staging_key,
         )

@@ -129,7 +129,7 @@ async def create_upload_intent(
     storage: Annotated[StoragePort, Depends(get_storage)],
     settings: Annotated[Settings, Depends(get_settings)],
 ) -> dict[str, object]:
-    """Request a presigned PUT URL to upload evidence directly to S3/MinIO."""
+    """Request a presigned POST policy to upload evidence directly to S3/MinIO."""
     return await CreateEvidenceUploadIntent(session).execute(
         business_id=context.current_business.id,
         payment_id=payment_id,

@@ -1,9 +1,11 @@
 """Integration tests for payment evidence ingestion with real MinIO and PostgreSQL."""
 
+import asyncio
 import hashlib
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Any
 from uuid import UUID, uuid4
 
 import boto3
@@ -17,7 +19,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recon_api.bootstrap.app_factory import create_app
-from recon_api.core.config.settings import Environment, Settings
+from recon_api.core.config.settings import Environment, Settings, get_settings
+from recon_api.core.database.boundary import Database
 from recon_api.core.database.dependencies import get_database_session
 from recon_api.modules.branches.infrastructure.models import BranchRecord
 from recon_api.modules.businesses.domain.enums import BusinessRole
@@ -29,6 +32,8 @@ from recon_api.modules.financial_controls.infrastructure.models import (
 )
 from recon_api.modules.identity_access.infrastructure.models import UserRecord
 from recon_api.modules.payments.infrastructure.models import PaymentEvidenceRecord
+from recon_api.modules.payments.infrastructure.repositories import SqlAlchemyPaymentRepository
+from recon_api.modules.payments.infrastructure.storage import S3CompatibleStorageAdapter
 from recon_api.modules.registers.infrastructure.models import RegisterRecord
 from recon_api.modules.shifts.infrastructure.models import ShiftRecord
 
@@ -97,7 +102,21 @@ def _app_using_session(session: AsyncSession) -> FastAPI:
             yield session
 
     app.dependency_overrides[get_database_session] = transaction_savepoint
+    app.dependency_overrides[get_settings] = lambda: settings
     return app
+
+
+@pytest.fixture(autouse=True, scope="module")
+def ensure_minio_bucket() -> None:
+    settings = Settings(environment=Environment.TEST, s3_auto_provision=True)
+    adapter = S3CompatibleStorageAdapter(
+        endpoint_url=settings.s3_endpoint_url,
+        region=settings.s3_region,
+        bucket=settings.s3_bucket,
+        access_key=settings.s3_access_key,
+        secret_key=settings.s3_secret_key,
+    )
+    adapter.provision_storage(allowed_origins=settings.cors_allowed_origins)
 
 
 async def _create_payment(
@@ -219,9 +238,23 @@ async def test_full_evidence_presigned_upload_flow_with_minio(
         final_key = evidence["storage_key"]
         assert final_key.startswith(f"business/{env.business.id}/payments/{payment_id}/evidence/")
         assert final_key != staging_key
+        assert final_key == staging_key.replace("/staging/", "/evidence/")
         assert evidence["sha256"] == TINY_PNG_SHA256
         assert evidence["payment_id"] == payment_id
         assert evidence["evidence_type"] == "PAYMENT_RECEIPT"
+
+        # Verify staging object is still retained in storage (deferred cleanup for retry safety)
+        settings = Settings(environment=Environment.TEST)
+        s3_client = boto3.client(
+            "s3",
+            endpoint_url=settings.s3_endpoint_url,
+            region_name=settings.s3_region,
+            aws_access_key_id=settings.s3_access_key,
+            aws_secret_access_key=settings.s3_secret_key,
+            config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+        )
+        staging_head = s3_client.head_object(Bucket=settings.s3_bucket, Key=staging_key)
+        assert staging_head["ContentLength"] == TINY_PNG_SIZE
 
         # 4. Verify DB persistence
         evidence_id = UUID(evidence["id"])
@@ -899,3 +932,275 @@ async def test_cross_business_payment_evidence_access_is_not_found(
         )
         assert res_fin.status_code == 404
         assert res_fin.json()["application_code"] == "payment_not_found"
+
+
+async def test_evidence_db_failure_retry_with_minio(
+    business_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Requirement 4: force DB failure after copy before commit.
+
+    Verify rollback and successful retry.
+    """
+    env = await _create_env(business_session, name="DB Failure Retry")
+    app = _app_using_session(business_session)
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app, raise_app_exceptions=False), base_url="http://test"
+    ) as client:
+        payment = await _create_payment(client, env, method="YAPE", amount="50.00")
+        payment_id = payment["id"]
+
+        headers = {
+            "X-Business-Id": str(env.business.id),
+            "X-Development-User-Id": str(env.user.id),
+        }
+
+        # 1. Upload staging real
+        intent_res = await client.post(
+            f"/api/v1/payments/{payment_id}/evidence/upload-intent",
+            json={
+                "mime_type": "image/png",
+                "size_bytes": TINY_PNG_SIZE,
+                "capture_source": "CAMERA",
+            },
+            headers=headers,
+        )
+        assert intent_res.status_code == 201
+        intent_data = intent_res.json()
+        staging_key = intent_data["storage_key"]
+        upload_url = intent_data["upload_url"]
+        upload_fields = intent_data["upload_fields"]
+
+        await _upload_to_storage(upload_url, upload_fields, TINY_PNG_BYTES, mime_type="image/png")
+
+        # 2. Finalize starts, copy occurs, but force DB failure after copy and before commit
+        idempotency_key = f"fin-retry-{uuid4().hex}"
+        finalize_headers = {
+            **headers,
+            "Idempotency-Key": idempotency_key,
+        }
+        finalize_payload = {
+            "storage_key": staging_key,
+            "sha256": TINY_PNG_SHA256,
+            "mime_type": "image/png",
+            "size_bytes": TINY_PNG_SIZE,
+            "evidence_type": "PAYMENT_RECEIPT",
+            "capture_source": "CAMERA",
+            "captured_at": "2026-09-09T20:00:00Z",
+        }
+
+        real_create_evidence = SqlAlchemyPaymentRepository.create_evidence
+        fail_next_create = True
+
+        async def faulty_create_evidence(self: SqlAlchemyPaymentRepository, evidence: Any) -> Any:
+            nonlocal fail_next_create
+            if fail_next_create:
+                fail_next_create = False
+                raise RuntimeError("Forced DB failure after S3 copy before commit")
+            return await real_create_evidence(self, evidence)
+
+        monkeypatch.setattr(SqlAlchemyPaymentRepository, "create_evidence", faulty_create_evidence)
+
+        first_res = await client.post(
+            f"/api/v1/payments/{payment_id}/evidence",
+            json=finalize_payload,
+            headers=finalize_headers,
+        )
+        assert first_res.status_code == 500
+
+        # Verify DB rollback:
+        # PaymentEvidence = 0, AuditEvent = 0, OutboxEvent = 0
+        # and successful idempotency completion = 0
+        pe_count = await business_session.scalar(
+            select(func.count())
+            .select_from(PaymentEvidenceRecord)
+            .where(
+                PaymentEvidenceRecord.business_id == env.business.id,
+                PaymentEvidenceRecord.payment_id == UUID(payment_id),
+            )
+        )
+        audit_count = await business_session.scalar(
+            select(func.count())
+            .select_from(AuditEventRecord)
+            .where(
+                AuditEventRecord.business_id == env.business.id,
+                AuditEventRecord.action == "PAYMENT_EVIDENCE_UPLOADED",
+            )
+        )
+        outbox_count = await business_session.scalar(
+            select(func.count())
+            .select_from(OutboxEventRecord)
+            .where(
+                OutboxEventRecord.business_id == env.business.id,
+                OutboxEventRecord.event_type == "evidence.uploaded",
+            )
+        )
+        completed_idemp = await business_session.scalar(
+            select(func.count())
+            .select_from(IdempotencyKeyRecord)
+            .where(
+                IdempotencyKeyRecord.business_id == env.business.id,
+                IdempotencyKeyRecord.key == idempotency_key,
+                IdempotencyKeyRecord.completed_at.is_not(None),
+            )
+        )
+        assert pe_count == 0
+        assert audit_count == 0
+        assert outbox_count == 0
+        assert completed_idemp == 0
+
+        # Staging is still available in MinIO!
+        settings = Settings(environment=Environment.TEST)
+        s3_client = boto3.client(
+            "s3",
+            endpoint_url=settings.s3_endpoint_url,
+            region_name=settings.s3_region,
+            aws_access_key_id=settings.s3_access_key,
+            aws_secret_access_key=settings.s3_secret_key,
+            config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+        )
+        staging_head = s3_client.head_object(Bucket=settings.s3_bucket, Key=staging_key)
+        assert staging_head["ContentLength"] == TINY_PNG_SIZE
+
+        # Retry SAME finalize command with SAME Idempotency-Key
+        retry_res = await client.post(
+            f"/api/v1/payments/{payment_id}/evidence",
+            json=finalize_payload,
+            headers=finalize_headers,
+        )
+        assert retry_res.status_code == 201
+        retry_data = retry_res.json()
+        assert retry_data["status"] == "UPLOADED"
+        expected_final_key = staging_key.replace("/staging/", "/evidence/")
+        assert retry_data["storage_key"] == expected_final_key
+
+        # Exactly one final PaymentEvidence persisted
+        final_pe_count = await business_session.scalar(
+            select(func.count())
+            .select_from(PaymentEvidenceRecord)
+            .where(
+                PaymentEvidenceRecord.business_id == env.business.id,
+                PaymentEvidenceRecord.payment_id == UUID(payment_id),
+            )
+        )
+        assert final_pe_count == 1
+
+
+async def test_concurrent_different_keys_same_staging(
+    database: Database,
+) -> None:
+    """Requirement 5: two concurrent finalize commands with different keys.
+
+    Targeting the same staging object.
+    """
+    async with database.transaction() as session:
+        env = await _create_env(session, name="Concurrent Finalize")
+        business_id = env.business.id
+        user_id = env.user.id
+        branch_id = env.branch.id
+        register_id = env.register.id
+        shift_id = env.shift.id
+
+    settings = Settings(environment=Environment.TEST, s3_auto_provision=True)
+    app = create_app(settings)
+    app.state.database = database
+    app.dependency_overrides[get_settings] = lambda: settings
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        headers = {
+            "X-Business-Id": str(business_id),
+            "X-Development-User-Id": str(user_id),
+        }
+        sale_res = await client.post(
+            "/api/v1/sales",
+            json={
+                "branch_id": str(branch_id),
+                "register_id": str(register_id),
+                "shift_id": str(shift_id),
+                "sale_number": f"V-{uuid4().hex[:8]}",
+                "total_amount": "50.00",
+                "currency": "PEN",
+            },
+            headers={**headers, "Idempotency-Key": f"sale-{uuid4().hex}"},
+        )
+        assert sale_res.status_code == 201
+        sale = sale_res.json()
+
+        pay_res = await client.post(
+            "/api/v1/payments",
+            json={
+                "sale_id": sale["id"],
+                "method": "YAPE",
+                "amount": "50.00",
+                "currency": "PEN",
+            },
+            headers={**headers, "Idempotency-Key": f"pay-{uuid4().hex}"},
+        )
+        assert pay_res.status_code == 201
+        payment = pay_res.json()
+        payment_id = payment["id"]
+
+        intent_res = await client.post(
+            f"/api/v1/payments/{payment_id}/evidence/upload-intent",
+            json={
+                "mime_type": "image/png",
+                "size_bytes": TINY_PNG_SIZE,
+                "capture_source": "CAMERA",
+            },
+            headers=headers,
+        )
+        assert intent_res.status_code == 201
+        intent_data = intent_res.json()
+        staging_key = intent_data["storage_key"]
+        upload_url = intent_data["upload_url"]
+        upload_fields = intent_data["upload_fields"]
+
+        await _upload_to_storage(upload_url, upload_fields, TINY_PNG_BYTES, mime_type="image/png")
+
+        payload = {
+            "storage_key": staging_key,
+            "sha256": TINY_PNG_SHA256,
+            "mime_type": "image/png",
+            "size_bytes": TINY_PNG_SIZE,
+            "evidence_type": "PAYMENT_RECEIPT",
+            "capture_source": "CAMERA",
+            "captured_at": "2026-09-09T20:00:00Z",
+        }
+
+        async def send_finalize(key: str) -> httpx.Response:
+            return await client.post(
+                f"/api/v1/payments/{payment_id}/evidence",
+                json=payload,
+                headers={**headers, "Idempotency-Key": key},
+            )
+
+        res_a, res_b = await asyncio.gather(
+            send_finalize(f"finalize-key-A-{uuid4().hex}"),
+            send_finalize(f"finalize-key-B-{uuid4().hex}"),
+        )
+
+        statuses = {res_a.status_code, res_b.status_code}
+        assert 201 in statuses
+        assert 500 not in statuses
+        assert 409 in statuses
+
+        conflict_res = res_a if res_a.status_code == 409 else res_b
+        assert conflict_res.json()["application_code"] == "evidence_already_finalized"
+
+        success_res = res_a if res_a.status_code == 201 else res_b
+        final_storage_key = success_res.json()["storage_key"]
+
+        async with database.transaction() as session:
+            evidences = (
+                await session.scalars(
+                    select(PaymentEvidenceRecord).where(
+                        PaymentEvidenceRecord.business_id == business_id,
+                        PaymentEvidenceRecord.payment_id == UUID(payment_id),
+                    )
+                )
+            ).all()
+            assert len(evidences) == 1
+            assert evidences[0].storage_key == final_storage_key
+            expected_final_key = staging_key.replace("/staging/", "/evidence/")
+            assert evidences[0].storage_key == expected_final_key

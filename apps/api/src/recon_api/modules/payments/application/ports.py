@@ -44,5 +44,9 @@ class StoragePort(Protocol):
         staging_key: str,
         final_key: str,
     ) -> None:
-        """Atomically copy verified staging object to immutable final key and delete staging."""
+        """Copy staging object to deterministic final key without deleting staging.
+
+        Staging cleanup is deferred to S3 lifecycle policies or background cleanup worker
+        to preserve retry safety if a database transaction fails before commit.
+        """
         ...

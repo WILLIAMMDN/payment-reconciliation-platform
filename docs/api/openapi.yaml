@@ -504,7 +504,7 @@ paths:
       tags:
       - payments
       summary: Create Upload Intent
-      description: Request a presigned PUT URL to upload evidence directly to S3/MinIO.
+      description: Request a presigned POST policy to upload evidence directly to S3/MinIO.
       operationId: create_upload_intent_api_v1_payments__payment_id__evidence_upload_intent_post
       parameters:
       - name: payment_id

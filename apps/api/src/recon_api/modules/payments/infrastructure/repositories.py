@@ -93,3 +93,13 @@ class SqlAlchemyPaymentRepository:
         self._session.add(record)
         await self._session.flush()
         return record.to_entity()
+
+    async def get_evidence_by_storage_key(
+        self, business_id: UUID, storage_key: str
+    ) -> PaymentEvidence | None:
+        statement = select(PaymentEvidenceRecord).where(
+            PaymentEvidenceRecord.business_id == business_id,
+            PaymentEvidenceRecord.storage_key == storage_key,
+        )
+        record = await self._session.scalar(statement)
+        return record.to_entity() if record is not None else None
