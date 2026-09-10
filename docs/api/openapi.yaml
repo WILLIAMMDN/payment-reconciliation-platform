@@ -37,13 +37,67 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReadinessResponse'
+  /api/v1/businesses:
+    post:
+      tags:
+      - businesses
+      summary: Create a business and OWNER membership
+      description: Bootstrap a business without requiring an active X-Business-Id header.
+      operationId: create_business_api_v1_businesses_post
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          title: Idempotency-Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BusinessCreateRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessCreateResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - businesses
+      summary: List the authenticated user's businesses
+      description: List only businesses reached through the authenticated user's memberships.
+      operationId: list_businesses_api_v1_businesses_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserBusinessResponse'
+                title: Response List Businesses Api V1 Businesses Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/businesses/current:
     get:
       tags:
       - businesses
       summary: Current Business
-      description: Return the business already authorized for the current user and
-        request.
+      description: Return active business product context and canonical RBAC capabilities.
       operationId: current_business_api_v1_businesses_current_get
       parameters:
       - name: X-Business-Id
@@ -1479,7 +1533,34 @@ components:
       - calculated_at
       title: CashPositionRead
       description: Derived, recalculable position for an open Shift.
-    CurrentBusinessResponse:
+    BusinessCreateRequest:
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Name
+        operating_mode:
+          $ref: '#/components/schemas/BusinessOperatingMode'
+        currency:
+          type: string
+          const: PEN
+          title: Currency
+        timezone:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Timezone
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - operating_mode
+      - currency
+      - timezone
+      title: BusinessCreateRequest
+      description: Validated onboarding payload for a new business.
+    BusinessCreateResponse:
       properties:
         id:
           type: string
@@ -1494,6 +1575,10 @@ components:
         timezone:
           type: string
           title: Timezone
+        operating_mode:
+          $ref: '#/components/schemas/BusinessOperatingMode'
+        role:
+          $ref: '#/components/schemas/BusinessRole'
         created_at:
           type: string
           format: date-time
@@ -1509,10 +1594,76 @@ components:
       - name
       - currency
       - timezone
+      - operating_mode
+      - role
+      - created_at
+      - updated_at
+      title: BusinessCreateResponse
+      description: Created business plus the authenticated owner's membership role.
+    BusinessOperatingMode:
+      type: string
+      enum:
+      - SOLO
+      - TEAM
+      title: BusinessOperatingMode
+      description: Product operating context, intentionally separate from authorization
+        roles.
+    BusinessRole:
+      type: string
+      enum:
+      - OWNER
+      - ADMIN
+      - WORKER
+      title: BusinessRole
+      description: Initial product roles without an enterprise RBAC hierarchy.
+    CurrentBusinessResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        currency:
+          type: string
+          title: Currency
+        timezone:
+          type: string
+          title: Timezone
+        operating_mode:
+          $ref: '#/components/schemas/BusinessOperatingMode'
+        role:
+          $ref: '#/components/schemas/BusinessRole'
+        permissions:
+          items:
+            $ref: '#/components/schemas/Permission'
+          type: array
+          title: Permissions
+          description: RBAC capabilities for the active membership. Conditional capabilities
+            remain subject to domain invariants for the concrete resource and operation.
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - name
+      - currency
+      - timezone
+      - operating_mode
+      - role
+      - permissions
       - created_at
       - updated_at
       title: CurrentBusinessResponse
-      description: Minimal current business profile.
+      description: Validated active business, membership role, and RBAC capabilities.
     DetectedFieldRead:
       properties:
         value:
@@ -2133,6 +2284,27 @@ components:
       - allocation
       title: PaymentRead
       description: Public Payment with its atomically persisted allocation.
+    Permission:
+      type: string
+      enum:
+      - create_branch
+      - view_branch
+      - create_register
+      - view_register
+      - open_shift
+      - view_shift
+      - create_sale
+      - create_cash_payment
+      - create_digital_payment
+      - create_payment_evidence
+      - review_payment_evidence
+      - create_cash_movement
+      - reverse_cash_movement
+      - declare_observed_cash
+      - close_shift
+      - view_financial_audit
+      title: Permission
+      description: Canonical actions protected by role-based authorization.
     ReadinessResponse:
       properties:
         status:
@@ -2429,6 +2601,36 @@ components:
       - CLOSED
       title: ShiftStatus
       description: Operational lifecycle status of a shift.
+    UserBusinessResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        currency:
+          type: string
+          title: Currency
+        timezone:
+          type: string
+          title: Timezone
+        operating_mode:
+          $ref: '#/components/schemas/BusinessOperatingMode'
+        role:
+          $ref: '#/components/schemas/BusinessRole'
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - name
+      - currency
+      - timezone
+      - operating_mode
+      - role
+      title: UserBusinessResponse
+      description: One business available to the authenticated user after login.
     ValidationError:
       properties:
         loc:

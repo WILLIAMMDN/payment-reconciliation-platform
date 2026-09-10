@@ -12,7 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from recon_api.bootstrap.app_factory import create_app
 from recon_api.core.config.settings import Environment, Settings
 from recon_api.core.database.dependencies import get_database_session
-from recon_api.modules.businesses.domain.enums import BusinessRole
+from recon_api.modules.businesses.domain.enums import BusinessOperatingMode, BusinessRole
+from recon_api.modules.businesses.domain.permissions import AuthorizationPolicy, Permission
 from recon_api.modules.businesses.infrastructure.models import BusinessRecord, MembershipRecord
 from recon_api.modules.businesses.infrastructure.repositories import (
     SqlAlchemyBusinessContextRepository,
@@ -80,6 +81,7 @@ async def test_create_business_uses_peru_defaults(business_session: AsyncSession
     assert business.id is not None
     assert business.currency == "PEN"
     assert business.timezone == "America/Lima"
+    assert business.operating_mode is BusinessOperatingMode.SOLO
     assert business.created_at is not None
     assert business.updated_at is not None
 
@@ -117,12 +119,14 @@ async def test_owner_membership_resolves_business_context(
     assert context.membership.role is BusinessRole.OWNER
 
 
+@pytest.mark.parametrize("role", list(BusinessRole))
 async def test_user_resolves_current_business_through_request_context(
     business_session: AsyncSession,
+    role: BusinessRole,
 ) -> None:
     user, business, _ = await _persist_user_and_business(
         business_session,
-        role=BusinessRole.ADMIN,
+        role=role,
     )
     app = _app_using_session(business_session)
 
@@ -132,6 +136,54 @@ async def test_user_resolves_current_business_through_request_context(
     assert response.status_code == 200
     assert response.json()["id"] == str(business.id)
     assert response.json()["currency"] == "PEN"
+    assert response.json()["operating_mode"] == BusinessOperatingMode.SOLO.value
+    assert response.json()["role"] == role.value
+    assert response.json()["permissions"] == [
+        permission.value for permission in AuthorizationPolicy.permissions_for(role)
+    ]
+    if role is BusinessRole.WORKER:
+        assert Permission.CREATE_BRANCH.value not in response.json()["permissions"]
+        assert Permission.CREATE_REGISTER.value not in response.json()["permissions"]
+        assert Permission.REVERSE_CASH_MOVEMENT.value not in response.json()["permissions"]
+        assert Permission.VIEW_FINANCIAL_AUDIT.value not in response.json()["permissions"]
+
+
+async def test_list_businesses_returns_only_current_user_memberships(
+    business_session: AsyncSession,
+) -> None:
+    user_a, business_a, _ = await _persist_user_and_business(
+        business_session,
+        role=BusinessRole.OWNER,
+    )
+    user_b, business_b, _ = await _persist_user_and_business(
+        business_session,
+        role=BusinessRole.ADMIN,
+    )
+    business_a.operating_mode = BusinessOperatingMode.TEAM
+    await business_session.flush()
+    app = _app_using_session(business_session)
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        response = await client.get(
+            "/api/v1/businesses",
+            headers={"X-Development-User-Id": str(user_a.id)},
+        )
+    await app.state.database.dispose()
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {
+            "id": str(business_a.id),
+            "name": business_a.name,
+            "currency": business_a.currency,
+            "timezone": business_a.timezone,
+            "operating_mode": BusinessOperatingMode.TEAM.value,
+            "role": BusinessRole.OWNER.value,
+        }
+    ]
+    assert str(business_b.id) not in response.text
+    assert str(user_b.id) not in response.text
 
 
 async def test_membership_is_unique_per_business_and_user(

@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from recon_api.core.database.boundary import Database
 from recon_api.modules.branches.infrastructure.models import BranchRecord
 from recon_api.modules.businesses.domain.entities import Business
-from recon_api.modules.businesses.domain.enums import BusinessRole
+from recon_api.modules.businesses.domain.enums import BusinessOperatingMode, BusinessRole
 from recon_api.modules.businesses.infrastructure.models import BusinessRecord, MembershipRecord
 from recon_api.modules.cash_movements.application.use_cases import CreateCashMovement
 from recon_api.modules.cash_movements.domain.enums import CashMovementType
@@ -75,6 +75,7 @@ async def _committed_environment(
             name=business_record.name,
             currency=business_record.currency,
             timezone=business_record.timezone,
+            operating_mode=BusinessOperatingMode.SOLO,
             created_at=business_record.created_at,
             updated_at=business_record.updated_at,
         )

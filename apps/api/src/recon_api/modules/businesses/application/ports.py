@@ -1,5 +1,6 @@
-"""Persistence ports required to resolve a business context."""
+"""Persistence ports required for business context queries."""
 
+from collections.abc import Sequence
 from typing import Protocol
 from uuid import UUID
 
@@ -13,4 +14,8 @@ class BusinessContextRepository(Protocol):
         self, *, user_id: UUID, business_id: UUID
     ) -> BusinessContext | None:
         """Return context only when the exact user/business membership exists."""
+        ...
+
+    async def list_for_user(self, *, user_id: UUID) -> Sequence[BusinessContext]:
+        """Return only businesses for which the user has a membership."""
         ...

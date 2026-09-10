@@ -57,4 +57,21 @@
 - Proveedores/adaptadores
 - Auditoría administrativa
 
+### Experience / role mapping
+
+Mobile-primary:
+- `SOLO` + `OWNER`: flujo operacional completo sin crear un `WORKER` artificial.
+- `TEAM` + `WORKER`: flujo operacional diario de caja según permisos e invariantes.
+
+Mobile + desktop management:
+- `OWNER`: operación y gobierno completo del negocio.
+- `ADMIN`: supervisión, configuración y operación del negocio.
+
+Internal desktop:
+- SaaS Admin pertenece a un boundary separado y futuro.
+
+`operating_mode` (`SOLO` / `TEAM`) describe la experiencia del producto; no es un rol
+ni concede autorización. `SaaS Admin` no es `Business ADMIN`, y `OWNER` tampoco es un
+administrador de plataforma.
+
 Nota: varios elementos son estados de una misma pantalla, no rutas independientes.

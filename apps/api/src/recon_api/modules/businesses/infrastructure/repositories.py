@@ -1,5 +1,6 @@
-"""SQLAlchemy implementation of business context lookup."""
+"""SQLAlchemy implementation of tenant-safe business lookups."""
 
+from collections.abc import Sequence
 from uuid import UUID
 
 from sqlalchemy import select
@@ -32,23 +33,49 @@ class SqlAlchemyBusinessContextRepository:
             return None
 
         business_record, membership_record = row
-        business = Business(
-            id=business_record.id,
-            name=business_record.name,
-            currency=business_record.currency,
-            timezone=business_record.timezone,
-            created_at=business_record.created_at,
-            updated_at=business_record.updated_at,
-        )
-        membership = Membership(
-            id=membership_record.id,
-            business_id=membership_record.business_id,
-            user_id=membership_record.user_id,
-            role=membership_record.role,
-            created_at=membership_record.created_at,
-        )
         return BusinessContext(
             current_user=CurrentUser(id=user_id),
-            current_business=business,
-            membership=membership,
+            current_business=self._to_business(business_record),
+            membership=self._to_membership(membership_record),
+        )
+
+    async def list_for_user(self, *, user_id: UUID) -> Sequence[BusinessContext]:
+        """List only businesses joined through the requesting user's memberships."""
+        statement = (
+            select(BusinessRecord, MembershipRecord)
+            .join(MembershipRecord, MembershipRecord.business_id == BusinessRecord.id)
+            .where(MembershipRecord.user_id == user_id)
+            .order_by(BusinessRecord.name, BusinessRecord.id)
+        )
+        rows = (await self._session.execute(statement)).all()
+        current_user = CurrentUser(id=user_id)
+        return [
+            BusinessContext(
+                current_user=current_user,
+                current_business=self._to_business(business_record),
+                membership=self._to_membership(membership_record),
+            )
+            for business_record, membership_record in rows
+        ]
+
+    @staticmethod
+    def _to_business(record: BusinessRecord) -> Business:
+        return Business(
+            id=record.id,
+            name=record.name,
+            currency=record.currency,
+            timezone=record.timezone,
+            operating_mode=record.operating_mode,
+            created_at=record.created_at,
+            updated_at=record.updated_at,
+        )
+
+    @staticmethod
+    def _to_membership(record: MembershipRecord) -> Membership:
+        return Membership(
+            id=record.id,
+            business_id=record.business_id,
+            user_id=record.user_id,
+            role=record.role,
+            created_at=record.created_at,
         )

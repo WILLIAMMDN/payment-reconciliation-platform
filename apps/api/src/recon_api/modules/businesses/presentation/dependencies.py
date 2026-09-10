@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from recon_api.core.database.dependencies import get_database_session
 from recon_api.modules.businesses.application.resolve_context import ResolveBusinessContext
-from recon_api.modules.businesses.domain.entities import Business, BusinessContext
+from recon_api.modules.businesses.domain.entities import BusinessContext
 from recon_api.modules.businesses.domain.errors import PermissionDeniedError
 from recon_api.modules.businesses.domain.permissions import Permission, has_permission
 from recon_api.modules.businesses.infrastructure.repositories import (
@@ -29,13 +29,6 @@ async def get_business_context(
         current_user=current_user,
         requested_business_id=requested_business_id,
     )
-
-
-async def get_current_business(
-    context: Annotated[BusinessContext, Depends(get_business_context)],
-) -> Business:
-    """Expose the validated current business to protected endpoints."""
-    return context.current_business
 
 
 class RequirePermission:

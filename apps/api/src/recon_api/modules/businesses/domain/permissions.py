@@ -109,6 +109,16 @@ class AuthorizationPolicy:
         allowed = ROLE_PERMISSIONS.get(role, frozenset())
         return permission in allowed
 
+    @staticmethod
+    def permissions_for(role: BusinessRole) -> tuple[Permission, ...]:
+        """Return capabilities in canonical enum declaration order.
+
+        Capabilities marked conditional in the policy remain included. Domain
+        invariants still decide whether a concrete operation may proceed.
+        """
+        allowed = ROLE_PERMISSIONS.get(role, frozenset())
+        return tuple(permission for permission in Permission if permission in allowed)
+
 
 def has_permission(role: BusinessRole, permission: Permission) -> bool:
     """Convenience function to check whether a role has a permission."""

@@ -17,7 +17,7 @@ from sqlalchemy.dialects.postgresql import UUID as PostgreSQLUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from recon_api.core.database.base import Base
-from recon_api.modules.businesses.domain.enums import BusinessRole
+from recon_api.modules.businesses.domain.enums import BusinessOperatingMode, BusinessRole
 
 
 class BusinessRecord(Base):
@@ -27,6 +27,10 @@ class BusinessRecord(Base):
     __table_args__ = (
         CheckConstraint("char_length(btrim(name)) > 0", name="ck_businesses_name_not_blank"),
         CheckConstraint("currency ~ '^[A-Z]{3}$'", name="ck_businesses_currency_iso_format"),
+        CheckConstraint(
+            "operating_mode IN ('SOLO', 'TEAM')",
+            name="ck_businesses_operating_mode",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(PostgreSQLUUID(as_uuid=True), primary_key=True, default=uuid4)
@@ -36,6 +40,12 @@ class BusinessRecord(Base):
     )
     timezone: Mapped[str] = mapped_column(
         String(64), nullable=False, default="America/Lima", server_default="America/Lima"
+    )
+    operating_mode: Mapped[BusinessOperatingMode] = mapped_column(
+        Enum(BusinessOperatingMode, native_enum=False, create_constraint=False, length=8),
+        nullable=False,
+        default=BusinessOperatingMode.SOLO,
+        server_default=BusinessOperatingMode.SOLO.value,
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()

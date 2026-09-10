@@ -1,4 +1,4 @@
-"""Business membership roles."""
+"""Canonical business context enums."""
 
 from enum import StrEnum
 
@@ -9,3 +9,10 @@ class BusinessRole(StrEnum):
     OWNER = "OWNER"
     ADMIN = "ADMIN"
     WORKER = "WORKER"
+
+
+class BusinessOperatingMode(StrEnum):
+    """Product operating context, intentionally separate from authorization roles."""
+
+    SOLO = "SOLO"
+    TEAM = "TEAM"

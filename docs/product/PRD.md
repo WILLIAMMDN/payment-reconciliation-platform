@@ -21,6 +21,9 @@ Una plataforma que registra ventas, recibe evidencia de cobro, identifica el med
 - Dashboard remoto para dueño.
 - Multi-medio y extensible por adaptadores.
 - Confirmación financiera sólo cuando exista fuente autoritativa.
+- El modo operativo (`SOLO` / `TEAM`) guía la experiencia; los permisos dependen del
+  rol de membresía (`OWNER` / `ADMIN` / `WORKER`). La administración SaaS interna es
+  un boundary separado de la administración de cada negocio.
 
 ## No objetivos MVP
 - ERP completo.

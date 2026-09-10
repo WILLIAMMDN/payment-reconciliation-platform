@@ -1,7 +1,10 @@
 # PostgreSQL schema v1 — logical
 
 ## businesses
-id, name, currency, timezone, created_at, updated_at
+id, name, currency, timezone, operating_mode, created_at, updated_at
+
+`operating_mode`: `SOLO` o `TEAM`. Es contexto de producto/UX y no concede permisos;
+la autorización depende exclusivamente del rol de la `Membership` activa.
 
 ## users
 id, created_at
@@ -76,8 +79,14 @@ id, business_id, shift_id, expected_cash, counted_cash, difference_amount, statu
 id, business_id, actor_user_id, entity_type, entity_id, action, before_json JSONB, after_json JSONB, request_id, occurred_at
 
 ## idempotency_keys
-id, business_id, key, request_hash, response_status, response_body JSONB, expires_at
+id, business_id, key, command_name, target_id, request_hash, actor_user_id,
+response_status, response_body JSONB, result_entity_type, result_entity_id,
+created_at, completed_at, expires_at
 UNIQUE(business_id,key)
+
+La creación de Business usa además una clave idempotente única por
+`(actor_user_id,key)` para el comando `CREATE_BUSINESS`, porque todavía no existe un
+Business activo al iniciar el onboarding.
 
 ## outbox_events
 id, business_id, event_type, aggregate_type, aggregate_id, payload JSONB, occurred_at, published_at, attempts

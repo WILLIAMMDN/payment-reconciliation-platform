@@ -13,6 +13,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PostgreSQLUUID
@@ -37,6 +38,13 @@ class IdempotencyKeyRecord(Base):
         ),
         UniqueConstraint("business_id", "key", name="uq_idempotency_keys_business_id_key"),
         Index("ix_idempotency_keys_business_id", "business_id"),
+        Index(
+            "uq_idempotency_keys_create_business_actor_key",
+            "actor_user_id",
+            "key",
+            unique=True,
+            postgresql_where=text("command_name = 'CREATE_BUSINESS'"),
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(PostgreSQLUUID(as_uuid=True), primary_key=True, default=uuid4)
