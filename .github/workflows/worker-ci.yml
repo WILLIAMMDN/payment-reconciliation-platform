@@ -1,0 +1,79 @@
+name: Worker CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  worker-ci:
+    name: Worker Quality Gates
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: recon_db
+          POSTGRES_USER: recon_user
+          POSTGRES_PASSWORD: recon_dev_password_change_me
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U recon_user -d recon_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://recon_user:recon_dev_password_change_me@localhost:5432/recon_db
+      REDIS_URL: redis://localhost:6379/0
+      RUN_WORKER_INTEGRATION_TESTS: 1
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Sync dependencies (locked)
+        run: uv sync --locked --all-packages
+
+      - name: Verify lockfile integrity
+        run: uv lock --check
+
+      - name: Run API migrations
+        run: uv run --package recon-api alembic --config apps/api/alembic.ini upgrade head
+
+      - name: Run Ruff check
+        run: uv run --package recon-worker ruff check apps/worker
+
+      - name: Run Ruff format check
+        run: uv run --package recon-worker ruff format --check apps/worker
+
+      - name: Run mypy typecheck
+        run: uv run --package recon-worker mypy --config-file apps/worker/pyproject.toml apps/worker/src apps/worker/tests
+
+      - name: Run worker tests
+        run: uv run --package recon-worker pytest apps/worker/tests

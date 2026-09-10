@@ -7,7 +7,7 @@ requires-python = ">=3.12"
 dependencies = []
 
 [tool.uv.workspace]
-# Note: apps/worker will be added to members once initialized with its own pyproject.toml (S0-07)
 members = [
     "apps/api",
+    "apps/worker",
 ]
