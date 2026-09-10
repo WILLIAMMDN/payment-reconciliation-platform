@@ -28,6 +28,13 @@ Capacitor para cámara, filesystem/share y empaquetado. Plugin Kotlin propio só
 ## Flujo evidencia
 Cliente → app → presigned upload → S3/MinIO → evento outbox → worker OCR → extracción normalizada → reglas → reconciliation engine → estado/explicación.
 
+En VS02-005, finalización de evidencia, finalización OCR y revisión humana invocan el
+mismo servicio aplicativo de detección básica dentro de su transacción actual. SHA se
+evalúa al finalizar el artefacto; las reglas de campos se evalúan al completar extracción
+y se reevalúan tras `evidence.reviewed`. Un advisory transaction lock por Business más
+la identidad única del par hace converger entregas at-least-once y consumidores
+concurrentes sin polling ni una segunda infraestructura Redis.
+
 ## Integraciones
 PaymentProviderAdapter abstrae Yape/Plin/bancos/importadores/futuras APIs.
 
@@ -36,6 +43,8 @@ PaymentProviderAdapter abstrae Yape/Plin/bancos/importadores/futuras APIs.
 - payment.recorded
 - evidence.uploaded
 - extraction.completed
+- evidence.reviewed
+- payment.possible_duplicate_detected
 - reconciliation.requested
 - anomaly.detected
 - cash_close.completed

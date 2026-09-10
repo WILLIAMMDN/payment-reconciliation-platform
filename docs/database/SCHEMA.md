@@ -63,6 +63,16 @@ Composite foreign keys bind the evidence, extraction, and reviewer membership to
 same Business. `revision > 0`; the effective review is the greatest revision for an
 evidence. OCR `raw_text`, `fields_json`, and `overall_confidence` remain immutable.
 
+## payment_duplicate_candidates
+id, business_id, payment_a_id, payment_b_id, detected_by, signals_json JSONB, status,
+created_at, updated_at
+
+`payment_a_id < payment_b_id`; `UNIQUE(business_id,payment_a_id,payment_b_id)`. Both
+Payment foreign keys are composite with `business_id`, so a pair cannot cross tenants.
+`status` is `ACTIVE` or `SUPERSEDED`; superseding preserves the durable row and its last
+explanatory signal codes. `detected_by` is `AUTOMATIC_BASIC_V1`. No raw OCR, operation
+code, recipient, image, storage credential, or presigned URL is stored.
+
 ## reconciliations
 id, business_id, scope_type, scope_id, status, expected_amount, observed_amount, difference_amount, confidence, rule_version, created_at
 
@@ -76,7 +86,12 @@ id, business_id, shift_id, type, amount, reason, created_by_user_id, occurred_at
 id, business_id, shift_id, expected_cash, counted_cash, difference_amount, status, closed_by_user_id, closed_at
 
 ## audit_events
-id, business_id, actor_user_id, entity_type, entity_id, action, before_json JSONB, after_json JSONB, request_id, occurred_at
+id, business_id, actor_user_id, actor_type, entity_type, entity_id, action, before_json
+JSONB, after_json JSONB, request_id, occurred_at
+
+`actor_type` is `USER` with a non-null `actor_user_id`, or `SYSTEM` with a null
+`actor_user_id`. Automatic duplicate detection uses `SYSTEM` and never impersonates the
+uploader or reviewer.
 
 ## idempotency_keys
 id, business_id, key, command_name, target_id, request_hash, actor_user_id,

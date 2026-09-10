@@ -7,6 +7,10 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from recon_api.core.money import CurrencyCode, ExactNonNegativeMoney
+from recon_api.modules.payments.domain.duplicates import (
+    DuplicateCandidateStatus,
+    DuplicateSignal,
+)
 from recon_api.modules.payments.domain.enums import (
     CaptureSource,
     DuplicateStatus,
@@ -119,3 +123,15 @@ class PaymentEvidenceRead(BaseModel):
     status: EvidenceStatus
     captured_at: datetime
     created_at: datetime
+
+
+class PaymentDuplicateCandidateRead(BaseModel):
+    """Minimal explanation for one durable Payment duplicate candidate."""
+
+    model_config = ConfigDict(frozen=True)
+
+    candidate_id: UUID
+    related_payment_id: UUID
+    signals: list[DuplicateSignal]
+    detected_at: datetime
+    status: DuplicateCandidateStatus

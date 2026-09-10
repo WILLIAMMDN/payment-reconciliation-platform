@@ -1,7 +1,7 @@
 # Evidence, Digital Payment & OCR API Contract — Vertical Slice 02
 
-Status: VS02-001 ingestion contract extended by VS02-002 asynchronous extraction and
-VS02-004 append-only human review.
+Status: VS02-001 ingestion contract extended by VS02-002 asynchronous extraction,
+VS02-004 append-only human review, and VS02-005 conservative duplicate detection.
 
 This contract defines the public HTTP boundary for digital payment recording, evidence upload intent, and evidence finalization. It guarantees that funds confirmation and OCR extraction remain strictly separate from payment and evidence ingestion (**Financial Invariant: Evidence analyzed != funds confirmed**).
 
@@ -41,7 +41,9 @@ Every new digital payment is assigned:
 ```json
 "duplicate_status": "NONE"
 ```
-Vocabulary: `NONE`, `POSSIBLE_DUPLICATE`, `CONFIRMED_DUPLICATE`, `RESOLVED_NOT_DUPLICATE`. Automated duplicate detection logic is deferred to subsequent VS02 slices.
+Vocabulary: `NONE`, `POSSIBLE_DUPLICATE`, `CONFIRMED_DUPLICATE`,
+`RESOLVED_NOT_DUPLICATE`. VS02-005 automatic detection produces at most
+`POSSIBLE_DUPLICATE`; it never confirms a duplicate or funds.
 
 ### 1.4 Single Full Allocation
 
@@ -332,6 +334,24 @@ the same key replays the exact response. A changed payload with that key returns
   `409 evidence_view_not_allowed`. The bucket remains private, and the URL is never
   written to the database, audit log, or outbox.
 
+### 3.9 Read Payment
+
+- **Path**: `GET /api/v1/payments/{payment_id}`
+- **Headers**: `X-Business-Id` (validated membership context)
+- Returns the canonical `PaymentRead`, including current `duplicate_status`, without
+  changing `verification_status`.
+- A missing or cross-Business Payment returns tenant-safe `404 payment_not_found`.
+
+### 3.10 List Duplicate Candidates
+
+- **Path**: `GET /api/v1/payments/{payment_id}/duplicate-candidates`
+- **Headers**: `X-Business-Id` (validated membership context)
+- Returns `candidate_id`, `related_payment_id`, explanatory `signals`, `detected_at`,
+  and candidate `status` (`ACTIVE` or `SUPERSEDED`).
+- A missing or cross-Business Payment returns tenant-safe `404 payment_not_found`.
+- The response never includes raw OCR, full operation codes, recipients, images,
+  storage credentials, or presigned URLs.
+
 ---
 
 ## 4. Storage & Tenant Isolation
@@ -396,3 +416,30 @@ the evidence, extraction, review, and revision identifiers. The minimal outbox p
 contains only `business_id`, `payment_id`, `evidence_id`, `extraction_id`, `review_id`,
 and `revision`. Neither event contains raw OCR text, image bytes, storage credentials,
 or presigned URLs. `Payment.verification_status` remains `RECORDED`.
+
+---
+
+## 8. Conservative Duplicate Detection
+
+The detector uses identical tenant-local final SHA-256 as an independent signal. Field
+rules use the latest `effective_fields_json` review snapshot when one exists and
+otherwise normalized extraction `fields_json`; raw OCR text is never inspected.
+
+Operation-code matching requires the same trimmed/case-normalized non-empty code plus
+equal effective payment method, exact decimal amount, and currency. The fallback is
+eligible only when both operation codes are absent and additionally requires the same
+non-empty recipient and occurred-at timestamps within 90 seconds. Amount alone or
+amount plus method never matches.
+
+One ordered Payment pair has one durable candidate. Reevaluation changes its internal
+status between `ACTIVE` and `SUPERSEDED` without deleting history. At least one active
+candidate can change `Payment.duplicate_status` from `NONE` to `POSSIBLE_DUPLICATE`;
+when none remain, an automatically possible status can return to `NONE`. The detector
+never overwrites `CONFIRMED_DUPLICATE` or `RESOLVED_NOT_DUPLICATE`.
+
+Every `NONE → POSSIBLE_DUPLICATE` transition appends a `SYSTEM` audit event and a
+minimal `payment.possible_duplicate_detected` outbox event containing only Business,
+Payment, candidate, and related Payment identifiers. Candidate, Payment status, audit,
+and outbox mutations commit or roll back atomically. A Business-scoped PostgreSQL
+transaction lock and unique pair constraint make concurrent and repeated deliveries
+converge without duplicate candidates, audit events, or outbox events.

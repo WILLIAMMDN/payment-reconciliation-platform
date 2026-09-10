@@ -74,3 +74,27 @@ NONE
 POSSIBLE_DUPLICATE
 CONFIRMED_DUPLICATE
 RESOLVED_NOT_DUPLICATE
+
+### Basic automatic detection in VS02-005
+
+Automatic rules can move only `NONE → POSSIBLE_DUPLICATE`. They never produce
+`CONFIRMED_DUPLICATE`, `RESOLVED_NOT_DUPLICATE`, or any funds-verification state.
+Those two terminal duplicate states are human decisions and are never overwritten by
+the detector.
+
+One durable candidate represents one ordered Payment pair inside one Business. A
+candidate is `ACTIVE` while at least one conservative rule matches and `SUPERSEDED`
+when later authoritative fields remove every match. Candidate status is internal
+traceability, not a second Payment duplicate decision vocabulary.
+
+The automatic rules are identical tenant-local final evidence SHA-256; or equal
+non-empty trimmed/case-normalized operation code plus equal effective payment method,
+exact amount, and currency; or, only when both operation codes are absent, those same
+three exact fields plus equal non-empty recipient and occurred-at values no more than
+90 seconds apart.
+
+Amount alone and amount plus method never create a candidate. Field rules use the
+latest human-review effective snapshot when present; otherwise they use normalized OCR
+fields. Raw OCR text is never rule input. If no active candidate remains, an automatic
+`POSSIBLE_DUPLICATE` may safely return to `NONE`; manual terminal decisions remain
+untouched. `Payment.verification_status` remains `RECORDED` throughout VS02-005.

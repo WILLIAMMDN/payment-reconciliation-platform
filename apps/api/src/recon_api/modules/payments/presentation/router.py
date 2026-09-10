@@ -21,6 +21,7 @@ from recon_api.modules.extraction.application.queries import EvidenceQueries
 from recon_api.modules.extraction.presentation.schemas import EvidenceExtractionRead
 from recon_api.modules.financial_controls.presentation.dependencies import require_idempotency_key
 from recon_api.modules.payments.application.ports import StoragePort
+from recon_api.modules.payments.application.queries import PaymentQueries
 from recon_api.modules.payments.application.use_cases import (
     CreateEvidenceUploadIntent,
     FinalizePaymentEvidence,
@@ -33,6 +34,7 @@ from recon_api.modules.payments.presentation.schemas import (
     EvidenceUploadIntentRequest,
     EvidenceUploadIntentResponse,
     PaymentCreate,
+    PaymentDuplicateCandidateRead,
     PaymentEvidenceRead,
     PaymentRead,
 )
@@ -112,6 +114,35 @@ async def record_payment(
         currency=payload.currency,
         idempotency_key=idempotency_key,
         request_id=get_request_id(),
+    )
+
+
+@router.get("/{payment_id}", response_model=PaymentRead)
+async def get_payment(
+    payment_id: UUID,
+    context: Annotated[BusinessContext, Depends(get_business_context)],
+    session: Annotated[AsyncSession, Depends(get_database_session)],
+) -> dict[str, object]:
+    """Read one Payment, including its current duplicate status, tenant-safely."""
+    return await PaymentQueries(session).get_payment(
+        business_id=context.current_business.id,
+        payment_id=payment_id,
+    )
+
+
+@router.get(
+    "/{payment_id}/duplicate-candidates",
+    response_model=list[PaymentDuplicateCandidateRead],
+)
+async def list_duplicate_candidates(
+    payment_id: UUID,
+    context: Annotated[BusinessContext, Depends(get_business_context)],
+    session: Annotated[AsyncSession, Depends(get_database_session)],
+) -> list[dict[str, object]]:
+    """List durable duplicate explanations inside the active Business boundary."""
+    return await PaymentQueries(session).list_duplicate_candidates(
+        business_id=context.current_business.id,
+        payment_id=payment_id,
     )
 
 
