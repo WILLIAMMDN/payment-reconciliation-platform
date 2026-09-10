@@ -20,7 +20,9 @@ import { ConnectivityService } from '../../../../core/connectivity/connectivity.
 import {
   ConfidenceLevel,
   OCR_DISCLAIMER_COPY,
+  OCR_LOAD_ERROR_COPY,
   OCR_OFFLINE_COPY,
+  OCR_ORIGINAL_READ_COPY,
   OCR_TIMEOUT_COPY,
   formatConfidence,
   getConfidenceLevel,
@@ -36,6 +38,7 @@ export type OcrCardState =
   | 'failed'
   | 'timeout'
   | 'offline'
+  | 'load-error'
   | 'no-evidence';
 
 @Component({
@@ -73,6 +76,10 @@ export class OcrResultCardComponent implements OnInit {
   readonly disclaimerCopy = OCR_DISCLAIMER_COPY;
   readonly timeoutCopy = OCR_TIMEOUT_COPY;
   readonly offlineCopy = OCR_OFFLINE_COPY;
+  readonly loadErrorCopy = OCR_LOAD_ERROR_COPY;
+  readonly originalReadCopy = OCR_ORIGINAL_READ_COPY;
+
+  readonly isReviewed = computed<boolean>(() => this.evidence()?.status === 'REVIEWED');
 
   readonly overallConfidenceLevel = computed<ConfidenceLevel | null>(() => {
     const ext = this.extraction();
@@ -145,6 +152,8 @@ export class OcrResultCardComponent implements OnInit {
 
       if (!evidenceList || evidenceList.length === 0) {
         // No evidence found yet
+        this.evidence.set(null);
+        this.extraction.set(null);
         this.pollCount++;
         if (this.pollCount >= this.MAX_POLL_ATTEMPTS) {
           this.stopPolling();
@@ -155,10 +164,26 @@ export class OcrResultCardComponent implements OnInit {
         return;
       }
 
-      // Match initial evidence ID if provided, otherwise latest evidence
-      const currentEvidence = this.initialEvidenceId
-        ? evidenceList.find((e) => e.id === this.initialEvidenceId) || evidenceList[evidenceList.length - 1]
-        : evidenceList[evidenceList.length - 1];
+      let currentEvidence: PaymentEvidenceRead | undefined;
+      if (this.initialEvidenceId) {
+        currentEvidence = evidenceList.find((e) => e.id === this.initialEvidenceId);
+        if (!currentEvidence) {
+          // Invariant: authoritatively requested initialEvidenceId is not yet visible in list.
+          // NEVER substitute silently with another evidence from the same payment.
+          this.evidence.set(null);
+          this.extraction.set(null);
+          this.pollCount++;
+          if (this.pollCount >= this.MAX_POLL_ATTEMPTS) {
+            this.stopPolling();
+            this.cardState.set('timeout');
+          } else {
+            this.scheduleNextPoll();
+          }
+          return;
+        }
+      } else {
+        currentEvidence = evidenceList[evidenceList.length - 1];
+      }
 
       this.evidence.set(currentEvidence);
 
@@ -190,14 +215,20 @@ export class OcrResultCardComponent implements OnInit {
         case 'EXTRACTED':
         case 'REVIEWED': {
           this.stopPolling();
-          await this.loadExtraction(currentEvidence.id);
-          this.cardState.set('extracted');
+          const loaded = await this.loadExtraction(currentEvidence.id);
+          if (this.isDestroyed) return;
+          if (loaded && this.extraction()) {
+            this.cardState.set('extracted');
+          } else {
+            this.cardState.set('load-error');
+          }
           break;
         }
 
         case 'FAILED': {
           this.stopPolling();
           await this.loadExtraction(currentEvidence.id);
+          if (this.isDestroyed) return;
           const ext = this.extraction();
           const safeMsg = getSafeExtractionErrorMessage(ext?.error_code);
           this.safeErrorMessage.set(safeMsg);
@@ -229,7 +260,7 @@ export class OcrResultCardComponent implements OnInit {
     }, this.POLL_INTERVAL_MS);
   }
 
-  private async loadExtraction(evidenceId: string): Promise<void> {
+  private async loadExtraction(evidenceId: string): Promise<boolean> {
     try {
       const extractionResult = await this.paymentsRepo.getEvidenceExtraction(
         this.paymentId,
@@ -237,9 +268,14 @@ export class OcrResultCardComponent implements OnInit {
       );
       if (!this.isDestroyed) {
         this.extraction.set(extractionResult);
+        return true;
       }
+      return false;
     } catch {
-      // If extraction read fails or not found, leave extraction as null
+      if (!this.isDestroyed) {
+        this.extraction.set(null);
+      }
+      return false;
     }
   }
 

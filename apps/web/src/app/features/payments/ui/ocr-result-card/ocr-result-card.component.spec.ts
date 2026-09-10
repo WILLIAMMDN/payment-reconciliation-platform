@@ -10,6 +10,7 @@ import {
   FileTextOutline,
   InfoCircleOutline,
   SyncOutline,
+  WarningOutline,
   WifiOutline,
 } from '@ant-design/icons-angular/icons';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -61,6 +62,11 @@ describe('OcrResultCardComponent', () => {
     status: 'FAILED',
   };
 
+  const mockReviewedEvidence: PaymentEvidenceRead = {
+    ...mockUploadedEvidence,
+    status: 'REVIEWED',
+  };
+
   const mockExtractionRead: EvidenceExtractionRead = {
     evidence_id: 'evi-uuid-1',
     status: 'EXTRACTED',
@@ -100,6 +106,7 @@ describe('OcrResultCardComponent', () => {
           FileTextOutline,
           InfoCircleOutline,
           SyncOutline,
+          WarningOutline,
           WifiOutline,
         ]),
         { provide: PaymentsRepository, useValue: paymentsRepoMock },
@@ -371,5 +378,152 @@ describe('OcrResultCardComponent', () => {
     fixture.detectChanges();
 
     expect(component.extraction()).toEqual(mockExtractionRead);
+  });
+
+  it('exact initial evidence identity: initialEvidenceId=A, list returns only B => B never appears as analysis of A', async () => {
+    component.initialEvidenceId = 'evi-uuid-1'; // Requested Evidence A
+    const mockEvidenceB: PaymentEvidenceRead = {
+      ...mockUploadedEvidence,
+      id: 'evi-uuid-B',
+      storage_key: 'business/biz-1/evidence/evi-B.jpg',
+      status: 'EXTRACTED',
+    };
+
+    // listEvidence returns ONLY Evidence B (Evidence A is not yet visible in the list)
+    paymentsRepoMock.listEvidence.mockResolvedValue([mockEvidenceB]);
+
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    // Invariant: B is NEVER substituted for A
+    expect(component.evidence()).toBeNull();
+    expect(component.extraction()).toBeNull();
+    expect(component.cardState()).not.toBe('extracted');
+    expect(paymentsRepoMock.getEvidenceExtraction).not.toHaveBeenCalled();
+
+    const rendered = (fixture.nativeElement as HTMLElement).textContent || '';
+    expect(rendered).not.toContain('evi-uuid-B');
+    expect(rendered).not.toContain('50.00');
+
+    // Subsequent poll: still only B
+    await vi.advanceTimersByTimeAsync(component.POLL_INTERVAL_MS);
+    fixture.detectChanges();
+    expect(component.evidence()).toBeNull();
+    expect(component.extraction()).toBeNull();
+
+    // Next poll: Evidence A finally appears in list along with B
+    paymentsRepoMock.listEvidence.mockResolvedValueOnce([mockEvidenceB, mockExtractedEvidence]);
+    paymentsRepoMock.getEvidenceExtraction.mockResolvedValueOnce(mockExtractionRead);
+
+    await vi.advanceTimersByTimeAsync(component.POLL_INTERVAL_MS);
+    fixture.detectChanges();
+
+    // Now Evidence A is authoritatively matched and loaded
+    expect(component.evidence()?.id).toBe('evi-uuid-1');
+    expect(component.cardState()).toBe('extracted');
+    expect(paymentsRepoMock.getEvidenceExtraction).toHaveBeenCalledWith('pay-uuid-1', 'evi-uuid-1');
+  });
+
+  it('missing initialEvidenceId safely reaches timeout without adopting other evidence', async () => {
+    component.initialEvidenceId = 'evi-uuid-1';
+    const mockEvidenceB: PaymentEvidenceRead = {
+      ...mockUploadedEvidence,
+      id: 'evi-uuid-B',
+      status: 'EXTRACTED',
+    };
+
+    paymentsRepoMock.listEvidence.mockResolvedValue([mockEvidenceB]);
+
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+
+    for (let i = 1; i < component.MAX_POLL_ATTEMPTS; i++) {
+      await vi.advanceTimersByTimeAsync(component.POLL_INTERVAL_MS);
+    }
+    fixture.detectChanges();
+
+    expect(component.cardState()).toBe('timeout');
+    expect(component.evidence()).toBeNull();
+    expect(paymentsRepoMock.getEvidenceExtraction).not.toHaveBeenCalled();
+  });
+
+  it('extraction GET failure does NOT show empty success UI, transitions to load-error state without mutating backend status to FAILED', async () => {
+    paymentsRepoMock.listEvidence.mockResolvedValueOnce([mockExtractedEvidence]);
+    paymentsRepoMock.getEvidenceExtraction.mockRejectedValueOnce(new Error('500 Server Error'));
+
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    expect(component.cardState()).toBe('load-error');
+    // Invariant: evidence backend status is preserved, NOT converted to FAILED
+    expect(component.evidence()?.status).toBe('EXTRACTED');
+    expect(component.extraction()).toBeNull();
+
+    const el = fixture.nativeElement as HTMLElement;
+    // Success section with detected fields MUST NOT be shown
+    expect(el.querySelector('[data-testid="extracted-results-section"]')).toBeNull();
+    expect(el.querySelector('[data-testid="ocr-failed-box"]')).toBeNull();
+
+    // Load error state box is displayed with safe retryable message
+    const loadErrorBox = el.querySelector('[data-testid="ocr-load-error-box"]');
+    expect(loadErrorBox).not.toBeNull();
+    expect(loadErrorBox?.textContent).toContain('El análisis terminó, pero no pudimos cargar el resultado.');
+    expect(loadErrorBox?.textContent).toContain('Volver a intentar');
+
+    // Status pill in header indicates pending result, not success
+    expect(el.querySelector('[data-testid="pill-load-error"]')).not.toBeNull();
+  });
+
+  it('extraction retry: clicking "Volver a intentar" refetches extraction and transitions to extracted on success', async () => {
+    paymentsRepoMock.listEvidence.mockResolvedValueOnce([mockExtractedEvidence]);
+    paymentsRepoMock.getEvidenceExtraction.mockRejectedValueOnce(new Error('Network failure'));
+
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    expect(component.cardState()).toBe('load-error');
+
+    const btnRetry = fixture.nativeElement.querySelector('[data-testid="btn-retry-extraction"]') as HTMLButtonElement;
+    expect(btnRetry).toBeTruthy();
+
+    // Subsequent retry succeeds
+    paymentsRepoMock.listEvidence.mockResolvedValueOnce([mockExtractedEvidence]);
+    paymentsRepoMock.getEvidenceExtraction.mockResolvedValueOnce(mockExtractionRead);
+
+    btnRetry.click();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    expect(component.cardState()).toBe('extracted');
+    expect(component.extraction()).toEqual(mockExtractionRead);
+    expect(fixture.nativeElement.querySelector('[data-testid="extracted-results-section"]')).not.toBeNull();
+  });
+
+  it('REVIEWED semantics: displays "Comprobante revisado" and labels fields as "Lectura OCR original" (never "Resultado revisado")', async () => {
+    paymentsRepoMock.listEvidence.mockResolvedValueOnce([mockReviewedEvidence]);
+    paymentsRepoMock.getEvidenceExtraction.mockResolvedValueOnce(mockExtractionRead);
+
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    expect(component.cardState()).toBe('extracted');
+    expect(component.isReviewed()).toBe(true);
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Comprobante revisado');
+    expect(el.textContent).toContain('Lectura OCR original');
+    expect(el.textContent).not.toContain('Resultado revisado');
+    expect(el.querySelector('[data-testid="reviewed-origin-tag"]')).not.toBeNull();
+
+    // Copy invariants: never show confirmation claims
+    const rendered = el.textContent?.toLowerCase() || '';
+    expect(rendered).not.toContain('pago confirmado');
+    expect(rendered).not.toContain('fondos confirmados');
+    expect(rendered).not.toContain('plin confirmado');
+    expect(rendered).not.toContain('banco verificó');
   });
 });

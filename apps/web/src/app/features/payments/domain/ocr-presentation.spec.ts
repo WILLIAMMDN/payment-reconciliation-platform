@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   EVIDENCE_STATUS_LABELS,
   OCR_DISCLAIMER_COPY,
+  OCR_LOAD_ERROR_COPY,
   OCR_OFFLINE_COPY,
+  OCR_ORIGINAL_READ_COPY,
   OCR_TIMEOUT_COPY,
   formatConfidence,
   getConfidenceLevel,
@@ -99,6 +101,8 @@ describe('OCR Presentation Domain', () => {
         OCR_DISCLAIMER_COPY,
         OCR_TIMEOUT_COPY,
         OCR_OFFLINE_COPY,
+        OCR_LOAD_ERROR_COPY,
+        OCR_ORIGINAL_READ_COPY,
         getSafeExtractionErrorMessage('OCR_NO_TEXT'),
         getSafeExtractionErrorMessage('OCR_TIMEOUT'),
         getSafeExtractionErrorMessage('STORAGE_HASH_MISMATCH'),
@@ -109,7 +113,16 @@ describe('OCR Presentation Domain', () => {
         expect(text.toLowerCase()).not.toContain('fondos confirmados');
         expect(text.toLowerCase()).not.toContain('banco verificado');
         expect(text.toLowerCase()).not.toContain('yape confirmado');
+        expect(text.toLowerCase()).not.toContain('plin confirmado');
+        expect(text.toLowerCase()).not.toContain('banco verificó');
       }
+    });
+
+    it('should have exact copy for load error and original read', () => {
+      expect(OCR_LOAD_ERROR_COPY).toBe(
+        'El análisis terminó, pero no pudimos cargar el resultado.'
+      );
+      expect(OCR_ORIGINAL_READ_COPY).toBe('Lectura OCR original');
     });
 
     it('should have exact disclaimer copy for overall confidence', () => {

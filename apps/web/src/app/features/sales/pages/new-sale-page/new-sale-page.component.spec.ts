@@ -330,7 +330,8 @@ describe('NewSalePageComponent', () => {
 
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Comprobante recibido exitosamente (UPLOADED)');
+    expect(el.textContent).toContain('Comprobante recibido');
+    expect(el.querySelector('[data-testid="evidence-technical-details"]')).not.toBeNull();
   });
 
   it('should render app-ocr-result-card and post-upload tracking section when evidence is uploaded', async () => {

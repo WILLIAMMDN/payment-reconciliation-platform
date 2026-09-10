@@ -675,6 +675,19 @@
   line-height: 1.4;
 }
 
+.evidence-technical-details {
+  margin-top: 4px;
+}
+
+.technical-details-summary {
+  font-size: 12px;
+  font-weight: 600;
+  color: #389e0d;
+  cursor: pointer;
+  padding: 4px 0;
+  user-select: none;
+}
+
 .evidence-metadata-list {
   display: flex;
   flex-wrap: wrap;

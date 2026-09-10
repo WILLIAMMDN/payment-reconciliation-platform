@@ -2,12 +2,18 @@
   <!-- Status Badge & Header -->
   <div class="ocr-header-row">
     <div class="header-status-badge">
-      @if (evidence(); as evi) {
+      @if (cardState() === 'load-error') {
+        <span class="ocr-status-pill pill-warning" role="status" data-testid="pill-load-error">
+          <span nz-icon nzType="warning" class="status-icon" aria-hidden="true"></span>
+          <span>Resultado pendiente de carga</span>
+        </span>
+      } @else if (evidence(); as evi) {
         <span
           class="ocr-status-pill"
           [class.pill-uploaded]="evi.status === 'UPLOADED'"
           [class.pill-processing]="evi.status === 'PROCESSING'"
-          [class.pill-extracted]="evi.status === 'EXTRACTED' || evi.status === 'REVIEWED'"
+          [class.pill-extracted]="evi.status === 'EXTRACTED'"
+          [class.pill-reviewed]="evi.status === 'REVIEWED'"
           [class.pill-failed]="evi.status === 'FAILED'"
           role="status"
           aria-live="polite"
@@ -91,8 +97,19 @@
   @if (cardState() === 'extracted') {
     <div class="extracted-results-wrapper" data-testid="extracted-results-section">
       <div class="section-title-row">
-        <h4 class="section-title">Datos detectados</h4>
-        <span class="section-note">Valores extraídos automáticamente por el motor OCR</span>
+        <div class="title-with-tag">
+          <h4 class="section-title">Datos detectados</h4>
+          @if (isReviewed()) {
+            <span class="ocr-origin-tag" data-testid="reviewed-origin-tag">{{ originalReadCopy }}</span>
+          }
+        </div>
+        <span class="section-note" data-testid="extraction-section-note">
+          @if (isReviewed()) {
+            {{ originalReadCopy }}
+          } @else {
+            Valores extraídos automáticamente por el motor OCR
+          }
+        </span>
       </div>
 
       <!-- Detected Fields List -->
@@ -254,6 +271,30 @@
         >
           <span nz-icon nzType="sync" aria-hidden="true"></span>
           <span>Reintentar consulta</span>
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- State 7: Load Error (Analysis finished on server, but extraction read failed/404) -->
+  @if (cardState() === 'load-error') {
+    <div class="ocr-state-box state-load-error" role="status" data-testid="ocr-load-error-box">
+      <div class="state-icon-col">
+        <span nz-icon nzType="warning" class="box-icon text-warning" aria-hidden="true"></span>
+      </div>
+      <div class="state-body-col">
+        <h4 class="state-title">{{ loadErrorCopy }}</h4>
+        <p class="state-desc">
+          No pudimos consultar los datos extraídos en este momento. La evidencia mantiene su estado en el servidor.
+        </p>
+        <button
+          type="button"
+          class="btn-refresh-state"
+          (click)="retryOrRefresh()"
+          data-testid="btn-retry-extraction"
+        >
+          <span nz-icon nzType="sync" aria-hidden="true"></span>
+          <span>Volver a intentar</span>
         </button>
       </div>
     </div>

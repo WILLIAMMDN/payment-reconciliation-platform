@@ -73,3 +73,8 @@ export const OCR_TIMEOUT_COPY = 'No terminó de analizarse todavía.';
 
 export const OCR_OFFLINE_COPY =
   'Sin conexión. Volveremos a consultar el análisis cuando tengas conexión.';
+
+export const OCR_LOAD_ERROR_COPY =
+  'El análisis terminó, pero no pudimos cargar el resultado.';
+
+export const OCR_ORIGINAL_READ_COPY = 'Lectura OCR original';
