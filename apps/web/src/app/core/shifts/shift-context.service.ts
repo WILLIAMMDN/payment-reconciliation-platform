@@ -100,4 +100,14 @@ export class ShiftContextService {
       this.currentShift.set(null);
     }
   }
+
+  /**
+   * Reset tenant-scoped shift data when switching business contexts.
+   */
+  reset(): void {
+    this.currentShift.set(null);
+    this.error.set(null);
+    this.isLoading.set(false);
+  }
 }
+

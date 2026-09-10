@@ -2,7 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideNzIcons } from 'ng-zorro-antd/icon';
-import { of, throwError, Subject } from 'rxjs';
+import { of } from 'rxjs';
+import { signal } from '@angular/core';
 import {
   DashboardOutline,
   MenuOutline,
@@ -17,34 +18,103 @@ import {
   WifiOutline,
   CloudSyncOutline,
   ReloadOutline,
+  PlusOutline,
+  CheckOutline,
+  PlusCircleOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { ShellComponent } from './shell.component';
 import { BusinessContextService } from '../../core/business/business-context.service';
-import { CurrentBusiness } from '../../core/business/current-business.model';
+import {
+  BusinessOperatingMode,
+  BusinessRole,
+  CurrentBusiness,
+  Permission,
+  UserBusiness,
+} from '../../core/business/current-business.model';
 import { ConnectivityService } from '../../core/connectivity/connectivity.service';
 import { PwaUpdateService } from '../../core/pwa/pwa-update.service';
+import { BootstrapStatus } from '../../core/business/active-business-state.service';
 
 describe('ShellComponent', () => {
   let component: ShellComponent;
   let fixture: ComponentFixture<ShellComponent>;
-  let mockBusinessService: { getCurrentBusiness: ReturnType<typeof vi.fn> };
   let connectivityService: ConnectivityService;
   let pwaUpdateService: PwaUpdateService;
 
-  const defaultBusiness: CurrentBusiness = {
-    id: '00000000-0000-0000-0000-000000000001',
+  // Reactive signals for mock business context
+  const mockBootstrapStatus = signal<BootstrapStatus>('ready');
+  const mockActiveBusiness = signal<CurrentBusiness | null>(null);
+  const mockActiveBusinessId = signal<string | null>('biz-1');
+  const mockBusinessDisplayName = signal<string>('Bodega San José');
+  const mockRole = signal<BusinessRole | null>('OWNER');
+  const mockOperatingMode = signal<BusinessOperatingMode | null>('SOLO');
+  const mockIsSoloMode = signal<boolean>(true);
+  const mockIsTeamMode = signal<boolean>(false);
+  const mockErrorMessage = signal<string | null>(null);
+  const mockAvailableBusinesses = signal<readonly UserBusiness[]>([]);
+  const mockPermissions = signal<readonly Permission[]>([]);
+
+  const mockBusinessService = {
+    bootstrapStatus: mockBootstrapStatus,
+    activeBusiness: mockActiveBusiness,
+    activeBusinessId: mockActiveBusinessId,
+    businessDisplayName: mockBusinessDisplayName,
+    role: mockRole,
+    operatingMode: mockOperatingMode,
+    isSoloMode: mockIsSoloMode,
+    isTeamMode: mockIsTeamMode,
+    errorMessage: mockErrorMessage,
+    availableBusinesses: mockAvailableBusinesses,
+    permissions: mockPermissions,
+    hasPermission: vi.fn((p: Permission) => mockPermissions().includes(p)),
+    bootstrap: vi.fn().mockReturnValue(of(null)),
+    openBusinessSelector: vi.fn(),
+    startOnboarding: vi.fn(),
+  };
+
+  const defaultOwnerBusiness: CurrentBusiness = {
+    id: 'biz-1',
     name: 'Bodega San José',
     currency: 'PEN',
     timezone: 'America/Lima',
-    createdAt: '2026-09-04T01:04:07Z',
-    updatedAt: '2026-09-04T01:04:07Z',
+    operating_mode: 'SOLO',
+    role: 'OWNER',
+    permissions: [
+      'create_branch',
+      'view_branch',
+      'create_register',
+      'view_register',
+      'open_shift',
+      'view_shift',
+      'create_sale',
+      'create_cash_payment',
+      'create_digital_payment',
+      'create_payment_evidence',
+      'review_payment_evidence',
+      'create_cash_movement',
+      'reverse_cash_movement',
+      'declare_observed_cash',
+      'close_shift',
+      'view_financial_audit',
+    ],
+    created_at: '2026-09-04T01:04:07Z',
+    updated_at: '2026-09-04T01:04:07Z',
   };
 
   beforeEach(async () => {
-    mockBusinessService = {
-      getCurrentBusiness: vi.fn().mockReturnValue(of(defaultBusiness)),
-    };
+    // Reset signals to default ready OWNER state
+    mockBootstrapStatus.set('ready');
+    mockActiveBusiness.set(defaultOwnerBusiness);
+    mockActiveBusinessId.set('biz-1');
+    mockBusinessDisplayName.set('Bodega San José');
+    mockRole.set('OWNER');
+    mockOperatingMode.set('SOLO');
+    mockIsSoloMode.set(true);
+    mockIsTeamMode.set(false);
+    mockErrorMessage.set(null);
+    mockAvailableBusinesses.set([]);
+    mockPermissions.set(defaultOwnerBusiness.permissions);
 
     await TestBed.configureTestingModule({
       imports: [ShellComponent],
@@ -65,12 +135,16 @@ describe('ShellComponent', () => {
           WifiOutline,
           CloudSyncOutline,
           ReloadOutline,
+          PlusOutline,
+          CheckOutline,
+          PlusCircleOutline,
         ]),
         { provide: BusinessContextService, useValue: mockBusinessService },
       ],
     }).compileComponents();
 
     connectivityService = TestBed.inject(ConnectivityService);
+    connectivityService.setMockOnline(true);
     pwaUpdateService = TestBed.inject(PwaUpdateService);
 
     fixture = TestBed.createComponent(ShellComponent);
@@ -82,73 +156,168 @@ describe('ShellComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should render semantic landmarks: header, aside, and main', () => {
-    const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('header.app-header')).not.toBeNull();
-    expect(el.querySelector('aside.desktop-sidebar')).not.toBeNull();
-    expect(el.querySelector('main#main-content')).not.toBeNull();
-  });
-
-  it('should render skip-to-content accessibility link', () => {
-    const el = fixture.nativeElement as HTMLElement;
-    const skipLink = el.querySelector('a.skip-link');
-    expect(skipLink).not.toBeNull();
-    expect(skipLink?.getAttribute('href')).toBe('#main-content');
-  });
-
-  it('should toggle mobile menu and update aria-expanded', () => {
-    expect(component.isMobileMenuOpen()).toBe(false);
-
-    component.toggleMobileMenu();
-    fixture.detectChanges();
-    expect(component.isMobileMenuOpen()).toBe(true);
-
-    const toggleBtn = fixture.nativeElement.querySelector('.mobile-toggle-btn') as HTMLElement;
-    expect(toggleBtn.getAttribute('aria-expanded')).toBe('true');
-
-    component.closeMobileMenu();
-    fixture.detectChanges();
-    expect(component.isMobileMenuOpen()).toBe(false);
-    expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
-  });
-
-  it('should close mobile menu on escape key press', () => {
-    component.toggleMobileMenu();
-    expect(component.isMobileMenuOpen()).toBe(true);
-
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    expect(component.isMobileMenuOpen()).toBe(false);
-  });
-
-  describe('Business Context Display', () => {
-    it('should display "Cargando negocio…" while loading', () => {
-      const pendingSubject = new Subject<CurrentBusiness>();
-      mockBusinessService.getCurrentBusiness.mockReturnValue(pendingSubject.asObservable());
-
-      component.loadBusinessContext();
+  describe('Bootstrap Loading & Error States', () => {
+    it('should display loading state without flashing wrong navigation when bootstrapStatus is loading', () => {
+      mockBootstrapStatus.set('loading');
+      mockBusinessDisplayName.set('Cargando negocio…');
       fixture.detectChanges();
 
-      expect(component.businessDisplayName()).toBe('Cargando negocio…');
       const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('[data-testid="shell-loading"]')).not.toBeNull();
       expect(el.querySelector('[data-testid="business-name"]')?.textContent?.trim()).toBe('Cargando negocio…');
+      expect(el.querySelector('[data-testid="shell-ready"]')).toBeNull();
     });
 
-    it('should render the real business name on successful load', () => {
-      expect(component.businessDisplayName()).toBe('Bodega San José');
+    it('should display error card with retry when bootstrapStatus is error', () => {
+      mockBootstrapStatus.set('error');
+      mockErrorMessage.set('Error al conectar con el servidor');
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('[data-testid="shell-error"]')).not.toBeNull();
+      expect(el.querySelector('[data-testid="business-name"]')?.textContent?.trim()).toBe('Mi Negocio');
+      expect(el.querySelector('.error-dialog-msg')?.textContent).toContain('Error al conectar con el servidor');
+
+      const retryBtn = el.querySelector('[data-testid="btn-retry-bootstrap"]') as HTMLButtonElement;
+      expect(retryBtn).not.toBeNull();
+      retryBtn.click();
+      expect(mockBusinessService.bootstrap).toHaveBeenCalled();
+    });
+
+    it('should render onboarding component when bootstrapStatus is onboarding', () => {
+      mockBootstrapStatus.set('onboarding');
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('app-business-onboarding')).not.toBeNull();
+      expect(el.querySelector('[data-testid="shell-ready"]')).toBeNull();
+    });
+
+    it('should render business selector when bootstrapStatus is selection', () => {
+      mockBootstrapStatus.set('selection');
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('app-business-selector')).not.toBeNull();
+      expect(el.querySelector('[data-testid="shell-ready"]')).toBeNull();
+    });
+  });
+
+  describe('Ready State & Accessibility Landmarks', () => {
+    it('should render semantic landmarks: header, aside, main, skip link and mobile bottom nav', () => {
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('header.app-header')).not.toBeNull();
+      expect(el.querySelector('aside.desktop-sidebar')).not.toBeNull();
+      expect(el.querySelector('main#main-content')).not.toBeNull();
+      expect(el.querySelector('nav[data-testid="mobile-bottom-nav"]')).not.toBeNull();
+
+      const skipLink = el.querySelector('a.skip-link');
+      expect(skipLink).not.toBeNull();
+      expect(skipLink?.getAttribute('href')).toBe('#main-content');
+    });
+
+    it('should display the business display name and active badge in header', () => {
       const el = fixture.nativeElement as HTMLElement;
       expect(el.querySelector('[data-testid="business-name"]')?.textContent?.trim()).toBe('Bodega San José');
       expect(el.querySelector('[data-testid="sidebar-business-name"]')?.textContent?.trim()).toBe('Bodega San José');
     });
 
-    it('should render neutral fallback "Mi Negocio" when business service fails', () => {
-      mockBusinessService.getCurrentBusiness.mockReturnValue(throwError(() => new Error('Forbidden')));
+    it('should render mobile bottom navigation with thumb CTA for Nueva venta', () => {
+      const el = fixture.nativeElement as HTMLElement;
+      const bottomNav = el.querySelector('[data-testid="mobile-bottom-nav"]');
+      expect(bottomNav).not.toBeNull();
 
-      component.loadBusinessContext();
+      expect(el.querySelector('[data-testid="bottom-nav-inicio"]')).not.toBeNull();
+      const nuevaVentaBtn = el.querySelector('[data-testid="bottom-nav-nueva-venta"]');
+      expect(nuevaVentaBtn).not.toBeNull();
+      expect(nuevaVentaBtn?.querySelector('.thumb-cta-button')).not.toBeNull();
+      expect(el.querySelector('[data-testid="bottom-nav-caja"]')).not.toBeNull();
+      expect(el.querySelector('[data-testid="bottom-nav-mas"]')).not.toBeNull();
+    });
+
+    it('should toggle mobile drawer when "Más" is clicked and close on escape key', () => {
+      expect(component.isMobileDrawerOpen()).toBe(false);
+
+      component.toggleMobileDrawer();
+      fixture.detectChanges();
+      expect(component.isMobileDrawerOpen()).toBe(true);
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      fixture.detectChanges();
+      expect(component.isMobileDrawerOpen()).toBe(false);
+    });
+  });
+
+  describe('Role-Aware Navigation & Capability Enforcement', () => {
+    it('SOLO OWNER: renders Solo and Dueño badges and provides access to operational routes and reports', () => {
+      mockOperatingMode.set('SOLO');
+      mockRole.set('OWNER');
       fixture.detectChanges();
 
-      expect(component.businessDisplayName()).toBe('Mi Negocio');
-      const el = fixture.nativeElement as HTMLElement;
-      expect(el.querySelector('[data-testid="business-name"]')?.textContent?.trim()).toBe('Mi Negocio');
+      expect(component.roleBadgeText()).toBe('Dueño');
+      expect(component.modeBadgeText()).toBe('Solo');
+      expect(component.canViewReports()).toBe(true);
+
+      const navLabels = component.desktopNavItems().map((i) => i.label);
+      expect(navLabels).toContain('Inicio');
+      expect(navLabels).toContain('Nueva venta');
+      expect(navLabels).toContain('Ventas');
+      expect(navLabels).toContain('Pagos');
+      expect(navLabels).toContain('Caja');
+      expect(navLabels).toContain('Reportes');
+    });
+
+    it('TEAM WORKER: hides management/reports navigation but preserves daily operational capabilities', () => {
+      mockOperatingMode.set('TEAM');
+      mockRole.set('WORKER');
+      // Worker lacks view_financial_audit per canonical RBAC matrix
+      mockPermissions.set([
+        'view_branch',
+        'view_register',
+        'open_shift',
+        'view_shift',
+        'create_sale',
+        'create_cash_payment',
+        'create_digital_payment',
+        'create_payment_evidence',
+        'review_payment_evidence',
+        'create_cash_movement',
+        'declare_observed_cash',
+        'close_shift',
+      ]);
+      fixture.detectChanges();
+
+      expect(component.roleBadgeText()).toBe('Cajero');
+      expect(component.modeBadgeText()).toBe('Equipo');
+
+      // Capabilities
+      expect(component.canCreateSale()).toBe(true);
+      expect(component.canOperateCash()).toBe(true);
+      expect(component.canCloseShift()).toBe(true);
+      expect(component.canViewReports()).toBe(false);
+
+      // Reportes must NOT be present in desktop sidebar for WORKER
+      const navLabels = component.desktopNavItems().map((i) => i.label);
+      expect(navLabels).not.toContain('Reportes');
+      expect(navLabels).toContain('Inicio');
+      expect(navLabels).toContain('Nueva venta');
+      expect(navLabels).toContain('Ventas');
+      expect(navLabels).toContain('Pagos');
+      expect(navLabels).toContain('Caja');
+    });
+
+    it('TEAM ADMIN: retains operational access and includes Reportes management navigation', () => {
+      mockOperatingMode.set('TEAM');
+      mockRole.set('ADMIN');
+      mockPermissions.set(defaultOwnerBusiness.permissions);
+      fixture.detectChanges();
+
+      expect(component.roleBadgeText()).toBe('Admin');
+      expect(component.modeBadgeText()).toBe('Equipo');
+      expect(component.canViewReports()).toBe(true);
+
+      const navLabels = component.desktopNavItems().map((i) => i.label);
+      expect(navLabels).toContain('Reportes');
     });
   });
 

@@ -4,10 +4,12 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { businessContextInterceptor } from './business-context.interceptor';
 import { APP_CONFIG, AppConfig } from '../config/app-config.token';
+import { ActiveBusinessState } from '../business/active-business-state.service';
 
 describe('businessContextInterceptor', () => {
   let http: HttpClient;
   let httpMock: HttpTestingController;
+  let activeState: ActiveBusinessState;
 
   const mockConfig: AppConfig = {
     appName: 'Test App',
@@ -24,6 +26,7 @@ describe('businessContextInterceptor', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       providers: [
+        ActiveBusinessState,
         provideHttpClient(withInterceptors([businessContextInterceptor])),
         provideHttpClientTesting(),
         { provide: APP_CONFIG, useValue: mockConfig },
@@ -32,22 +35,58 @@ describe('businessContextInterceptor', () => {
 
     http = TestBed.inject(HttpClient);
     httpMock = TestBed.inject(HttpTestingController);
+    activeState = TestBed.inject(ActiveBusinessState);
   });
 
   afterEach(() => {
     httpMock.verify();
   });
 
-  it('should attach X-Business-Id and X-Development-User-Id to internal API requests', () => {
-    http.get('/api/v1/businesses/current').subscribe();
+  it('should NOT attach X-Business-Id to bootstrap POST /api/v1/businesses', () => {
+    activeState.setActiveBusinessId('active-biz-123');
 
-    const req = httpMock.expectOne('/api/v1/businesses/current');
-    expect(req.request.headers.get('X-Business-Id')).toBe('00000000-0000-0000-0000-000000000001');
+    http.post('/api/v1/businesses', { name: 'Test' }).subscribe();
+
+    const req = httpMock.expectOne('/api/v1/businesses');
+    expect(req.request.headers.has('X-Business-Id')).toBe(false);
     expect(req.request.headers.get('X-Development-User-Id')).toBe('00000000-0000-0000-0000-000000000002');
     req.flush({});
   });
 
+  it('should NOT attach X-Business-Id to bootstrap GET /api/v1/businesses', () => {
+    activeState.setActiveBusinessId('active-biz-123');
+
+    http.get('/api/v1/businesses').subscribe();
+
+    const req = httpMock.expectOne('/api/v1/businesses');
+    expect(req.request.headers.has('X-Business-Id')).toBe(false);
+    expect(req.request.headers.get('X-Development-User-Id')).toBe('00000000-0000-0000-0000-000000000002');
+    req.flush([]);
+  });
+
+  it('should attach active business ID from ActiveBusinessState to tenant endpoints', () => {
+    activeState.setActiveBusinessId('active-biz-456');
+
+    http.get('/api/v1/businesses/current').subscribe();
+
+    const req = httpMock.expectOne('/api/v1/businesses/current');
+    expect(req.request.headers.get('X-Business-Id')).toBe('active-biz-456');
+    expect(req.request.headers.get('X-Development-User-Id')).toBe('00000000-0000-0000-0000-000000000002');
+    req.flush({});
+  });
+
+  it('should fallback to devContext.defaultBusinessId when no active business is set', () => {
+    activeState.setActiveBusinessId(null);
+
+    http.get('/api/v1/businesses/current').subscribe();
+
+    const req = httpMock.expectOne('/api/v1/businesses/current');
+    expect(req.request.headers.get('X-Business-Id')).toBe('00000000-0000-0000-0000-000000000001');
+    req.flush({});
+  });
+
   it('should preserve caller-provided X-Business-Id and not overwrite it', () => {
+    activeState.setActiveBusinessId('active-biz-456');
     const customBusinessId = '11111111-2222-3333-4444-555555555555';
     const headers = new HttpHeaders().set('X-Business-Id', customBusinessId);
 
@@ -55,14 +94,15 @@ describe('businessContextInterceptor', () => {
 
     const req = httpMock.expectOne('/api/v1/businesses/current');
     expect(req.request.headers.get('X-Business-Id')).toBe(customBusinessId);
-    expect(req.request.headers.get('X-Development-User-Id')).toBe('00000000-0000-0000-0000-000000000002');
     req.flush({});
   });
 
-  it('should not attach development headers to external non-API requests', () => {
-    http.get('https://example.com/api/data').subscribe();
+  it('should not attach tenant headers to external URLs (e.g. MinIO/S3)', () => {
+    activeState.setActiveBusinessId('active-biz-456');
 
-    const req = httpMock.expectOne('https://example.com/api/data');
+    http.put('http://localhost:9000/recon-bucket/file.jpg', {}).subscribe();
+
+    const req = httpMock.expectOne('http://localhost:9000/recon-bucket/file.jpg');
     expect(req.request.headers.has('X-Business-Id')).toBe(false);
     expect(req.request.headers.has('X-Development-User-Id')).toBe(false);
     req.flush({});

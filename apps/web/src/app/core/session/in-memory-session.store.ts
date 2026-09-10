@@ -353,4 +353,17 @@ export class InMemorySessionStore {
     this.activeClose.set(closeRecord);
     return closeRecord;
   }
+
+  /**
+   * Reset all tenant-scoped sales, payments, movements and closes when switching business.
+   * INVARIANT: No financial data leaks across business boundaries.
+   */
+  clearTenantData(): void {
+    this.sales.set([]);
+    this.payments.set([]);
+    this.cashMovements.set([]);
+    this.activeClose.set(null);
+    this.initialCashMinor.set(15000);
+  }
 }
+
