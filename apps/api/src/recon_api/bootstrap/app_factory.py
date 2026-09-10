@@ -17,6 +17,7 @@ from recon_api.modules.closing.presentation.router import router as closing_rout
 from recon_api.modules.identity_access.infrastructure.development_identity import (
     DevelopmentIdentityProvider,
 )
+from recon_api.modules.payments.presentation.review_router import router as evidence_review_router
 from recon_api.modules.payments.presentation.router import router as payments_router
 from recon_api.modules.platform.presentation.router import router as platform_router
 from recon_api.modules.registers.presentation.router import router as registers_router
@@ -67,6 +68,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(shifts_router, prefix=resolved_settings.api_prefix)
     app.include_router(sales_router, prefix=resolved_settings.api_prefix)
     app.include_router(payments_router, prefix=resolved_settings.api_prefix)
+    app.include_router(evidence_review_router, prefix=resolved_settings.api_prefix)
     app.include_router(cash_movements_router, prefix=resolved_settings.api_prefix)
     app.include_router(closing_router, prefix=resolved_settings.api_prefix)
 

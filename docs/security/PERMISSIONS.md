@@ -1,6 +1,6 @@
 # Canonical Permission Matrix & Access Control Specification
 
-Status: Frozen by **AUTHZ-001** for MVP operations and future financial slices (`FIN-001`, `FIN-002`).
+Status: Frozen by **AUTHZ-001** and extended by **VS02-004** for human evidence review.
 
 This document defines the formal authorization policy, role definitions, permission matrix, operational enforcement, and denial semantics for the platform.
 
@@ -49,6 +49,7 @@ Allowed values:
 | `create_cash_payment` | `ALLOW` | `ALLOW` | `ALLOW` | Receiving physical cash and recording payment tender is performed at the point of sale. |
 | `create_digital_payment` | `ALLOW` | `ALLOW` | `ALLOW` | Recording digital payment declarations (Yape, Plin, Bank Transfer) is a routine point-of-sale operation. |
 | `create_payment_evidence` | `ALLOW` | `ALLOW` | `ALLOW` | Capturing and uploading evidence receipts for payments is a routine point-of-sale operation. |
+| `review_payment_evidence` | `ALLOW` | `ALLOW` | `ALLOW` | Inspecting and correcting OCR output is operationally required; access remains constrained to the validated Business and tenant-safe Payment/Evidence lookup. |
 | `create_cash_movement` | `ALLOW` | `ALLOW` | `CONDITIONAL` | **Condition**: In *"Tengo equipo"*, allowed only for routine movements (`CASH_IN`, `PAYOUT`, `CASH_DROP`) on an active shift operated by the worker, with a mandatory reason. `REVERSAL` is strictly prohibited under this action. Owners/Admins may record movements on any open shift in the business. |
 | `reverse_cash_movement` | `ALLOW` | `ALLOW` | `DENY` | Reversals negate previous cash movements. Separation of duties requires supervisor (`ADMIN`) or `OWNER` authorization to prevent drawer fraud. |
 | `declare_observed_cash` | `ALLOW` | `ALLOW` | `CONDITIONAL` | **Condition**: In *"Tengo equipo"*, workers declare physical cash count only for the shift they operated upon closing. Owners and Admins can declare observed cash for any shift. |
@@ -116,7 +117,7 @@ Request
 Authorization is centralized and decoupled from router handlers:
 
 1. **Domain Permission Enum** (`recon_api.modules.businesses.domain.permissions.Permission`):
-   Codifies all 13 canonical operational and financial permissions.
+   Codifies the canonical operational and financial permissions.
 2. **Policy Evaluator** (`recon_api.modules.businesses.domain.permissions.AuthorizationPolicy`):
    Contains the canonical `ROLE_PERMISSIONS` dictionary and `has_permission(role, permission)` logic.
 3. **Reusable FastAPI Dependency** (`recon_api.modules.businesses.presentation.dependencies.RequirePermission`):

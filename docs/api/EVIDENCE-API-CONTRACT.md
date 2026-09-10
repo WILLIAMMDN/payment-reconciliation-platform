@@ -1,6 +1,7 @@
 # Evidence, Digital Payment & OCR API Contract — Vertical Slice 02
 
-Status: VS02-001 ingestion contract extended by VS02-002 asynchronous extraction.
+Status: VS02-001 ingestion contract extended by VS02-002 asynchronous extraction and
+VS02-004 append-only human review.
 
 This contract defines the public HTTP boundary for digital payment recording, evidence upload intent, and evidence finalization. It guarantees that funds confirmation and OCR extraction remain strictly separate from payment and evidence ingestion (**Financial Invariant: Evidence analyzed != funds confirmed**).
 
@@ -236,7 +237,8 @@ Angular (Web Client)              FastAPI (recon-api)                  MinIO / S
 - **Headers**: `X-Business-Id` (validated membership context)
 - Returns evidence belonging to the Payment and active Business, ordered by creation.
 - A missing or cross-Business Payment returns `404 payment_not_found` without an existence leak.
-- Evidence status follows `UPLOADED → PROCESSING → EXTRACTED | FAILED` in this slice.
+- Evidence status follows `UPLOADED → PROCESSING → EXTRACTED | FAILED`; a valid human
+  review transitions eligible terminal evidence to `REVIEWED`.
 
 ### 3.5 Read Normalized Extraction
 
@@ -250,6 +252,85 @@ Angular (Web Client)              FastAPI (recon-api)                  MinIO / S
   `recipient`, and `occurred_at`. A detected field is `{value, confidence}`; an
   undetected field is `null`. Monetary values are exact decimal strings.
 - Raw OCR text, object credentials, and presigned write URLs are never returned.
+
+### 3.6 Append Human Evidence Review
+
+- **Path**: `POST /api/v1/payments/{payment_id}/evidence/{evidence_id}/reviews`
+- **Headers**: `X-Business-Id`, `Idempotency-Key`
+- **Authorization**: `review_payment_evidence` through the validated `BusinessContext`
+- **Eligibility**: evidence is `EXTRACTED`, or its terminal extraction failed only for
+  `OCR_NO_TEXT`, `OCR_TIMEOUT`, `OCR_ENGINE_ERROR`, or `OCR_ENGINE_UNAVAILABLE`.
+  Integrity failures return `409 evidence_review_not_allowed`.
+- **Request**:
+
+```json
+{
+  "corrections": {
+    "amount": "50.00",
+    "recipient": null
+  },
+  "reason": "Amount and recipient checked against the receipt"
+}
+```
+
+`corrections` is partial and accepts only `payment_method`, `amount`, `currency`,
+`operation_code`, `recipient`, and `occurred_at`. An absent key preserves the prior
+effective value; a present `null` explicitly clears it. `amount` is an exact string
+matching `^[0-9]+\.[0-9]{2}$`; `payment_method` is `YAPE`, `PLIN`,
+`BANK_TRANSFER`, or null; `currency` is `PEN` or null. `CASH`, floats, unknown keys,
+HTML markup, control characters, and overlong text fields are rejected.
+
+- **Response**: `201 EvidenceReviewRead`
+
+```json
+{
+  "review_id": "018f01b5-fccc-780a-80ba-45bb21b758d2",
+  "evidence_id": "018f01b5-fbbb-780a-80ba-45bb21b758d1",
+  "extraction_id": "018f01b5-fddd-780a-80ba-45bb21b758d3",
+  "revision": 1,
+  "corrections": {"amount": "50.00", "recipient": null},
+  "effective_fields": {
+    "payment_method": {"value": "YAPE", "source": "OCR", "ocr_confidence": 94},
+    "amount": {"value": "50.00", "source": "HUMAN_REVIEW", "ocr_confidence": 71},
+    "currency": {"value": "PEN", "source": "OCR", "ocr_confidence": 88},
+    "operation_code": {"value": "OP-123", "source": "OCR", "ocr_confidence": 62},
+    "recipient": {"value": null, "source": "HUMAN_REVIEW", "ocr_confidence": 81},
+    "occurred_at": {"value": null, "source": "OCR", "ocr_confidence": null}
+  },
+  "reason": "Amount and recipient checked against the receipt",
+  "reviewed_by_user_id": "018f01b5-7f17-73b2-99df-a8bbd165710a",
+  "created_at": "2026-09-10T16:00:00Z"
+}
+```
+
+The server builds the complete effective snapshot from original OCR, the latest review,
+and present corrections. Human values do not receive invented confidence; the original
+OCR confidence is retained separately. The evidence row is locked while calculating
+`MAX(revision) + 1`, and `UNIQUE(evidence_id, revision)` is the final defense.
+
+The same Business, actor, command, evidence, Payment path, corrections, and reason with
+the same key replays the exact response. A changed payload with that key returns
+`409 idempotency_conflict` and never creates a second revision.
+
+### 3.7 List Human Evidence Reviews
+
+- **Path**: `GET /api/v1/payments/{payment_id}/evidence/{evidence_id}/reviews`
+- **Headers**: `X-Business-Id`
+- **Authorization**: `review_payment_evidence`
+- Returns every immutable `EvidenceReviewRead` in ascending revision order.
+- Cross-Business Payment and evidence identifiers return tenant-safe `404` responses.
+
+### 3.8 Secure Evidence View Intent
+
+- **Path**: `POST /api/v1/payments/{payment_id}/evidence/{evidence_id}/view-intent`
+- **Headers**: `X-Business-Id`
+- **Authorization**: `review_payment_evidence`
+- **Response**: `201` with `read_url` and `expires_at`.
+- The URL expires after five minutes, is signed only for HTTP `GET`, and targets exactly
+  the persisted `PaymentEvidence.storage_key` after validation that it is a tenant- and
+  Payment-bound final `evidence` key. Staging keys return
+  `409 evidence_view_not_allowed`. The bucket remains private, and the URL is never
+  written to the database, audit log, or outbox.
 
 ---
 
@@ -300,3 +381,18 @@ Successful and permanent failed results produce `extraction.completed` with only
 `business_id`, `payment_id`, `evidence_id`, `extraction_id`, and `status`. Raw OCR
 text never enters Redis/outbox. OCR updates evidence analysis state only: Payment
 remains `RECORDED`; neither OCR nor normalized fields confirm funds.
+
+---
+
+## 7. Human Review Transaction
+
+One successful review transaction claims idempotency, locks and validates evidence,
+inserts revision `N+1`, changes `PaymentEvidence.status` to `REVIEWED`, appends
+`PAYMENT_EVIDENCE_REVIEWED`, appends `evidence.reviewed`, completes idempotency, and
+commits. Any failure rolls back every database effect.
+
+The audit `before_json` and `after_json` contain prior/new effective field snapshots and
+the evidence, extraction, review, and revision identifiers. The minimal outbox payload
+contains only `business_id`, `payment_id`, `evidence_id`, `extraction_id`, `review_id`,
+and `revision`. Neither event contains raw OCR text, image bytes, storage credentials,
+or presigned URLs. `Payment.verification_status` remains `RECORDED`.

@@ -4,7 +4,23 @@ Status: Payment verification vocabulary frozen for VS01 cash writes by
 PAYMENT-SPEC-002. Digital-payment transitions remain outside this decision.
 
 ## Evidence status
-UPLOADED → PROCESSING → EXTRACTED | FAILED → REVIEWED
+
+```text
+UPLOADED → PROCESSING → EXTRACTED ───────────────→ REVIEWED
+                          FAILED (eligible OCR) ─→ REVIEWED
+                          FAILED (integrity) ────→ no review
+```
+
+Human review is append-only. The first valid review changes the evidence to
+`REVIEWED`; later corrections create revision `N+1` and retain that status. Review is
+allowed for a trustworthy final artifact after successful extraction or an OCR-only
+failure (`OCR_NO_TEXT`, `OCR_TIMEOUT`, `OCR_ENGINE_ERROR`, or
+`OCR_ENGINE_UNAVAILABLE`). Integrity failures such as `STORAGE_HASH_MISMATCH`,
+`INVALID_FINAL_STORAGE_KEY`, and `STORAGE_OBJECT_NOT_FOUND` cannot be reviewed.
+
+`REVIEWED` means only that a human inspected and accepted or corrected the evidence
+fields. It never means that Yape, Plin, a bank, or another authoritative source
+confirmed funds. The related Payment remains `RECORDED` in VS02-004.
 
 ## Payment verification status
 RECORDED

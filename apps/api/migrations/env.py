@@ -21,6 +21,7 @@ from recon_api.modules.financial_controls.infrastructure.models import (
 )
 from recon_api.modules.identity_access.infrastructure.models import UserRecord
 from recon_api.modules.payments.infrastructure.models import PaymentAllocationRecord, PaymentRecord
+from recon_api.modules.payments.infrastructure.review_models import PaymentEvidenceReviewRecord
 from recon_api.modules.registers.infrastructure.models import RegisterRecord
 from recon_api.modules.sales.infrastructure.models import SaleRecord
 from recon_api.modules.shifts.infrastructure.models import ShiftRecord
@@ -47,6 +48,7 @@ _MAPPED_MODELS = (
     AuditEventRecord,
     OutboxEventRecord,
     PaymentEvidenceExtractionRecord,
+    PaymentEvidenceReviewRecord,
 )
 
 

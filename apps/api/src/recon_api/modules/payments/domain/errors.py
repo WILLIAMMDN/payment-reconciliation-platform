@@ -126,3 +126,27 @@ class EvidenceAlreadyFinalizedError(ApplicationError):
             status_code=HTTPStatus.CONFLICT,
             public_detail="Evidence for this storage key has already been finalized.",
         )
+
+
+class EvidenceReviewNotAllowedError(ApplicationError):
+    """Raised when evidence has no trustworthy, terminal OCR result to review."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            code="evidence_review_not_allowed",
+            message="The evidence is not eligible for human review.",
+            status_code=HTTPStatus.CONFLICT,
+            public_detail="The evidence is not eligible for human review.",
+        )
+
+
+class EvidenceViewNotAllowedError(ApplicationError):
+    """Raised when the persisted object reference is not a trusted final key."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            code="evidence_view_not_allowed",
+            message="The evidence object is not available for secure viewing.",
+            status_code=HTTPStatus.CONFLICT,
+            public_detail="The evidence object is not available for secure viewing.",
+        )

@@ -504,7 +504,8 @@ paths:
       tags:
       - payments
       summary: Create Upload Intent
-      description: Request a presigned POST policy to upload evidence directly to S3/MinIO.
+      description: Request a presigned POST policy to upload evidence directly to
+        S3/MinIO.
       operationId: create_upload_intent_api_v1_payments__payment_id__evidence_upload_intent_post
       parameters:
       - name: payment_id
@@ -618,7 +619,8 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/PaymentEvidenceRead'
-                title: Response List Evidence Api V1 Payments  Payment Id  Evidence Get
+                title: Response List Evidence Api V1 Payments  Payment Id  Evidence
+                  Get
         '422':
           description: Validation Error
           content:
@@ -661,6 +663,147 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EvidenceExtractionRead'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/payments/{payment_id}/evidence/{evidence_id}/reviews:
+    post:
+      tags:
+      - evidence-review
+      summary: Review Evidence
+      description: Append a human review without changing the original OCR extraction.
+      operationId: review_evidence_api_v1_payments__payment_id__evidence__evidence_id__reviews_post
+      parameters:
+      - name: payment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Payment Id
+      - name: evidence_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Evidence Id
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          title: Idempotency-Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvidenceReviewCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceReviewRead'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - evidence-review
+      summary: List Evidence Reviews
+      description: Return append-only review history in ascending revision order.
+      operationId: list_evidence_reviews_api_v1_payments__payment_id__evidence__evidence_id__reviews_get
+      parameters:
+      - name: payment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Payment Id
+      - name: evidence_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Evidence Id
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EvidenceReviewRead'
+                title: Response List Evidence Reviews Api V1 Payments  Payment Id  Evidence  Evidence
+                  Id  Reviews Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/payments/{payment_id}/evidence/{evidence_id}/view-intent:
+    post:
+      tags:
+      - evidence-review
+      summary: Create Evidence View Intent
+      description: Issue a five-minute GET-only URL for the persisted final object.
+      operationId: create_evidence_view_intent_api_v1_payments__payment_id__evidence__evidence_id__view_intent_post
+      parameters:
+      - name: payment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Payment Id
+      - name: evidence_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Evidence Id
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidenceViewIntentResponse'
         '422':
           description: Validation Error
           content:
@@ -1370,15 +1513,6 @@ components:
       - updated_at
       title: CurrentBusinessResponse
       description: Minimal current business profile.
-    DuplicateStatus:
-      type: string
-      enum:
-      - NONE
-      - POSSIBLE_DUPLICATE
-      - CONFIRMED_DUPLICATE
-      - RESOLVED_NOT_DUPLICATE
-      title: DuplicateStatus
-      description: Duplicate evaluation vocabulary for payments.
     DetectedFieldRead:
       properties:
         value:
@@ -1396,6 +1530,63 @@ components:
       - confidence
       title: DetectedFieldRead
       description: One normalized detected value and its OCR-derived confidence.
+    DuplicateStatus:
+      type: string
+      enum:
+      - NONE
+      - POSSIBLE_DUPLICATE
+      - CONFIRMED_DUPLICATE
+      - RESOLVED_NOT_DUPLICATE
+      title: DuplicateStatus
+      description: Duplicate evaluation vocabulary for payments.
+    EffectiveEvidenceFieldRead:
+      properties:
+        value:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Value
+        source:
+          $ref: '#/components/schemas/ReviewFieldSource'
+        ocr_confidence:
+          anyOf:
+          - type: integer
+            maximum: 100.0
+            minimum: 0.0
+          - type: 'null'
+          title: Ocr Confidence
+      additionalProperties: false
+      type: object
+      required:
+      - value
+      - source
+      title: EffectiveEvidenceFieldRead
+      description: Effective value with explicit provenance and unmodified OCR confidence.
+    EffectiveEvidenceFieldsRead:
+      properties:
+        payment_method:
+          $ref: '#/components/schemas/EffectiveEvidenceFieldRead'
+        amount:
+          $ref: '#/components/schemas/EffectiveEvidenceFieldRead'
+        currency:
+          $ref: '#/components/schemas/EffectiveEvidenceFieldRead'
+        operation_code:
+          $ref: '#/components/schemas/EffectiveEvidenceFieldRead'
+        recipient:
+          $ref: '#/components/schemas/EffectiveEvidenceFieldRead'
+        occurred_at:
+          $ref: '#/components/schemas/EffectiveEvidenceFieldRead'
+      additionalProperties: false
+      type: object
+      required:
+      - payment_method
+      - amount
+      - currency
+      - operation_code
+      - recipient
+      - occurred_at
+      title: EffectiveEvidenceFieldsRead
+      description: Complete snapshot of reviewable evidence fields.
     EvidenceExtractionRead:
       properties:
         evidence_id:
@@ -1447,25 +1638,8 @@ components:
       - created_at
       - completed_at
       title: EvidenceExtractionRead
-      description: Public extraction state; raw OCR and storage credentials remain private.
-    EvidenceStatus:
-      type: string
-      enum:
-      - UPLOADED
-      - PROCESSING
-      - EXTRACTED
-      - FAILED
-      - REVIEWED
-      title: EvidenceStatus
-      description: Lifecycle states of payment evidence.
-    ExtractionStatus:
-      type: string
-      enum:
-      - PROCESSING
-      - EXTRACTED
-      - FAILED
-      title: ExtractionStatus
-      description: Durable extraction lifecycle owned by the OCR processor.
+      description: Public extraction state; raw OCR and storage credentials remain
+        private.
     EvidenceFinalizeRequest:
       properties:
         storage_key:
@@ -1502,6 +1676,125 @@ components:
       - captured_at
       title: EvidenceFinalizeRequest
       description: Payload to finalize and verify uploaded evidence object.
+    EvidenceReviewCorrections:
+      properties:
+        payment_method:
+          anyOf:
+          - type: string
+            enum:
+            - YAPE
+            - PLIN
+            - BANK_TRANSFER
+          - type: 'null'
+          title: Payment Method
+        amount:
+          anyOf:
+          - type: string
+            pattern: ^[0-9]+\.[0-9]{2}$
+          - type: 'null'
+          title: Amount
+        currency:
+          anyOf:
+          - type: string
+            const: PEN
+          - type: 'null'
+          title: Currency
+        operation_code:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Operation Code
+        recipient:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Recipient
+        occurred_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Occurred At
+      additionalProperties: false
+      type: object
+      title: EvidenceReviewCorrections
+      description: Partial whitelist of values a reviewer may accept, replace, or
+        explicitly clear.
+    EvidenceReviewCreate:
+      properties:
+        corrections:
+          $ref: '#/components/schemas/EvidenceReviewCorrections'
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 1
+          title: Reason
+      additionalProperties: false
+      type: object
+      required:
+      - corrections
+      - reason
+      title: EvidenceReviewCreate
+      description: One append-only review command.
+    EvidenceReviewRead:
+      properties:
+        review_id:
+          type: string
+          format: uuid
+          title: Review Id
+        evidence_id:
+          type: string
+          format: uuid
+          title: Evidence Id
+        extraction_id:
+          type: string
+          format: uuid
+          title: Extraction Id
+        revision:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Revision
+        corrections:
+          $ref: '#/components/schemas/EvidenceReviewCorrections'
+        effective_fields:
+          $ref: '#/components/schemas/EffectiveEvidenceFieldsRead'
+        reason:
+          type: string
+          title: Reason
+        reviewed_by_user_id:
+          type: string
+          format: uuid
+          title: Reviewed By User Id
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      additionalProperties: false
+      type: object
+      required:
+      - review_id
+      - evidence_id
+      - extraction_id
+      - revision
+      - corrections
+      - effective_fields
+      - reason
+      - reviewed_by_user_id
+      - created_at
+      title: EvidenceReviewRead
+      description: Public immutable human review revision.
+    EvidenceStatus:
+      type: string
+      enum:
+      - UPLOADED
+      - PROCESSING
+      - EXTRACTED
+      - FAILED
+      - REVIEWED
+      title: EvidenceStatus
+      description: Lifecycle states of payment evidence.
     EvidenceUploadIntentRequest:
       properties:
         mime_type:
@@ -1549,6 +1842,30 @@ components:
       - expires_at
       title: EvidenceUploadIntentResponse
       description: Presigned upload target returned to client.
+    EvidenceViewIntentResponse:
+      properties:
+        read_url:
+          type: string
+          title: Read Url
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+      additionalProperties: false
+      type: object
+      required:
+      - read_url
+      - expires_at
+      title: EvidenceViewIntentResponse
+      description: Short-lived GET capability for one private final evidence object.
+    ExtractionStatus:
+      type: string
+      enum:
+      - PROCESSING
+      - EXTRACTED
+      - FAILED
+      title: ExtractionStatus
+      description: Durable extraction lifecycle owned by the OCR processor.
     HTTPValidationError:
       properties:
         detail:
@@ -1569,27 +1886,6 @@ components:
       type: object
       title: HealthResponse
       description: Liveness response.
-    OpenShiftRequest:
-      properties:
-        register_id:
-          type: string
-          format: uuid
-          title: Register Id
-        opening_cash:
-          type: string
-          pattern: ^[0-9]+\.[0-9]{2}$
-          title: Opening Cash
-          description: Exact non-negative major-unit amount with exactly two fractional
-            digits; JSON numbers are invalid.
-          examples:
-          - '150.50'
-      additionalProperties: false
-      type: object
-      required:
-      - register_id
-      - opening_cash
-      title: OpenShiftRequest
-      description: Payload to open a new shift.
     NormalizedFieldsRead:
       properties:
         payment_method:
@@ -1620,6 +1916,27 @@ components:
       type: object
       title: NormalizedFieldsRead
       description: MVP fields; absent observations are explicit nulls.
+    OpenShiftRequest:
+      properties:
+        register_id:
+          type: string
+          format: uuid
+          title: Register Id
+        opening_cash:
+          type: string
+          pattern: ^[0-9]+\.[0-9]{2}$
+          title: Opening Cash
+          description: Exact non-negative major-unit amount with exactly two fractional
+            digits; JSON numbers are invalid.
+          examples:
+          - '150.50'
+      additionalProperties: false
+      type: object
+      required:
+      - register_id
+      - opening_cash
+      title: OpenShiftRequest
+      description: Payload to open a new shift.
     PaymentAllocationRead:
       properties:
         payment_id:
@@ -1909,6 +2226,13 @@ components:
       - INACTIVE
       title: RegisterStatus
       description: Operational status of a cash register.
+    ReviewFieldSource:
+      type: string
+      enum:
+      - OCR
+      - HUMAN_REVIEW
+      title: ReviewFieldSource
+      description: Origin of the currently effective field value.
     SaleCreate:
       properties:
         branch_id:
