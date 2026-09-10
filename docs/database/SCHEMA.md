@@ -45,8 +45,10 @@ UNIQUE(payment_id,sale_id)
 ## payment_evidence
 id, business_id, payment_id, storage_key, sha256, mime_type, size_bytes, evidence_type, capture_source, status, captured_at, created_at
 
-## extractions
-id, business_id, evidence_id, engine, engine_version, raw_payload JSONB, normalized_payload JSONB, confidence NUMERIC(5,4), status, created_at
+## payment_evidence_extractions
+id, business_id, evidence_id, engine, engine_version, status, attempts, raw_text,
+fields_json JSONB, overall_confidence INTEGER, error_code, started_at, completed_at, created_at
+UNIQUE(evidence_id)
 
 ## reconciliations
 id, business_id, scope_type, scope_id, status, expected_amount, observed_amount, difference_amount, confidence, rule_version, created_at

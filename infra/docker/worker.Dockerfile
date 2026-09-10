@@ -28,6 +28,15 @@ ENV PATH=/app/.venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
+# Tesseract and the English/Spanish trained data are Apache-2.0 licensed. OCR is
+# local to the worker image: no cloud service, API key, or client URL is used.
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends \
+        tesseract-ocr \
+        tesseract-ocr-eng \
+        tesseract-ocr-spa \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN addgroup --system --gid 10001 recon \
     && adduser --system --uid 10001 --ingroup recon --home /nonexistent --no-create-home recon
 

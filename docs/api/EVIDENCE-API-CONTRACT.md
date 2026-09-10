@@ -1,6 +1,6 @@
-# Evidence & Digital Payment API Contract — Vertical Slice 02 (VS02-001)
+# Evidence, Digital Payment & OCR API Contract — Vertical Slice 02
 
-Status: FROZEN by VS02-001.
+Status: VS02-001 ingestion contract extended by VS02-002 asynchronous extraction.
 
 This contract defines the public HTTP boundary for digital payment recording, evidence upload intent, and evidence finalization. It guarantees that funds confirmation and OCR extraction remain strictly separate from payment and evidence ingestion (**Financial Invariant: Evidence analyzed != funds confirmed**).
 
@@ -230,6 +230,29 @@ Angular (Web Client)              FastAPI (recon-api)                  MinIO / S
 
 ---
 
+### 3.4 List Payment Evidence
+
+- **Path**: `GET /api/v1/payments/{payment_id}/evidence`
+- **Headers**: `X-Business-Id` (validated membership context)
+- Returns evidence belonging to the Payment and active Business, ordered by creation.
+- A missing or cross-Business Payment returns `404 payment_not_found` without an existence leak.
+- Evidence status follows `UPLOADED → PROCESSING → EXTRACTED | FAILED` in this slice.
+
+### 3.5 Read Normalized Extraction
+
+- **Path**: `GET /api/v1/payments/{payment_id}/evidence/{evidence_id}/extraction`
+- **Headers**: `X-Business-Id` (validated membership context)
+- A missing/cross-Business Payment or evidence returns a tenant-safe `404`.
+- If no durable extraction exists yet, returns `404 extraction_not_found`.
+- Response fields are `evidence_id`, `status`, `engine`, `engine_version`, `fields`,
+  `overall_confidence`, `error_code`, `created_at`, and `completed_at`.
+- `fields` contains `payment_method`, `amount`, `currency`, `operation_code`,
+  `recipient`, and `occurred_at`. A detected field is `{value, confidence}`; an
+  undetected field is `null`. Monetary values are exact decimal strings.
+- Raw OCR text, object credentials, and presigned write URLs are never returned.
+
+---
+
 ## 4. Storage & Tenant Isolation
 
 - **Bucket**: Private bucket (`payment-evidence`). Never public.
@@ -257,3 +280,23 @@ When evidence finalization succeeds:
 }
 ```
 *Guarantees*: No binary content, base64 data, or temporary presigned URLs are written to the database, audit log, or outbox.
+
+---
+
+## 6. Asynchronous OCR and Normalization
+
+The outbox dispatcher publishes `evidence.uploaded` to `recon:events`. A separate
+Redis consumer group, `recon:ocr`, durably moves evidence through
+`UPLOADED → PROCESSING → EXTRACTED | FAILED`. It reads only the immutable final
+`storage_key`, downloads with server-side credentials, and verifies SHA-256 again
+before invoking local Tesseract with `spa+eng`.
+
+One `payment_evidence_extractions` row is permitted per evidence. Redis delivery
+is at-least-once; row locking and the database unique constraint make redelivery
+idempotent. Pending messages are recovered with `XAUTOCLAIM`, and `XACK` occurs
+only after a terminal commit or safe terminal-state observation.
+
+Successful and permanent failed results produce `extraction.completed` with only
+`business_id`, `payment_id`, `evidence_id`, `extraction_id`, and `status`. Raw OCR
+text never enters Redis/outbox. OCR updates evidence analysis state only: Payment
+remains `RECORDED`; neither OCR nor normalized fields confirm funds.

@@ -1,5 +1,7 @@
 """Environment-backed configuration for the outbox worker."""
 
+import os
+import socket
 from functools import lru_cache
 from typing import Literal
 
@@ -40,6 +42,22 @@ class WorkerSettings(BaseSettings):
         default=10, ge=1, validation_alias="OUTBOX_MAX_CONSECUTIVE_ERRORS"
     )
     log_level: LogLevel = "INFO"
+    s3_endpoint_url: str = Field(default="http://localhost:9000")
+    s3_region: str = Field(default="us-east-1")
+    s3_bucket: str = Field(default="payment-evidence")
+    s3_access_key: str = Field(default="minio_admin")
+    s3_secret_key: str = Field(default="minio_dev_password_change_me")
+    ocr_consumer_group: str = Field(default="recon:ocr", min_length=1)
+    ocr_consumer_name: str = Field(
+        default_factory=lambda: f"{socket.gethostname()}-{os.getpid()}", min_length=1
+    )
+    ocr_batch_size: int = Field(default=10, ge=1, le=100)
+    ocr_read_block_ms: int = Field(default=5_000, ge=1, le=60_000)
+    ocr_reclaim_idle_ms: int = Field(default=60_000, ge=1)
+    tesseract_binary: str = Field(default="tesseract", min_length=1)
+    tesseract_languages: str = Field(default="spa+eng", min_length=1)
+    tesseract_psm: int = Field(default=6, ge=0, le=13)
+    tesseract_timeout_seconds: float = Field(default=30.0, gt=0, le=300)
 
     @field_validator("database_url")
     @classmethod
