@@ -106,10 +106,11 @@ export class HttpPaymentsRepository extends PaymentsRepository {
     uploadUrl: string,
     file: Blob,
     mimeType: string,
+    uploadFields?: Record<string, string>,
     requiredHeaders?: Record<string, string>
   ): Promise<void> {
     return firstValueFrom(
-      this.paymentsApi.uploadToPresignedUrl(uploadUrl, file, mimeType, requiredHeaders)
+      this.paymentsApi.uploadToPresignedUrl(uploadUrl, file, mimeType, uploadFields, requiredHeaders)
     );
   }
 

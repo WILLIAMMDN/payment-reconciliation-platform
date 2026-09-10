@@ -6,11 +6,14 @@ from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID, uuid4
 
+import boto3
 import httpx
 import pytest
+from botocore.client import Config
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import select
+from sqlalchemy import BigInteger, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recon_api.bootstrap.app_factory import create_app
@@ -21,6 +24,7 @@ from recon_api.modules.businesses.domain.enums import BusinessRole
 from recon_api.modules.businesses.infrastructure.models import BusinessRecord, MembershipRecord
 from recon_api.modules.financial_controls.infrastructure.models import (
     AuditEventRecord,
+    IdempotencyKeyRecord,
     OutboxEventRecord,
 )
 from recon_api.modules.identity_access.infrastructure.models import UserRecord
@@ -85,7 +89,8 @@ async def _create_env(
 
 
 def _app_using_session(session: AsyncSession) -> FastAPI:
-    app = create_app(Settings(environment=Environment.TEST))
+    settings = Settings(environment=Environment.TEST, s3_auto_provision=True)
+    app = create_app(settings)
 
     async def transaction_savepoint() -> AsyncIterator[AsyncSession]:
         async with session.begin_nested():
@@ -137,10 +142,23 @@ async def _create_payment(
     return pay_res.json()  # type: ignore[no-any-return]
 
 
+async def _upload_to_storage(
+    upload_url: str,
+    upload_fields: dict[str, str],
+    content: bytes,
+    mime_type: str = "image/png",
+    filename: str = "evidence.png",
+) -> httpx.Response:
+    """Upload directly to MinIO using presigned POST multipart/form-data."""
+    async with httpx.AsyncClient() as http_client:
+        files = {"file": (filename, content, mime_type)}
+        return await http_client.post(upload_url, data=upload_fields, files=files)
+
+
 async def test_full_evidence_presigned_upload_flow_with_minio(
     business_session: AsyncSession,
 ) -> None:
-    """Full realistic flow: upload intent -> direct PUT to MinIO -> finalize -> verification."""
+    """Full realistic flow: upload intent -> direct POST to MinIO -> finalize -> verification."""
     env = await _create_env(business_session, name="Evidence MinIO Flow")
     app = _app_using_session(business_session)
 
@@ -153,7 +171,7 @@ async def test_full_evidence_presigned_upload_flow_with_minio(
             "X-Development-User-Id": str(env.user.id),
         }
 
-        # 1. Request upload intent
+        # 1. Request upload intent (returns payment-bound staging key & presigned POST)
         intent_res = await client.post(
             f"/api/v1/payments/{payment_id}/evidence/upload-intent",
             json={
@@ -165,18 +183,16 @@ async def test_full_evidence_presigned_upload_flow_with_minio(
         )
         assert intent_res.status_code == 201
         intent_data = intent_res.json()
-        storage_key = intent_data["storage_key"]
+        staging_key = intent_data["storage_key"]
         upload_url = intent_data["upload_url"]
-        assert storage_key.startswith(f"business/{env.business.id}/evidence/")
+        upload_fields = intent_data["upload_fields"]
+        assert staging_key.startswith(f"business/{env.business.id}/payments/{payment_id}/staging/")
 
-        # 2. Upload real image fixture directly to MinIO via presigned URL
-        async with httpx.AsyncClient() as http_client:
-            put_res = await http_client.put(
-                upload_url,
-                content=TINY_PNG_BYTES,
-                headers={"Content-Type": "image/png"},
-            )
-            assert put_res.status_code == 200
+        # 2. Upload real image fixture directly to MinIO via presigned POST
+        post_res = await _upload_to_storage(
+            upload_url, upload_fields, TINY_PNG_BYTES, mime_type="image/png"
+        )
+        assert post_res.status_code in (200, 204)
 
         # 3. Finalize evidence
         finalize_headers = {
@@ -186,7 +202,7 @@ async def test_full_evidence_presigned_upload_flow_with_minio(
         finalize_res = await client.post(
             f"/api/v1/payments/{payment_id}/evidence",
             json={
-                "storage_key": storage_key,
+                "storage_key": staging_key,
                 "sha256": TINY_PNG_SHA256,
                 "mime_type": "image/png",
                 "size_bytes": TINY_PNG_SIZE,
@@ -199,7 +215,10 @@ async def test_full_evidence_presigned_upload_flow_with_minio(
         assert finalize_res.status_code == 201
         evidence = finalize_res.json()
         assert evidence["status"] == "UPLOADED"
-        assert evidence["storage_key"] == storage_key
+        # Server promotes to final immutable key under payments/{payment_id}/evidence/
+        final_key = evidence["storage_key"]
+        assert final_key.startswith(f"business/{env.business.id}/payments/{payment_id}/evidence/")
+        assert final_key != staging_key
         assert evidence["sha256"] == TINY_PNG_SHA256
         assert evidence["payment_id"] == payment_id
         assert evidence["evidence_type"] == "PAYMENT_RECEIPT"
@@ -211,6 +230,7 @@ async def test_full_evidence_presigned_upload_flow_with_minio(
         )
         assert evidence_row is not None
         assert evidence_row.status == "UPLOADED"
+        assert evidence_row.storage_key == final_key
         assert evidence_row.sha256 == TINY_PNG_SHA256
         assert evidence_row.size_bytes == TINY_PNG_SIZE
 
@@ -222,6 +242,7 @@ async def test_full_evidence_presigned_upload_flow_with_minio(
             )
         )
         assert audit is not None
+        assert audit.after_json["storage_key"] == final_key
 
         # 6. Verify OutboxEvent
         outbox = await business_session.scalar(
@@ -234,7 +255,7 @@ async def test_full_evidence_presigned_upload_flow_with_minio(
         assert outbox.payload["evidence_id"] == str(evidence_id)
         assert outbox.payload["payment_id"] == payment_id
         assert outbox.payload["business_id"] == str(env.business.id)
-        assert outbox.payload["storage_key"] == storage_key
+        assert outbox.payload["storage_key"] == final_key
 
 
 async def test_evidence_not_allowed_for_cash(
@@ -251,13 +272,11 @@ async def test_evidence_not_allowed_for_cash(
             "X-Business-Id": str(env.business.id),
             "X-Development-User-Id": str(env.user.id),
         }
-
-        # Intent must fail for CASH with 409
         res = await client.post(
             f"/api/v1/payments/{payment_id}/evidence/upload-intent",
             json={
                 "mime_type": "image/jpeg",
-                "size_bytes": 1000,
+                "size_bytes": 1024,
                 "capture_source": "FILE",
             },
             headers=headers,
@@ -265,25 +284,25 @@ async def test_evidence_not_allowed_for_cash(
         assert res.status_code == 409
         assert res.json()["application_code"] == "evidence_not_allowed_for_cash"
 
-        # Finalize must also fail for CASH with 409
-        res_fin = await client.post(
+        staging_key = f"business/{env.business.id}/payments/{payment_id}/staging/{uuid4()}"
+        finalize_res = await client.post(
             f"/api/v1/payments/{payment_id}/evidence",
             json={
-                "storage_key": f"business/{env.business.id}/evidence/{uuid4()}",
+                "storage_key": staging_key,
                 "sha256": "a" * 64,
                 "mime_type": "image/jpeg",
-                "size_bytes": 1000,
+                "size_bytes": 1024,
                 "evidence_type": "PAYMENT_RECEIPT",
                 "capture_source": "FILE",
                 "captured_at": "2026-09-09T20:00:00Z",
             },
-            headers={**headers, "Idempotency-Key": f"fin-cash-{uuid4().hex}"},
+            headers={**headers, "Idempotency-Key": f"fin-{uuid4().hex}"},
         )
-        assert res_fin.status_code == 409
-        assert res_fin.json()["application_code"] == "evidence_not_allowed_for_cash"
+        assert finalize_res.status_code == 409
+        assert finalize_res.json()["application_code"] == "evidence_not_allowed_for_cash"
 
 
-async def test_evidence_validation_rejects_wrong_mime_and_large_size(
+async def test_evidence_payload_validation(
     business_session: AsyncSession,
 ) -> None:
     env = await _create_env(business_session, name="Evidence Validation")
@@ -298,34 +317,34 @@ async def test_evidence_validation_rejects_wrong_mime_and_large_size(
             "X-Development-User-Id": str(env.user.id),
         }
 
-        # Unsupported mime (e.g. application/pdf)
-        res_pdf = await client.post(
+        # Unsupported MIME
+        res_mime = await client.post(
             f"/api/v1/payments/{payment_id}/evidence/upload-intent",
             json={
                 "mime_type": "application/pdf",
-                "size_bytes": 5000,
+                "size_bytes": 1024,
                 "capture_source": "FILE",
             },
             headers=headers,
         )
-        assert res_pdf.status_code == 422
-        assert res_pdf.json()["application_code"] == "invalid_mime_type"
+        assert res_mime.status_code == 422
+        assert res_mime.json()["application_code"] == "invalid_mime_type"
 
-        # Too large (>10 MiB)
-        res_large = await client.post(
+        # Payload exceeds 10 MiB limit
+        res_size = await client.post(
             f"/api/v1/payments/{payment_id}/evidence/upload-intent",
             json={
                 "mime_type": "image/jpeg",
-                "size_bytes": 10485761,
+                "size_bytes": 11 * 1024 * 1024,
                 "capture_source": "CAMERA",
             },
             headers=headers,
         )
-        assert res_large.status_code == 422
-        assert res_large.json()["application_code"] == "evidence_payload_too_large"
+        assert res_size.status_code == 422
+        assert res_size.json()["application_code"] == "evidence_payload_too_large"
 
 
-async def test_evidence_finalize_security_and_mismatch_checks(
+async def test_evidence_security_and_storage_mismatch_rejections(
     business_session: AsyncSession,
 ) -> None:
     env = await _create_env(business_session, name="Evidence Security")
@@ -345,7 +364,7 @@ async def test_evidence_finalize_security_and_mismatch_checks(
         res_fake_key = await client.post(
             f"/api/v1/payments/{payment_id}/evidence",
             json={
-                "storage_key": f"business/{uuid4()}/evidence/{uuid4()}",
+                "storage_key": f"business/{uuid4()}/payments/{payment_id}/staging/{uuid4()}",
                 "sha256": "a" * 64,
                 "mime_type": "image/jpeg",
                 "size_bytes": 1000,
@@ -359,7 +378,7 @@ async def test_evidence_finalize_security_and_mismatch_checks(
         assert res_fake_key.json()["application_code"] == "invalid_storage_key"
 
         # 2. Nonexistent object in storage
-        valid_prefix_key = f"business/{env.business.id}/evidence/{uuid4()}"
+        valid_prefix_key = f"business/{env.business.id}/payments/{payment_id}/staging/{uuid4()}"
         res_nonexistent = await client.post(
             f"/api/v1/payments/{payment_id}/evidence",
             json={
@@ -392,12 +411,12 @@ async def test_evidence_finalize_security_and_mismatch_checks(
         assert intent_res.status_code == 201
         up_data = intent_res.json()
 
-        async with httpx.AsyncClient() as http_client:
-            await http_client.put(
-                up_data["upload_url"],
-                content=TINY_PNG_BYTES,
-                headers={"Content-Type": "image/png"},
-            )
+        await _upload_to_storage(
+            up_data["upload_url"],
+            up_data["upload_fields"],
+            TINY_PNG_BYTES,
+            mime_type="image/png",
+        )
 
         wrong_hash = "0" * 64
         res_wrong_hash = await client.post(
@@ -434,10 +453,11 @@ async def test_evidence_finalize_security_and_mismatch_checks(
         assert res_wrong_size.json()["application_code"] == "evidence_verification_failed"
 
 
-async def test_evidence_finalize_idempotency_replay_and_conflict(
+async def test_evidence_finalize_idempotency_exact_replay(
     business_session: AsyncSession,
 ) -> None:
-    env = await _create_env(business_session, name="Evidence Idempotency")
+    """Exact replay: same business, key, target, actor, and canonical payload returns exact 201."""
+    env = await _create_env(business_session, name="Evidence Exact Replay")
     app = _app_using_session(business_session)
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
@@ -460,12 +480,12 @@ async def test_evidence_finalize_idempotency_replay_and_conflict(
             headers=headers,
         )
         up_data = intent_res.json()
-        async with httpx.AsyncClient() as http_client:
-            await http_client.put(
-                up_data["upload_url"],
-                content=TINY_PNG_BYTES,
-                headers={"Content-Type": "image/png"},
-            )
+        await _upload_to_storage(
+            up_data["upload_url"],
+            up_data["upload_fields"],
+            TINY_PNG_BYTES,
+            mime_type="image/png",
+        )
 
         idem_key = f"finalize-idemp-{uuid4().hex}"
         finalize_body = {
@@ -487,7 +507,7 @@ async def test_evidence_finalize_idempotency_replay_and_conflict(
         assert res1.status_code == 201
         data1 = res1.json()
 
-        # Replay with same key -> 201 identical response
+        # Replay with same key and exact same payload -> 201 identical response
         res2 = await client.post(
             f"/api/v1/payments/{payment_id}/evidence",
             json=finalize_body,
@@ -496,14 +516,344 @@ async def test_evidence_finalize_idempotency_replay_and_conflict(
         assert res2.status_code == 201
         assert res2.json() == data1
 
-        # Same key with different payload -> 409 Conflict
-        res3 = await client.post(
+
+async def test_evidence_finalize_captured_at_mutation_yields_409_conflict(
+    business_session: AsyncSession,
+) -> None:
+    """Requirement 1: mutating captured_at on the same Idempotency-Key raises 409 conflict."""
+    env = await _create_env(business_session, name="Evidence CapturedAt Conflict")
+    app = _app_using_session(business_session)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        payment = await _create_payment(client, env, method="YAPE", amount="50.00")
+        payment_id = payment["id"]
+
+        headers = {
+            "X-Business-Id": str(env.business.id),
+            "X-Development-User-Id": str(env.user.id),
+        }
+
+        intent_res = await client.post(
+            f"/api/v1/payments/{payment_id}/evidence/upload-intent",
+            json={
+                "mime_type": "image/png",
+                "size_bytes": TINY_PNG_SIZE,
+                "capture_source": "CAMERA",
+            },
+            headers=headers,
+        )
+        up_data = intent_res.json()
+        await _upload_to_storage(
+            up_data["upload_url"],
+            up_data["upload_fields"],
+            TINY_PNG_BYTES,
+            mime_type="image/png",
+        )
+
+        idem_key = f"finalize-conflict-{uuid4().hex}"
+        finalize_body = {
+            "storage_key": up_data["storage_key"],
+            "sha256": TINY_PNG_SHA256,
+            "mime_type": "image/png",
+            "size_bytes": TINY_PNG_SIZE,
+            "evidence_type": "PAYMENT_RECEIPT",
+            "capture_source": "CAMERA",
+            "captured_at": "2026-09-09T20:00:00Z",
+        }
+
+        # First finalize -> 201
+        res1 = await client.post(
             f"/api/v1/payments/{payment_id}/evidence",
-            json={**finalize_body, "capture_source": "FILE"},
+            json=finalize_body,
             headers={**headers, "Idempotency-Key": idem_key},
         )
-        assert res3.status_code == 409
-        assert res3.json()["application_code"] == "idempotency_conflict"
+        assert res1.status_code == 201
+
+        # Same key with mutated captured_at -> 409 idempotency_conflict
+        res2 = await client.post(
+            f"/api/v1/payments/{payment_id}/evidence",
+            json={**finalize_body, "captured_at": "2026-09-09T20:05:00Z"},
+            headers={**headers, "Idempotency-Key": idem_key},
+        )
+        assert res2.status_code == 409
+        assert res2.json()["application_code"] == "idempotency_conflict"
+
+
+async def test_payment_a_key_rejected_on_payment_b(
+    business_session: AsyncSession,
+) -> None:
+    """Requirement 8: upload intent for Payment A cannot be finalized against Payment B."""
+    env = await _create_env(business_session, name="Cross Payment A vs B")
+    app = _app_using_session(business_session)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        # Create Payment A and Payment B
+        payment_a = await _create_payment(client, env, method="YAPE", amount="30.00")
+        payment_b = await _create_payment(client, env, method="PLIN", amount="40.00")
+        payment_a_id = payment_a["id"]
+        payment_b_id = payment_b["id"]
+
+        headers = {
+            "X-Business-Id": str(env.business.id),
+            "X-Development-User-Id": str(env.user.id),
+        }
+
+        # 1. Request upload intent for Payment A
+        intent_res = await client.post(
+            f"/api/v1/payments/{payment_a_id}/evidence/upload-intent",
+            json={
+                "mime_type": "image/png",
+                "size_bytes": TINY_PNG_SIZE,
+                "capture_source": "CAMERA",
+            },
+            headers=headers,
+        )
+        assert intent_res.status_code == 201
+        intent_a = intent_res.json()
+        storage_key_a = intent_a["storage_key"]
+
+        # 2. Real upload for Payment A
+        await _upload_to_storage(
+            intent_a["upload_url"],
+            intent_a["upload_fields"],
+            TINY_PNG_BYTES,
+            mime_type="image/png",
+        )
+
+        # 3. Attempt to finalize against Payment B using object/key of A
+        attempt_idempotency_key = f"attempt-b-{uuid4().hex}"
+        finalize_res = await client.post(
+            f"/api/v1/payments/{payment_b_id}/evidence",
+            json={
+                "storage_key": storage_key_a,
+                "sha256": TINY_PNG_SHA256,
+                "mime_type": "image/png",
+                "size_bytes": TINY_PNG_SIZE,
+                "evidence_type": "PAYMENT_RECEIPT",
+                "capture_source": "CAMERA",
+                "captured_at": "2026-09-09T20:00:00Z",
+            },
+            headers={**headers, "Idempotency-Key": attempt_idempotency_key},
+        )
+        assert finalize_res.status_code == 422
+        assert finalize_res.json()["application_code"] == "invalid_storage_key"
+
+        # 4. Strict DB assertions: 0 Evidence for B, 0 AuditEvent, 0 Outbox, 0 Idempotency claim
+        ev_count_b = await business_session.scalar(
+            select(func.count())
+            .select_from(PaymentEvidenceRecord)
+            .where(PaymentEvidenceRecord.payment_id == UUID(payment_b_id))
+        )
+        assert ev_count_b == 0
+
+        audit_count = await business_session.scalar(
+            select(func.count())
+            .select_from(AuditEventRecord)
+            .where(
+                AuditEventRecord.entity_type == "PaymentEvidence",
+                AuditEventRecord.action == "PAYMENT_EVIDENCE_UPLOADED",
+                AuditEventRecord.request_id == finalize_res.headers.get("x-request-id", ""),
+            )
+        )
+        assert audit_count == 0
+
+        outbox_count = await business_session.scalar(
+            select(func.count())
+            .select_from(OutboxEventRecord)
+            .where(
+                OutboxEventRecord.event_type == "evidence.uploaded",
+                OutboxEventRecord.payload["payment_id"].as_string() == payment_b_id,
+            )
+        )
+        assert outbox_count == 0
+
+        idem_claim = await business_session.scalar(
+            select(IdempotencyKeyRecord).where(
+                IdempotencyKeyRecord.business_id == env.business.id,
+                IdempotencyKeyRecord.key == attempt_idempotency_key,
+            )
+        )
+        assert idem_claim is None
+
+
+async def test_storage_key_uniqueness(
+    business_session: AsyncSession,
+) -> None:
+    """Requirement 4: UNIQUE(business_id, storage_key) is enforced in database."""
+    env = await _create_env(business_session, name="Storage Key Uniqueness")
+    app = _app_using_session(business_session)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        payment1 = await _create_payment(client, env, method="YAPE", amount="20.00")
+        payment2 = await _create_payment(client, env, method="PLIN", amount="20.00")
+
+        shared_key = f"business/{env.business.id}/payments/{payment1['id']}/evidence/{uuid4()}"
+
+        from datetime import UTC, datetime
+
+        now_dt = datetime.now(UTC)
+
+        rec1 = PaymentEvidenceRecord(
+            id=uuid4(),
+            business_id=env.business.id,
+            payment_id=UUID(payment1["id"]),
+            storage_key=shared_key,
+            sha256=TINY_PNG_SHA256,
+            mime_type="image/png",
+            size_bytes=TINY_PNG_SIZE,
+            evidence_type="PAYMENT_RECEIPT",
+            capture_source="CAMERA",
+            status="UPLOADED",
+            captured_at=now_dt,
+            created_at=now_dt,
+        )
+        business_session.add(rec1)
+        await business_session.flush()
+
+        rec2 = PaymentEvidenceRecord(
+            id=uuid4(),
+            business_id=env.business.id,
+            payment_id=UUID(payment2["id"]),
+            storage_key=shared_key,  # Duplicate storage_key for same business
+            sha256=TINY_PNG_SHA256,
+            mime_type="image/png",
+            size_bytes=TINY_PNG_SIZE,
+            evidence_type="PAYMENT_RECEIPT",
+            capture_source="CAMERA",
+            status="UPLOADED",
+            captured_at=now_dt,
+            created_at=now_dt,
+        )
+        business_session.add(rec2)
+        with pytest.raises(IntegrityError):
+            await business_session.flush()
+
+
+async def test_object_immutability_and_overwrite_prevention(
+    business_session: AsyncSession,
+) -> None:
+    """Requirement 5 & 6: finalized evidence cannot be overwritten by previous upload capability."""
+    env = await _create_env(business_session, name="Object Immutability Real MinIO")
+    app = _app_using_session(business_session)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        payment = await _create_payment(client, env, method="YAPE", amount="50.00")
+        payment_id = payment["id"]
+
+        headers = {
+            "X-Business-Id": str(env.business.id),
+            "X-Development-User-Id": str(env.user.id),
+        }
+
+        # 1. Request intent and upload bytes A
+        intent_res = await client.post(
+            f"/api/v1/payments/{payment_id}/evidence/upload-intent",
+            json={
+                "mime_type": "image/png",
+                "size_bytes": TINY_PNG_SIZE,
+                "capture_source": "CAMERA",
+            },
+            headers=headers,
+        )
+        assert intent_res.status_code == 201
+        intent_data = intent_res.json()
+        staging_key = intent_data["storage_key"]
+        upload_url = intent_data["upload_url"]
+        upload_fields = intent_data["upload_fields"]
+
+        await _upload_to_storage(upload_url, upload_fields, TINY_PNG_BYTES, mime_type="image/png")
+
+        # 2. Finalize -> promotes staging to final immutable key
+        finalize_res = await client.post(
+            f"/api/v1/payments/{payment_id}/evidence",
+            json={
+                "storage_key": staging_key,
+                "sha256": TINY_PNG_SHA256,
+                "mime_type": "image/png",
+                "size_bytes": TINY_PNG_SIZE,
+                "evidence_type": "PAYMENT_RECEIPT",
+                "capture_source": "CAMERA",
+                "captured_at": "2026-09-09T20:00:00Z",
+            },
+            headers={**headers, "Idempotency-Key": f"fin-immut-{uuid4().hex}"},
+        )
+        assert finalize_res.status_code == 201
+        evidence = finalize_res.json()
+        persisted_final_key = evidence["storage_key"]
+        assert persisted_final_key != staging_key
+
+        # 3. Attempt to overwrite using the old staging upload capability with corrupted bytes B
+        bytes_b = b"CORRUPTED_TAMPERED_BYTES_B"
+        await _upload_to_storage(upload_url, upload_fields, bytes_b, mime_type="image/png")
+
+        # 4. Verify persisted object bytes at final server key are intact and match DB SHA-256
+        settings = Settings(environment=Environment.TEST)
+        s3_client = boto3.client(
+            "s3",
+            endpoint_url=settings.s3_endpoint_url,
+            region_name=settings.s3_region,
+            aws_access_key_id=settings.s3_access_key,
+            aws_secret_access_key=settings.s3_secret_key,
+            config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+        )
+        get_res = s3_client.get_object(Bucket=settings.s3_bucket, Key=persisted_final_key)
+        final_bytes = get_res["Body"].read()
+        final_sha256 = hashlib.sha256(final_bytes).hexdigest()
+
+        assert final_bytes == TINY_PNG_BYTES
+        assert final_sha256 == TINY_PNG_SHA256
+        assert final_sha256 == evidence["sha256"]
+
+
+async def test_storage_size_boundary_enforcement(
+    business_session: AsyncSession,
+) -> None:
+    """Requirement 7: uploads exceeding 10 MiB are rejected directly at MinIO storage boundary."""
+    env = await _create_env(business_session, name="Storage Boundary Real MinIO")
+    app = _app_using_session(business_session)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        payment = await _create_payment(client, env, method="YAPE", amount="50.00")
+        payment_id = payment["id"]
+
+        headers = {
+            "X-Business-Id": str(env.business.id),
+            "X-Development-User-Id": str(env.user.id),
+        }
+
+        # Declare a small file to get presigned upload target
+        intent_res = await client.post(
+            f"/api/v1/payments/{payment_id}/evidence/upload-intent",
+            json={
+                "mime_type": "image/png",
+                "size_bytes": TINY_PNG_SIZE,
+                "capture_source": "CAMERA",
+            },
+            headers=headers,
+        )
+        assert intent_res.status_code == 201
+        intent_data = intent_res.json()
+
+        # Attacker tries to upload 10 MiB + 1 KiB to MinIO
+        oversized_bytes = b"0" * (10 * 1024 * 1024 + 1024)
+        upload_res = await _upload_to_storage(
+            intent_data["upload_url"],
+            intent_data["upload_fields"],
+            oversized_bytes,
+            mime_type="image/png",
+        )
+        # MinIO enforces content-length-range: [1, 10485760] -> rejects with 400 Bad Request
+        assert upload_res.status_code == 400
+
+
+async def test_schema_parity_orm_migration() -> None:
+    """Requirement 9: verify ORM PaymentEvidenceRecord.size_bytes is BigInteger."""
+    col = PaymentEvidenceRecord.__table__.columns["size_bytes"]
+    assert isinstance(col.type, BigInteger)
+
+    table = PaymentEvidenceRecord.__table__
+    constraint_names = {c.name for c in getattr(table, "constraints", ())}
+    assert "uq_payment_evidence_business_id_storage_key" in constraint_names
 
 
 async def test_cross_business_payment_evidence_access_is_not_found(
@@ -533,11 +883,11 @@ async def test_cross_business_payment_evidence_access_is_not_found(
         assert res_intent.status_code == 404
         assert res_intent.json()["application_code"] == "payment_not_found"
 
-        # Tenant B tries to finalize evidence for Tenant A's payment -> 404
+        storage_key_b = f"business/{env_b.business.id}/payments/{payment_a['id']}/staging/{uuid4()}"
         res_fin = await client.post(
             f"/api/v1/payments/{payment_a['id']}/evidence",
             json={
-                "storage_key": f"business/{env_b.business.id}/evidence/{uuid4()}",
+                "storage_key": storage_key_b,
                 "sha256": "b" * 64,
                 "mime_type": "image/png",
                 "size_bytes": 100,

@@ -105,3 +105,25 @@ def test_idempotency_hash_covers_command_target_payload_and_actor() -> None:
     )
     assert base.request_hash == reordered.request_hash
     assert base.request_hash != changed.request_hash
+
+
+def test_idempotency_hash_sensitive_to_captured_at() -> None:
+    business_id = uuid4()
+    actor_id = uuid4()
+    base = CommandIdentity(
+        business_id=business_id,
+        key="opaque-key",
+        command_name="FINALIZE_PAYMENT_EVIDENCE",
+        target_id="pay-1",
+        actor_user_id=actor_id,
+        payload={"captured_at": "2026-09-09T20:00:00Z", "storage_key": "some-key"},
+    )
+    changed = CommandIdentity(
+        business_id=business_id,
+        key="opaque-key",
+        command_name="FINALIZE_PAYMENT_EVIDENCE",
+        target_id="pay-1",
+        actor_user_id=actor_id,
+        payload={"captured_at": "2026-09-09T20:01:00Z", "storage_key": "some-key"},
+    )
+    assert base.request_hash != changed.request_hash

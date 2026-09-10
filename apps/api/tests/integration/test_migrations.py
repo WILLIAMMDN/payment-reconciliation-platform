@@ -347,6 +347,23 @@ def test_migration_0007_digital_payment_evidence_upgrade_and_downgrade(
                         )
                     )
                     assert col_exists == 1
+
+                    constraint_exists = await conn.scalar(
+                        text(
+                            "SELECT COUNT(*) FROM information_schema.table_constraints "
+                            "WHERE table_name = 'payment_evidence' "
+                            "AND constraint_name = 'uq_payment_evidence_business_id_storage_key'"
+                        )
+                    )
+                    assert constraint_exists == 1
+
+                    data_type = await conn.scalar(
+                        text(
+                            "SELECT data_type FROM information_schema.columns "
+                            "WHERE table_name = 'payment_evidence' AND column_name = 'size_bytes'"
+                        )
+                    )
+                    assert data_type == "bigint"
             finally:
                 await engine.dispose()
 

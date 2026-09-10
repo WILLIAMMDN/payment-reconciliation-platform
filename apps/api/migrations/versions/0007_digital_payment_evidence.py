@@ -91,6 +91,9 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_payment_evidence")),
         sa.UniqueConstraint("id", "business_id", name=op.f("uq_payment_evidence_id_business_id")),
+        sa.UniqueConstraint(
+            "business_id", "storage_key", name=op.f("uq_payment_evidence_business_id_storage_key")
+        ),
     )
     op.create_index(
         "ix_payment_evidence_business_id_payment_id",

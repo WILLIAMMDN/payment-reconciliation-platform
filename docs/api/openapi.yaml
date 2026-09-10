@@ -1362,6 +1362,11 @@ components:
         upload_url:
           type: string
           title: Upload Url
+        upload_fields:
+          additionalProperties:
+            type: string
+          type: object
+          title: Upload Fields
         expires_at:
           type: string
           format: date-time

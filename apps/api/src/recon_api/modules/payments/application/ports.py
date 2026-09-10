@@ -6,6 +6,17 @@ from typing import Protocol
 class StoragePort(Protocol):
     """Object storage boundary interface for presigned uploads and verification."""
 
+    def generate_presigned_post(
+        self,
+        *,
+        storage_key: str,
+        mime_type: str,
+        expires_in_seconds: int,
+        max_size_bytes: int = 10 * 1024 * 1024,
+    ) -> tuple[str, dict[str, str]]:
+        """Generate presigned POST URL and form fields enforcing storage size boundary."""
+        ...
+
     def generate_presigned_upload_url(
         self,
         *,
@@ -25,4 +36,13 @@ class StoragePort(Protocol):
         expected_sha256: str,
     ) -> None:
         """Verify object existence, content type, size, and SHA-256 match."""
+        ...
+
+    async def promote_staging_object(
+        self,
+        *,
+        staging_key: str,
+        final_key: str,
+    ) -> None:
+        """Atomically copy verified staging object to immutable final key and delete staging."""
         ...

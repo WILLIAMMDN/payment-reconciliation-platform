@@ -42,6 +42,7 @@ export abstract class PaymentsRepository {
     uploadUrl: string,
     file: Blob,
     mimeType: string,
+    uploadFields?: Record<string, string>,
     requiredHeaders?: Record<string, string>
   ): Promise<void>;
 

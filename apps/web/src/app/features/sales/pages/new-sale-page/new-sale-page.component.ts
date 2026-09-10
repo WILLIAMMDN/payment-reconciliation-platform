@@ -91,6 +91,11 @@ export class NewSalePageComponent {
   private currentUploadIntent: EvidenceUploadIntentResponse | null = null;
   private computedSha256: string | null = null;
   private failedStage: 'put' | 'finalize' | null = null;
+  private lastFinalizeCommand: {
+    readonly paymentId: string;
+    readonly idempotencyKey: string;
+    readonly payload: EvidenceFinalizeRequest;
+  } | null = null;
 
   private readonly saleIdempotency = new IdempotencyTracker();
   private readonly paymentIdempotency = new IdempotencyTracker();
@@ -380,6 +385,7 @@ export class NewSalePageComponent {
           intent.upload_url,
           file,
           file.type,
+          intent.upload_fields,
           intent.required_headers
         );
       } catch (putErr) {
@@ -390,17 +396,22 @@ export class NewSalePageComponent {
       // Step 3: Finalizing (Server-side metadata & hash verification)
       this.evidenceState.set('finalizing');
       const finalizeKey = this.finalizeIdempotency.refreshKey();
-      try {
-        const finalizePayload: EvidenceFinalizeRequest = {
-          storage_key: intent.storage_key,
-          sha256,
-          mime_type: file.type,
-          size_bytes: file.size,
-          evidence_type: 'PAYMENT_RECEIPT',
-          capture_source: source,
-          captured_at: new Date().toISOString(),
-        };
+      const finalizePayload: EvidenceFinalizeRequest = {
+        storage_key: intent.storage_key,
+        sha256,
+        mime_type: file.type,
+        size_bytes: file.size,
+        evidence_type: 'PAYMENT_RECEIPT',
+        capture_source: source,
+        captured_at: new Date().toISOString(),
+      };
+      this.lastFinalizeCommand = {
+        paymentId: payment.id,
+        idempotencyKey: finalizeKey,
+        payload: finalizePayload,
+      };
 
+      try {
         const evidence = await this.paymentsRepo.finalizeEvidence(
           payment.id,
           finalizePayload,
@@ -430,30 +441,17 @@ export class NewSalePageComponent {
   async retryEvidence(): Promise<void> {
     if (!this.selectedEvidenceFile || !this.selectedCaptureSource) return;
 
-    if (this.failedStage === 'finalize' && this.currentUploadIntent && this.computedSha256) {
-      // Section 36: Reintentar finalize usando MISMA Idempotency-Key
-      const payment = this.recordedPayment();
-      if (!payment) return;
-
+    if (this.failedStage === 'finalize' && this.lastFinalizeCommand) {
+      // Reintentar finalize usando EXACTAMENTE el mismo body y la misma Idempotency-Key
+      const stored = this.lastFinalizeCommand;
       this.evidenceState.set('finalizing');
       this.evidenceErrorMessage.set(null);
 
       try {
-        const retryKey = this.finalizeIdempotency.getKeyForRetry();
-        const finalizePayload: EvidenceFinalizeRequest = {
-          storage_key: this.currentUploadIntent.storage_key,
-          sha256: this.computedSha256,
-          mime_type: this.selectedEvidenceFile.type,
-          size_bytes: this.selectedEvidenceFile.size,
-          evidence_type: 'PAYMENT_RECEIPT',
-          capture_source: this.selectedCaptureSource,
-          captured_at: new Date().toISOString(),
-        };
-
         const evidence = await this.paymentsRepo.finalizeEvidence(
-          payment.id,
-          finalizePayload,
-          retryKey
+          stored.paymentId,
+          stored.payload,
+          stored.idempotencyKey
         );
 
         this.uploadedEvidence.set(evidence);
@@ -466,7 +464,7 @@ export class NewSalePageComponent {
         this.message.error(errorMsg);
       }
     } else {
-      // Section 36: Si falla PUT, solicita nuevo upload intent y reintenta la subida
+      // Si falla subida, solicita nuevo upload intent y reintenta la subida
       await this.processEvidenceUpload(this.selectedEvidenceFile, this.selectedCaptureSource);
     }
   }

@@ -28,6 +28,7 @@ import { PaymentsRepository } from '../../../payments/data-access/payments.repos
 import { InMemoryPaymentsRepository } from '../../../payments/data-access/in-memory-payments.repository';
 import { ShiftContextService } from '../../../../core/shifts/shift-context.service';
 import { ShiftsApiService } from '../../../../core/shifts/shifts-api.service';
+import { EvidenceFinalizeRequest } from '../../../payments/data-access/payments-http.models';
 
 describe('NewSalePageComponent', () => {
   let component: NewSalePageComponent;
@@ -320,7 +321,7 @@ describe('NewSalePageComponent', () => {
     expect(el.textContent).toContain('Comprobante recibido exitosamente (UPLOADED)');
   });
 
-  it('should retry evidence finalization reusing same idempotency key when finalization fails', async () => {
+  it('should retry evidence finalization reusing exact same body (deepEqual) and same idempotency key', async () => {
     component.amountInput.set('25.00');
     component.selectedMethod.set('BANK_TRANSFER');
 
@@ -329,10 +330,12 @@ describe('NewSalePageComponent', () => {
 
     let finalizeAttempts = 0;
     const capturedFinalizeKeys: (string | undefined)[] = [];
+    const capturedFinalizeBodies: EvidenceFinalizeRequest[] = [];
     const origFinalize = paymentsRepo.finalizeEvidence.bind(paymentsRepo);
     vi.spyOn(paymentsRepo, 'finalizeEvidence').mockImplementation(async (pid, payload, key) => {
       finalizeAttempts++;
       capturedFinalizeKeys.push(key);
+      capturedFinalizeBodies.push(payload);
       if (finalizeAttempts === 1) {
         throw new Error('Temporary 500 error on finalize');
       }
@@ -352,7 +355,40 @@ describe('NewSalePageComponent', () => {
     expect(finalizeAttempts).toBe(2);
     expect(component.evidenceState()).toBe('uploaded');
     expect(capturedFinalizeKeys.length).toBe(2);
-    expect(capturedFinalizeKeys[0]).toBe(capturedFinalizeKeys[1]); // Same idempotency key on finalize retry
+    // Requirement 2 mandatory tests:
+    expect(capturedFinalizeKeys[0]).toBe(capturedFinalizeKeys[1]); // key intento 1 == key retry
+    expect(capturedFinalizeBodies.length).toBe(2);
+    expect(capturedFinalizeBodies[0]).toEqual(capturedFinalizeBodies[1]); // body intento 1 deepEqual body retry
+    expect(capturedFinalizeBodies[0].captured_at).toBe(capturedFinalizeBodies[1].captured_at);
+    expect(capturedFinalizeBodies[0].storage_key).toBe(capturedFinalizeBodies[1].storage_key);
+  });
+
+  it('should pass upload_fields when present to uploadToPresignedUrl', async () => {
+    component.amountInput.set('25.00');
+    component.selectedMethod.set('YAPE');
+
+    await component.submitSale();
+    fixture.detectChanges();
+
+    const mockFields = { key: 'some-key', policy: 'test-policy' };
+    vi.spyOn(paymentsRepo, 'requestUploadIntent').mockResolvedValue({
+      storage_key: 'business/b1/payments/p1/staging/u1',
+      upload_url: 'http://localhost:9000/payment-evidence',
+      upload_fields: mockFields,
+      expires_at: '2026-09-09T20:15:00Z',
+    });
+    const uploadSpy = vi.spyOn(paymentsRepo, 'uploadToPresignedUrl');
+
+    const fakeFile = new File(['image-bytes'], 'test.png', { type: 'image/png' });
+    await component.processEvidenceUpload(fakeFile, 'CAMERA');
+
+    expect(uploadSpy).toHaveBeenCalledWith(
+      'http://localhost:9000/payment-evidence',
+      fakeFile,
+      'image/png',
+      mockFields,
+      undefined
+    );
   });
 
   it('should allow skipping evidence attachment and navigate to sales', async () => {

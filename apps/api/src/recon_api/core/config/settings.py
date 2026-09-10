@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     s3_access_key: str = Field(default="minio_admin")
     s3_secret_key: str = Field(default="minio_dev_password_change_me")
     s3_presign_ttl_seconds: int = Field(default=900, ge=1)
+    s3_auto_provision: bool = Field(default=False)
 
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod

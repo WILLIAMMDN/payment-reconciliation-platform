@@ -5,6 +5,7 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -122,6 +123,9 @@ class PaymentEvidenceRecord(Base):
             name="ck_payment_evidence_sha256",
         ),
         UniqueConstraint("id", "business_id", name="uq_payment_evidence_id_business_id"),
+        UniqueConstraint(
+            "business_id", "storage_key", name="uq_payment_evidence_business_id_storage_key"
+        ),
         ForeignKeyConstraint(
             ["payment_id", "business_id"],
             ["payments.id", "payments.business_id"],
@@ -139,7 +143,7 @@ class PaymentEvidenceRecord(Base):
     storage_key: Mapped[str] = mapped_column(String(512), nullable=False)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     mime_type: Mapped[str] = mapped_column(String(64), nullable=False)
-    size_bytes: Mapped[int] = mapped_column(Numeric(20, 0), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
     evidence_type: Mapped[str] = mapped_column(String(32), nullable=False)
     capture_source: Mapped[str] = mapped_column(String(32), nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False)

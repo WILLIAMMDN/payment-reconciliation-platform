@@ -38,7 +38,6 @@ from recon_api.modules.payments.domain.enums import (
 from recon_api.modules.payments.domain.errors import (
     EvidenceNotAllowedForCashError,
     EvidencePayloadTooLargeError,
-    EvidenceStorageKeyInvalidError,
     EvidenceVerificationFailedError,
     InvalidEvidenceMimeTypeError,
     PaymentAmountMismatchError,
@@ -46,7 +45,11 @@ from recon_api.modules.payments.domain.errors import (
     SaleAlreadyAllocatedError,
 )
 from recon_api.modules.payments.infrastructure.repositories import SqlAlchemyPaymentRepository
-from recon_api.modules.payments.infrastructure.storage import generate_storage_key
+from recon_api.modules.payments.infrastructure.storage import (
+    generate_evidence_storage_key,
+    generate_staging_storage_key,
+    validate_storage_key,
+)
 from recon_api.modules.sales.domain.errors import SaleNotFoundError
 from recon_api.modules.sales.infrastructure.models import SaleRecord
 from recon_api.modules.shifts.domain.enums import ShiftStatus
@@ -269,21 +272,23 @@ class CreateEvidenceUploadIntent:
         if payment.method == PaymentMethod.CASH:
             raise EvidenceNotAllowedForCashError
 
-        storage_key = generate_storage_key(business_id)
+        storage_key = generate_staging_storage_key(business_id, payment_id)
         now = datetime.now(UTC)
         expires_at = now + timedelta(seconds=ttl_seconds)
 
-        upload_url, headers = storage.generate_presigned_upload_url(
+        upload_url, upload_fields = storage.generate_presigned_post(
             storage_key=storage_key,
             mime_type=mime_type,
             expires_in_seconds=ttl_seconds,
+            max_size_bytes=MAX_EVIDENCE_SIZE_BYTES,
         )
 
         return {
             "storage_key": storage_key,
             "upload_url": upload_url,
+            "upload_fields": upload_fields,
             "expires_at": expires_at.isoformat().replace("+00:00", "Z"),
-            "required_headers": headers,
+            "required_headers": {},
         }
 
 
@@ -310,10 +315,13 @@ class FinalizePaymentEvidence:
         request_id: str,
         storage: StoragePort,
     ) -> dict[str, Any]:
-        # Validate storage_key format and tenant isolation
-        expected_prefix = f"business/{business_id}/evidence/"
-        if not storage_key.startswith(expected_prefix) or len(storage_key) <= len(expected_prefix):
-            raise EvidenceStorageKeyInvalidError
+        # Validate storage_key format and tenant/payment isolation
+        validate_storage_key(
+            storage_key,
+            expected_business_id=business_id,
+            expected_payment_id=payment_id,
+            allowed_categories=("staging",),
+        )
 
         allowed_mimes = {
             AllowedEvidenceMimeType.JPEG.value,
@@ -330,6 +338,12 @@ class FinalizePaymentEvidence:
         if len(sha256_clean) != 64 or not re.match(r"^[0-9a-f]{64}$", sha256_clean):
             raise EvidenceVerificationFailedError("Invalid SHA-256 format.")
 
+        captured_at_canonical = (
+            captured_at.astimezone(UTC).isoformat().replace("+00:00", "Z")
+            if captured_at.tzinfo
+            else captured_at.replace(tzinfo=UTC).isoformat().replace("+00:00", "Z")
+        )
+
         identity = CommandIdentity(
             business_id=business_id,
             key=idempotency_key,
@@ -344,6 +358,7 @@ class FinalizePaymentEvidence:
                 "size_bytes": str(size_bytes),
                 "evidence_type": evidence_type.value,
                 "capture_source": capture_source.value,
+                "captured_at": captured_at_canonical,
             },
         )
         replay = await find_completed_command(self._session, identity)
@@ -370,13 +385,20 @@ class FinalizePaymentEvidence:
         if decision.is_replay:
             return decision.replay_body or {}
 
+        # Promote verified staging object to immutable final server key
+        final_storage_key = generate_evidence_storage_key(business_id, payment_id)
+        await storage.promote_staging_object(
+            staging_key=storage_key,
+            final_key=final_storage_key,
+        )
+
         now = datetime.now(UTC)
         evidence = await repo.create_evidence(
             PaymentEvidence(
                 id=uuid4(),
                 business_id=business_id,
                 payment_id=payment.id,
-                storage_key=storage_key,
+                storage_key=final_storage_key,
                 sha256=sha256_clean,
                 mime_type=mime_type,
                 size_bytes=size_bytes,

@@ -45,6 +45,8 @@ def _get_storage_cached(
     bucket: str,
     access_key: str,
     secret_key: str,
+    auto_provision: bool,
+    cors_allowed_origins: tuple[str, ...],
 ) -> S3CompatibleStorageAdapter:
     adapter = S3CompatibleStorageAdapter(
         endpoint_url=endpoint_url,
@@ -53,7 +55,8 @@ def _get_storage_cached(
         access_key=access_key,
         secret_key=secret_key,
     )
-    adapter.ensure_bucket_exists()
+    if auto_provision:
+        adapter.provision_storage(allowed_origins=cors_allowed_origins)
     return adapter
 
 
@@ -66,17 +69,16 @@ def get_storage(
         settings.s3_bucket,
         settings.s3_access_key,
         settings.s3_secret_key,
+        settings.s3_auto_provision,
+        settings.cors_allowed_origins,
     )
 
 
-@router.post("", response_model=PaymentRead, status_code=status.HTTP_201_CREATED)
-async def record_payment(
+def authorize_payment_method(
     payload: PaymentCreate,
     context: Annotated[BusinessContext, Depends(get_business_context)],
-    idempotency_key: Annotated[str, Depends(require_idempotency_key)],
-    session: Annotated[AsyncSession, Depends(get_database_session)],
-) -> dict[str, object]:
-    """Record a cash or digital Payment and exactly one full allocation in one transaction."""
+) -> BusinessContext:
+    """Reusable presentation authorization dependency enforcing tender-specific permissions."""
     required_permission = (
         Permission.CREATE_CASH_PAYMENT
         if payload.method == PaymentMethod.CASH
@@ -87,7 +89,17 @@ async def record_payment(
             action=required_permission.value,
             role=context.membership.role.value,
         )
+    return context
 
+
+@router.post("", response_model=PaymentRead, status_code=status.HTTP_201_CREATED)
+async def record_payment(
+    payload: PaymentCreate,
+    context: Annotated[BusinessContext, Depends(authorize_payment_method)],
+    idempotency_key: Annotated[str, Depends(require_idempotency_key)],
+    session: Annotated[AsyncSession, Depends(get_database_session)],
+) -> dict[str, object]:
+    """Record a cash or digital Payment and exactly one full allocation in one transaction."""
     return await RecordPayment(session).execute(
         business_id=context.current_business.id,
         business_currency=context.current_business.currency,

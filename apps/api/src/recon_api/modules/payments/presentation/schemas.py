@@ -83,6 +83,7 @@ class EvidenceUploadIntentResponse(BaseModel):
 
     storage_key: str
     upload_url: str
+    upload_fields: dict[str, str] = Field(default_factory=dict)
     expires_at: datetime
     required_headers: dict[str, str] = Field(default_factory=dict)
 

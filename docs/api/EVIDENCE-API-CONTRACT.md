@@ -54,37 +54,44 @@ Like cash, digital payments require:
 
 ## 2. Payment Evidence Ingestion Flow
 
-The platform utilizes a direct presigned upload architecture to avoid streaming large binary payloads through FastAPI application workers.
+The platform utilizes a direct presigned upload architecture with storage-level boundary enforcement and server-controlled immutability:
+1. Client requests an upload intent; backend generates a payment-bound staging key (`business/{business_id}/payments/{payment_id}/staging/{uuid}`) and a presigned POST policy enforcing `content-length-range: [1, 10485760]`.
+2. Client uploads directly to MinIO/S3 using multipart/form-data.
+3. Client invokes finalize; backend verifies staging object metadata and streaming SHA-256, atomically promotes the verified object to an immutable final server key (`business/{business_id}/payments/{payment_id}/evidence/{uuid}`), and deletes the staging object. The client never holds write capability over the final object.
 
 ```text
 Angular (Web Client)              FastAPI (recon-api)                  MinIO / S3 Storage
        │                                  │                                    │
        │ 1. POST .../upload-intent        │                                    │
        ├─────────────────────────────────>│                                    │
-       │    (mime_type, size, source)     │ Generates opaque key               │
-       │                                  │ Generates presigned PUT URL        │
+       │    (mime_type, size, source)     │ Generates staging key & POST conds │
        │ 2. 201 Upload Intent             │                                    │
        │<─────────────────────────────────┤                                    │
-       │    (storage_key, upload_url)     │                                    │
+       │ (storage_key, url, fields)       │                                    │
        │                                  │                                    │
-       │ 3. PUT direct (binary image)     │                                    │
+       │ 3. POST direct multipart/form    │                                    │
        ├──────────────────────────────────┼───────────────────────────────────>│
-       │                                  │                                    │
-       │ 4. 200 OK (S3 upload complete)   │                                    │
+       │    (boundary enforced: <=10MiB)  │                                    │
+       │ 4. 204 No Content (complete)     │                                    │
        │<─────────────────────────────────┼────────────────────────────────────┤
        │                                  │                                    │
        │ 5. POST .../evidence (finalize)  │                                    │
        │    (Idempotency-Key, sha256)     │                                    │
+       │    (canonical captured_at)       │                                    │
        ├─────────────────────────────────>│                                    │
        │                                  │ 6. HeadObject & Stream SHA-256     │
        │                                  ├───────────────────────────────────>│
        │                                  │<───────────────────────────────────┤
-       │                                  │ 7. Atomic DB Transaction:          │
+       │                                  │ 7. Copy staging -> immutable final │
+       │                                  │    Delete staging key              │
+       │                                  ├───────────────────────────────────>│
+       │                                  │<───────────────────────────────────┤
+       │                                  │ 8. Atomic DB Transaction:          │
        │                                  │    - insert PaymentEvidence        │
        │                                  │    - Audit: PAYMENT_EVIDENCE_UPLOADED
        │                                  │    - Outbox: evidence.uploaded     │
        │                                  │    - complete IdempotencyKey       │
-       │ 8. 201 PaymentEvidenceRead       │                                    │
+       │ 9. 201 PaymentEvidenceRead       │                                    │
        │<─────────────────────────────────┤                                    │
 ```
 
@@ -159,15 +166,19 @@ Angular (Web Client)              FastAPI (recon-api)                  MinIO / S
 - **Response** (`201 Created`, `EvidenceUploadIntentResponse`):
 ```json
 {
-  "storage_key": "business/018f01b5-5fc8-7d9d-a062-4e1ed10de327/evidence/018f01b5-faaa-780a-80ba-45bb21b758d0",
-  "upload_url": "http://localhost:9000/payment-evidence/business/...?X-Amz-Signature=...",
+  "storage_key": "business/018f01b5-5fc8-7d9d-a062-4e1ed10de327/payments/018f01b5-d2f5-780a-80ba-45bb21b758d9/staging/018f01b5-faaa-780a-80ba-45bb21b758d0",
+  "upload_url": "http://localhost:9000/payment-evidence",
+  "upload_fields": {
+    "key": "business/018f01b5-5fc8-7d9d-a062-4e1ed10de327/payments/018f01b5-d2f5-780a-80ba-45bb21b758d9/staging/018f01b5-faaa-780a-80ba-45bb21b758d0",
+    "Content-Type": "image/jpeg",
+    "policy": "eyJleHBpcmF0aW9uIj...",
+    "x-amz-signature": "..."
+  },
   "expires_at": "2026-09-09T20:15:00Z",
-  "required_headers": {
-    "Content-Type": "image/jpeg"
-  }
+  "required_headers": {}
 }
 ```
-*Note*: No database record is inserted during upload intent.
+*Note*: No database record is inserted during upload intent. The storage boundary policy enforces `content-length-range: [1, 10485760]`.
 
 ---
 
@@ -180,16 +191,17 @@ Angular (Web Client)              FastAPI (recon-api)                  MinIO / S
 - **Authorization**:
   - `create_payment_evidence`
 - **Server-Side Verifications**:
-  1. Storage key structure must match active business (`business/{business_id}/evidence/*`);
+  1. Storage key structure must match active business and target payment (`business/{business_id}/payments/{payment_id}/staging/*`);
   2. Target payment must exist in business and be digital;
-  3. Storage object exists in MinIO/S3;
-  4. Content length matches declared `size_bytes`;
+  3. Staging storage object exists in MinIO/S3;
+  4. Content length matches declared `size_bytes` (and `<= 10 MiB`);
   5. Content type matches declared `mime_type`;
-  6. Streaming SHA-256 computed over object payload matches declared `sha256`.
+  6. Streaming SHA-256 computed over object payload matches declared `sha256`;
+  7. Atomic promotion from staging object to server-controlled final immutable key (`business/{business_id}/payments/{payment_id}/evidence/*`) and deletion of staging object.
 - **Request Body** (`EvidenceFinalizeRequest`):
 ```json
 {
-  "storage_key": "business/018f01b5-5fc8-7d9d-a062-4e1ed10de327/evidence/018f01b5-faaa-780a-80ba-45bb21b758d0",
+  "storage_key": "business/018f01b5-5fc8-7d9d-a062-4e1ed10de327/payments/018f01b5-d2f5-780a-80ba-45bb21b758d9/staging/018f01b5-faaa-780a-80ba-45bb21b758d0",
   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "mime_type": "image/jpeg",
   "size_bytes": 1048576,
@@ -204,7 +216,7 @@ Angular (Web Client)              FastAPI (recon-api)                  MinIO / S
   "id": "018f01b5-fbbb-780a-80ba-45bb21b758d1",
   "business_id": "018f01b5-5fc8-7d9d-a062-4e1ed10de327",
   "payment_id": "018f01b5-d2f5-780a-80ba-45bb21b758d9",
-  "storage_key": "business/018f01b5-5fc8-7d9d-a062-4e1ed10de327/evidence/018f01b5-faaa-780a-80ba-45bb21b758d0",
+  "storage_key": "business/018f01b5-5fc8-7d9d-a062-4e1ed10de327/payments/018f01b5-d2f5-780a-80ba-45bb21b758d9/evidence/018f01b5-faaa-780a-80ba-45bb21b758e9",
   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "mime_type": "image/jpeg",
   "size_bytes": 1048576,

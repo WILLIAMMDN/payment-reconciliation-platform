@@ -78,11 +78,13 @@ export class InMemoryPaymentsRepository extends PaymentsRepository {
     uploadUrl: string,
     file: Blob,
     mimeType: string,
+    uploadFields?: Record<string, string>,
     requiredHeaders?: Record<string, string>
   ): Promise<void> {
     void uploadUrl;
     void file;
     void mimeType;
+    void uploadFields;
     void requiredHeaders;
     // In-memory mock succeeds immediately
     return Promise.resolve();

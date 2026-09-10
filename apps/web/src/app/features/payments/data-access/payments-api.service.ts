@@ -52,8 +52,18 @@ export class PaymentsApiService {
     uploadUrl: string,
     file: Blob,
     mimeType: string,
+    uploadFields?: Record<string, string>,
     requiredHeaders?: Record<string, string>
   ): Observable<void> {
+    if (uploadFields && Object.keys(uploadFields).length > 0) {
+      const formData = new FormData();
+      for (const [key, value] of Object.entries(uploadFields)) {
+        formData.append(key, value);
+      }
+      formData.append('file', file);
+      return this.http.post<void>(uploadUrl, formData);
+    }
+
     let headers = new HttpHeaders({
       'Content-Type': mimeType,
     });

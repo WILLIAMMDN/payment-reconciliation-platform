@@ -47,6 +47,7 @@ export interface EvidenceUploadIntentRequest {
 export interface EvidenceUploadIntentResponse {
   readonly storage_key: string;
   readonly upload_url: string;
+  readonly upload_fields?: Record<string, string>;
   readonly expires_at: string;
   readonly required_headers?: Record<string, string>;
 }

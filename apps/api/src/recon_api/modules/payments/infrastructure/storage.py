@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import logging
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
@@ -17,15 +18,82 @@ from recon_api.core.config.settings import Settings
 from recon_api.modules.payments.application.ports import StoragePort
 from recon_api.modules.payments.domain.errors import (
     EvidenceObjectNotFoundError,
+    EvidenceStorageKeyInvalidError,
     EvidenceVerificationFailedError,
 )
 
 logger = logging.getLogger(__name__)
 
 
-def generate_storage_key(business_id: UUID) -> str:
-    """Generate an opaque tenant-scoped object storage key."""
-    return f"business/{business_id}/evidence/{uuid4()}"
+@dataclass(frozen=True, slots=True)
+class ParsedStorageKey:
+    """Parsed and validated components of a tenant- and payment-bound storage key."""
+
+    business_id: UUID
+    payment_id: UUID
+    category: str
+    object_id: UUID
+
+
+def generate_staging_storage_key(business_id: UUID, payment_id: UUID) -> str:
+    """Generate an opaque tenant- and payment-scoped staging storage key."""
+    return f"business/{business_id}/payments/{payment_id}/staging/{uuid4()}"
+
+
+def generate_evidence_storage_key(business_id: UUID, payment_id: UUID) -> str:
+    """Generate an opaque tenant- and payment-scoped final immutable evidence storage key."""
+    return f"business/{business_id}/payments/{payment_id}/evidence/{uuid4()}"
+
+
+def generate_storage_key(business_id: UUID, payment_id: UUID, category: str = "staging") -> str:
+    """Generate an opaque tenant- and payment-scoped object storage key."""
+    return f"business/{business_id}/payments/{payment_id}/{category}/{uuid4()}"
+
+
+def parse_storage_key(storage_key: str) -> ParsedStorageKey:
+    """Parse and strictly validate the format of a storage key.
+
+    Expected format: business/{business_id}/payments/{payment_id}/{category}/{object_id}
+    """
+    parts = storage_key.strip().split("/")
+    if len(parts) != 6:
+        raise EvidenceStorageKeyInvalidError
+    if parts[0] != "business" or parts[2] != "payments":
+        raise EvidenceStorageKeyInvalidError
+    if parts[4] not in ("staging", "evidence"):
+        raise EvidenceStorageKeyInvalidError
+
+    try:
+        business_id = UUID(parts[1])
+        payment_id = UUID(parts[3])
+        object_id = UUID(parts[5])
+    except ValueError as err:
+        raise EvidenceStorageKeyInvalidError from err
+
+    return ParsedStorageKey(
+        business_id=business_id,
+        payment_id=payment_id,
+        category=parts[4],
+        object_id=object_id,
+    )
+
+
+def validate_storage_key(
+    storage_key: str,
+    *,
+    expected_business_id: UUID,
+    expected_payment_id: UUID,
+    allowed_categories: tuple[str, ...] = ("staging", "evidence"),
+) -> ParsedStorageKey:
+    """Central parser/validator: enforces business, payment, and allowed categories."""
+    parsed = parse_storage_key(storage_key)
+    if parsed.business_id != expected_business_id:
+        raise EvidenceStorageKeyInvalidError
+    if parsed.payment_id != expected_payment_id:
+        raise EvidenceStorageKeyInvalidError
+    if parsed.category not in allowed_categories:
+        raise EvidenceStorageKeyInvalidError
+    return parsed
 
 
 class S3CompatibleStorageAdapter(StoragePort):
@@ -63,11 +131,15 @@ class S3CompatibleStorageAdapter(StoragePort):
             access_key=settings.s3_access_key,
             secret_key=settings.s3_secret_key,
         )
-        adapter.ensure_bucket_exists()
+        if settings.s3_auto_provision:
+            adapter.provision_storage(allowed_origins=settings.cors_allowed_origins)
         return adapter
 
-    def ensure_bucket_exists(self) -> None:
-        """Create bucket and configure CORS if needed for local development / testing."""
+    def provision_storage(self, *, allowed_origins: tuple[str, ...] = ()) -> None:
+        """Create bucket if needed and configure CORS for authorized web origins.
+
+        Bucket remains private (no public read).
+        """
         try:
             self._client.head_bucket(Bucket=self._bucket)
         except ClientError:
@@ -77,12 +149,17 @@ class S3CompatibleStorageAdapter(StoragePort):
                 logger.warning("Could not create bucket %s: %s", self._bucket, err)
 
         try:
+            origins = (
+                list(allowed_origins)
+                if allowed_origins
+                else ["http://localhost:4200", "http://127.0.0.1:4200"]
+            )
             cors_config: dict[str, Any] = {
                 "CORSRules": [
                     {
                         "AllowedHeaders": ["*"],
-                        "AllowedMethods": ["GET", "PUT", "HEAD"],
-                        "AllowedOrigins": ["*"],
+                        "AllowedMethods": ["GET", "POST", "PUT", "HEAD"],
+                        "AllowedOrigins": origins,
                         "ExposeHeaders": ["ETag"],
                         "MaxAgeSeconds": 3600,
                     }
@@ -93,7 +170,38 @@ class S3CompatibleStorageAdapter(StoragePort):
                 CORSConfiguration=cors_config,  # type: ignore[arg-type]
             )
         except Exception as err:
-            logger.debug("Failed to set bucket CORS (may not be supported): %s", err)
+            logger.debug("Failed to set bucket CORS: %s", err)
+
+    def ensure_bucket_exists(self) -> None:
+        """Backward-compatible alias for explicit provisioning."""
+        self.provision_storage()
+
+    def generate_presigned_post(
+        self,
+        *,
+        storage_key: str,
+        mime_type: str,
+        expires_in_seconds: int,
+        max_size_bytes: int = 10 * 1024 * 1024,
+    ) -> tuple[str, dict[str, str]]:
+        """Generate presigned POST URL and form fields enforcing storage size boundary."""
+        fields = {"Content-Type": mime_type}
+        conditions: list[Any] = [
+            ["content-length-range", 1, max_size_bytes],
+            ["eq", "$Content-Type", mime_type],
+            {"bucket": self._bucket},
+            {"key": storage_key},
+        ]
+        post_data: dict[str, Any] = self._client.generate_presigned_post(
+            Bucket=self._bucket,
+            Key=storage_key,
+            Fields=fields,
+            Conditions=conditions,
+            ExpiresIn=expires_in_seconds,
+        )
+        url: str = post_data["url"]
+        post_fields: dict[str, str] = {str(k): str(v) for k, v in post_data["fields"].items()}
+        return url, post_fields
 
     def generate_presigned_upload_url(
         self,
@@ -161,3 +269,23 @@ class S3CompatibleStorageAdapter(StoragePort):
             raise EvidenceVerificationFailedError(
                 f"SHA-256 mismatch: expected {expected_sha256}, got {computed_hash}"
             )
+
+    async def promote_staging_object(
+        self,
+        *,
+        staging_key: str,
+        final_key: str,
+    ) -> None:
+        """Atomically copy staging object to immutable final server key and delete staging."""
+        copy_source = {"Bucket": self._bucket, "Key": staging_key}
+        await asyncio.to_thread(
+            self._client.copy_object,
+            Bucket=self._bucket,
+            CopySource=copy_source,  # type: ignore[arg-type]
+            Key=final_key,
+        )
+        await asyncio.to_thread(
+            self._client.delete_object,
+            Bucket=self._bucket,
+            Key=staging_key,
+        )

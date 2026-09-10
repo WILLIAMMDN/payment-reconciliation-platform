@@ -122,8 +122,9 @@ describe('HttpPaymentsRepository', () => {
 
   it('should handle evidence upload intent, direct PUT, and finalization', async () => {
     const intentResponse = {
-      storage_key: 'business/biz-1/evidence/uuid-1.jpg',
-      upload_url: 'http://localhost:9000/presigned-put',
+      storage_key: 'business/biz-1/payments/pay-uuid-2/staging/uuid-1.jpg',
+      upload_url: 'http://localhost:9000/payment-evidence',
+      upload_fields: { key: 'business/biz-1/payments/pay-uuid-2/staging/uuid-1.jpg' },
       expires_at: '2026-09-09T10:15:00Z',
       required_headers: { 'Content-Type': 'image/jpeg' },
     };
@@ -134,7 +135,7 @@ describe('HttpPaymentsRepository', () => {
       id: 'evi-1',
       business_id: 'biz-1',
       payment_id: 'pay-uuid-2',
-      storage_key: intentResponse.storage_key,
+      storage_key: 'business/biz-1/payments/pay-uuid-2/evidence/uuid-final.jpg',
       sha256: 'a'.repeat(64),
       mime_type: 'image/jpeg',
       size_bytes: 1234,
@@ -150,8 +151,19 @@ describe('HttpPaymentsRepository', () => {
     expect(intent.storage_key).toBe(intentResponse.storage_key);
 
     const blob = new Blob(['mock-data'], { type: 'image/jpeg' });
-    await repository.uploadToPresignedUrl(intent.upload_url, blob, 'image/jpeg');
-    expect(paymentsApiMock.uploadToPresignedUrl).toHaveBeenCalled();
+    await repository.uploadToPresignedUrl(
+      intent.upload_url,
+      blob,
+      'image/jpeg',
+      intent.upload_fields
+    );
+    expect(paymentsApiMock.uploadToPresignedUrl).toHaveBeenCalledWith(
+      intent.upload_url,
+      blob,
+      'image/jpeg',
+      intent.upload_fields,
+      undefined
+    );
 
     const finalized = await repository.finalizeEvidence('pay-uuid-2', {
       storage_key: intent.storage_key,
