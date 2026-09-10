@@ -1,6 +1,7 @@
 """Business context application operation tests."""
 
 import asyncio
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -8,7 +9,7 @@ import pytest
 
 from recon_api.modules.businesses.application.resolve_context import ResolveBusinessContext
 from recon_api.modules.businesses.domain.entities import Business, BusinessContext, Membership
-from recon_api.modules.businesses.domain.enums import BusinessRole
+from recon_api.modules.businesses.domain.enums import BusinessOperatingMode, BusinessRole
 from recon_api.modules.businesses.domain.errors import BusinessAccessDeniedError
 from recon_api.modules.identity_access.domain.entities import CurrentUser
 
@@ -24,6 +25,9 @@ class StubBusinessContextRepository:
         self.requested_lookup = (user_id, business_id)
         return self.context
 
+    async def list_for_user(self, *, user_id: UUID) -> Sequence[BusinessContext]:
+        return [self.context] if self.context is not None else []
+
 
 def _context() -> BusinessContext:
     now = datetime.now(UTC)
@@ -33,6 +37,7 @@ def _context() -> BusinessContext:
         name="Bodega Norte",
         currency="PEN",
         timezone="America/Lima",
+        operating_mode=BusinessOperatingMode.SOLO,
         created_at=now,
         updated_at=now,
     )

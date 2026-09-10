@@ -18,7 +18,7 @@ from recon_api.core.database.boundary import Database
 from recon_api.core.database.dependencies import get_database_session
 from recon_api.modules.branches.infrastructure.models import BranchRecord
 from recon_api.modules.businesses.domain.entities import Business
-from recon_api.modules.businesses.domain.enums import BusinessRole
+from recon_api.modules.businesses.domain.enums import BusinessOperatingMode, BusinessRole
 from recon_api.modules.businesses.infrastructure.models import BusinessRecord, MembershipRecord
 from recon_api.modules.cash_movements.application.use_cases import CreateCashMovement
 from recon_api.modules.cash_movements.domain.enums import CashMovementType
@@ -358,6 +358,7 @@ async def _committed_environment(database: Database) -> tuple[Business, UUID, UU
             name=env.business.name,
             currency=env.business.currency,
             timezone=env.business.timezone,
+            operating_mode=BusinessOperatingMode.SOLO,
             created_at=env.business.created_at,
             updated_at=env.business.updated_at,
         )

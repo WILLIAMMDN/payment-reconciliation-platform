@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from recon_api.modules.businesses.domain.enums import BusinessRole
+from recon_api.modules.businesses.domain.enums import BusinessOperatingMode, BusinessRole
 from recon_api.modules.identity_access.domain.entities import CurrentUser
 
 
@@ -16,6 +16,7 @@ class Business:
     name: str
     currency: str
     timezone: str
+    operating_mode: BusinessOperatingMode
     created_at: datetime
     updated_at: datetime
 

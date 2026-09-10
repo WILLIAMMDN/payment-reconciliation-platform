@@ -2,7 +2,7 @@
 
 import asyncio
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from alembic import command
@@ -15,7 +15,7 @@ from sqlalchemy.pool import NullPool
 pytestmark = pytest.mark.integration
 
 _API_ROOT = Path(__file__).parents[2]
-_HEAD_REVISION = "0009_evidence_human_review"
+_HEAD_REVISION = "0010_business_operating_mode"
 
 
 async def _create_database(database_url: str, database_name: str) -> None:
@@ -115,6 +115,7 @@ def test_migration_chain_step_by_step(
         "0007_digital_payment_evidence",
         "0008_evidence_extraction",
         "0009_evidence_human_review",
+        "0010_business_operating_mode",
     ]
 
     asyncio.run(_create_database(integration_database_url, database_name))
@@ -125,6 +126,122 @@ def test_migration_chain_step_by_step(
 
         command.upgrade(config, "head")
         assert asyncio.run(_current_revision(rendered_migration_url)) == _HEAD_REVISION
+    finally:
+        asyncio.run(_drop_database(integration_database_url, database_name))
+
+
+def test_migration_backfills_business_operating_mode_by_membership_count(
+    integration_database_url: str,
+) -> None:
+    """One-member businesses become SOLO; multi-member businesses become TEAM."""
+    database_name = f"recon_operating_mode_test_{uuid4().hex}"
+    migration_url = make_url(integration_database_url).set(database=database_name)
+    rendered_migration_url = migration_url.render_as_string(hide_password=False)
+    config = Config(str(_API_ROOT / "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", rendered_migration_url.replace("%", "%%"))
+
+    solo_business_id = uuid4()
+    team_business_id = uuid4()
+    solo_user_id = uuid4()
+    team_owner_id = uuid4()
+    team_worker_id = uuid4()
+
+    async def _insert_legacy_businesses() -> None:
+        engine = create_async_engine(rendered_migration_url, poolclass=NullPool)
+        try:
+            async with engine.begin() as connection:
+                await connection.execute(
+                    text("INSERT INTO users (id) VALUES (:solo), (:owner), (:worker)"),
+                    {
+                        "solo": solo_user_id,
+                        "owner": team_owner_id,
+                        "worker": team_worker_id,
+                    },
+                )
+                await connection.execute(
+                    text(
+                        "INSERT INTO businesses (id, name) "
+                        "VALUES (:solo_id, 'Solo Legacy'), (:team_id, 'Team Legacy')"
+                    ),
+                    {"solo_id": solo_business_id, "team_id": team_business_id},
+                )
+                await connection.execute(
+                    text(
+                        "INSERT INTO memberships (id, business_id, user_id, role) VALUES "
+                        "(:solo_membership, :solo_business, :solo_user, 'OWNER'), "
+                        "(:team_owner_membership, :team_business, :team_owner, 'OWNER'), "
+                        "(:team_worker_membership, :team_business, :team_worker, 'WORKER')"
+                    ),
+                    {
+                        "solo_membership": uuid4(),
+                        "solo_business": solo_business_id,
+                        "solo_user": solo_user_id,
+                        "team_owner_membership": uuid4(),
+                        "team_business": team_business_id,
+                        "team_owner": team_owner_id,
+                        "team_worker_membership": uuid4(),
+                        "team_worker": team_worker_id,
+                    },
+                )
+        finally:
+            await engine.dispose()
+
+    async def _verify_upgrade() -> None:
+        engine = create_async_engine(rendered_migration_url, poolclass=NullPool)
+        try:
+            async with engine.begin() as connection:
+                rows = (
+                    await connection.execute(text("SELECT id, operating_mode FROM businesses"))
+                ).all()
+                modes: dict[UUID, str] = {row.id: row.operating_mode for row in rows}
+                assert modes[solo_business_id] == "SOLO"
+                assert modes[team_business_id] == "TEAM"
+
+                default_business_id = uuid4()
+                await connection.execute(
+                    text("INSERT INTO businesses (id, name) VALUES (:id, 'New Default')"),
+                    {"id": default_business_id},
+                )
+                assert (
+                    await connection.scalar(
+                        text("SELECT operating_mode FROM businesses WHERE id = :id"),
+                        {"id": default_business_id},
+                    )
+                    == "SOLO"
+                )
+        finally:
+            await engine.dispose()
+
+    async def _verify_downgrade() -> None:
+        engine = create_async_engine(rendered_migration_url, poolclass=NullPool)
+        try:
+            async with engine.connect() as connection:
+                column_count = await connection.scalar(
+                    text(
+                        "SELECT count(*) FROM information_schema.columns "
+                        "WHERE table_name = 'businesses' AND column_name = 'operating_mode'"
+                    )
+                )
+                index_count = await connection.scalar(
+                    text(
+                        "SELECT count(*) FROM pg_indexes "
+                        "WHERE indexname = 'uq_idempotency_keys_create_business_actor_key'"
+                    )
+                )
+                assert column_count == 0
+                assert index_count == 0
+        finally:
+            await engine.dispose()
+
+    asyncio.run(_create_database(integration_database_url, database_name))
+    try:
+        command.upgrade(config, "0009_evidence_human_review")
+        asyncio.run(_insert_legacy_businesses())
+        command.upgrade(config, "0010_business_operating_mode")
+        asyncio.run(_verify_upgrade())
+
+        command.downgrade(config, "0009_evidence_human_review")
+        asyncio.run(_verify_downgrade())
     finally:
         asyncio.run(_drop_database(integration_database_url, database_name))
 

@@ -126,3 +126,10 @@ Authorization is centralized and decoupled from router handlers:
    context: Annotated[BusinessContext, Depends(require_permission(Permission.CREATE_BRANCH))]
    ```
 4. **No Router Logic Leaks**: Routers never inspect `context.membership.role` directly using `if/else` statements.
+5. **Role-aware UX Context**: `GET /api/v1/businesses/current` returns `role` and
+   `permissions` directly from `AuthorizationPolicy` / `ROLE_PERMISSIONS`; it does not
+   maintain a second permission matrix. This list represents RBAC capability only.
+   `CONDITIONAL` capabilities such as `close_shift` are included for an eligible
+   `WORKER`, but concrete domain invariants (for example, ownership of the active shift)
+   must still pass. The response never implies resource-specific facts such as
+   `can_close_current_shift=true`.

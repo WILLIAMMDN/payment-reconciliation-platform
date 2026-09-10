@@ -1,26 +1,81 @@
-"""Minimal protected business API."""
+"""Authenticated business bootstrap and active-context API."""
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from recon_api.modules.businesses.domain.entities import Business
-from recon_api.modules.businesses.presentation.dependencies import get_current_business
-from recon_api.modules.businesses.presentation.schemas import CurrentBusinessResponse
+from recon_api.core.database.boundary import Database
+from recon_api.core.database.dependencies import get_database, get_database_session
+from recon_api.core.logging.request_id import get_request_id
+from recon_api.modules.businesses.application.create_business import (
+    CreateBusiness,
+    CreateBusinessCommand,
+)
+from recon_api.modules.businesses.application.list_businesses import ListUserBusinesses
+from recon_api.modules.businesses.domain.entities import BusinessContext
+from recon_api.modules.businesses.infrastructure.repositories import (
+    SqlAlchemyBusinessContextRepository,
+)
+from recon_api.modules.businesses.presentation.dependencies import get_business_context
+from recon_api.modules.businesses.presentation.schemas import (
+    BusinessCreateRequest,
+    BusinessCreateResponse,
+    CurrentBusinessResponse,
+    UserBusinessResponse,
+)
+from recon_api.modules.financial_controls.presentation.dependencies import require_idempotency_key
+from recon_api.modules.identity_access.domain.entities import CurrentUser
+from recon_api.modules.identity_access.presentation.dependencies import get_current_user
 
 router = APIRouter(prefix="/businesses", tags=["businesses"])
 
 
+@router.post(
+    "",
+    response_model=BusinessCreateResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a business and OWNER membership",
+)
+async def create_business(
+    payload: BusinessCreateRequest,
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    idempotency_key: Annotated[str, Depends(require_idempotency_key)],
+    database: Annotated[Database, Depends(get_database)],
+) -> dict[str, object]:
+    """Bootstrap a business without requiring an active X-Business-Id header."""
+    return await CreateBusiness(database).execute(
+        CreateBusinessCommand(
+            actor_user_id=current_user.id,
+            idempotency_key=idempotency_key,
+            name=payload.name,
+            operating_mode=payload.operating_mode,
+            currency=payload.currency,
+            timezone=payload.timezone,
+            request_id=get_request_id(),
+        )
+    )
+
+
+@router.get(
+    "",
+    response_model=list[UserBusinessResponse],
+    status_code=status.HTTP_200_OK,
+    summary="List the authenticated user's businesses",
+)
+async def list_businesses(
+    current_user: Annotated[CurrentUser, Depends(get_current_user)],
+    session: Annotated[AsyncSession, Depends(get_database_session)],
+) -> list[UserBusinessResponse]:
+    """List only businesses reached through the authenticated user's memberships."""
+    repository = SqlAlchemyBusinessContextRepository(session)
+    contexts = await ListUserBusinesses(repository).execute(current_user=current_user)
+    return [UserBusinessResponse.from_context(context) for context in contexts]
+
+
 @router.get("/current", response_model=CurrentBusinessResponse)
 async def current_business(
-    business: Annotated[Business, Depends(get_current_business)],
+    context: Annotated[BusinessContext, Depends(get_business_context)],
 ) -> CurrentBusinessResponse:
-    """Return the business already authorized for the current user and request."""
-    return CurrentBusinessResponse(
-        id=business.id,
-        name=business.name,
-        currency=business.currency,
-        timezone=business.timezone,
-        created_at=business.created_at,
-        updated_at=business.updated_at,
-    )
+    """Return active business product context and canonical RBAC capabilities."""
+    return CurrentBusinessResponse.from_context(context)
