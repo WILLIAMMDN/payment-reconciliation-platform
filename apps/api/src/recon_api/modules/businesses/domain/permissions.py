@@ -22,6 +22,7 @@ class Permission(StrEnum):
     CREATE_CASH_PAYMENT = "create_cash_payment"
     CREATE_DIGITAL_PAYMENT = "create_digital_payment"
     CREATE_PAYMENT_EVIDENCE = "create_payment_evidence"
+    REVIEW_PAYMENT_EVIDENCE = "review_payment_evidence"
     CREATE_CASH_MOVEMENT = "create_cash_movement"
     REVERSE_CASH_MOVEMENT = "reverse_cash_movement"
     DECLARE_OBSERVED_CASH = "declare_observed_cash"
@@ -52,6 +53,7 @@ ROLE_PERMISSIONS: Final[dict[BusinessRole, frozenset[Permission]]] = {
             Permission.CREATE_CASH_PAYMENT,
             Permission.CREATE_DIGITAL_PAYMENT,
             Permission.CREATE_PAYMENT_EVIDENCE,
+            Permission.REVIEW_PAYMENT_EVIDENCE,
             Permission.CREATE_CASH_MOVEMENT,
             Permission.REVERSE_CASH_MOVEMENT,
             Permission.DECLARE_OBSERVED_CASH,
@@ -71,6 +73,7 @@ ROLE_PERMISSIONS: Final[dict[BusinessRole, frozenset[Permission]]] = {
             Permission.CREATE_CASH_PAYMENT,
             Permission.CREATE_DIGITAL_PAYMENT,
             Permission.CREATE_PAYMENT_EVIDENCE,
+            Permission.REVIEW_PAYMENT_EVIDENCE,
             Permission.CREATE_CASH_MOVEMENT,
             Permission.REVERSE_CASH_MOVEMENT,
             Permission.DECLARE_OBSERVED_CASH,
@@ -88,6 +91,7 @@ ROLE_PERMISSIONS: Final[dict[BusinessRole, frozenset[Permission]]] = {
             Permission.CREATE_CASH_PAYMENT,
             Permission.CREATE_DIGITAL_PAYMENT,
             Permission.CREATE_PAYMENT_EVIDENCE,
+            Permission.REVIEW_PAYMENT_EVIDENCE,
             Permission.CREATE_CASH_MOVEMENT,
             Permission.DECLARE_OBSERVED_CASH,
             Permission.CLOSE_SHIFT,

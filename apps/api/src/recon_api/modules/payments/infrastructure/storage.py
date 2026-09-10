@@ -245,6 +245,21 @@ class S3CompatibleStorageAdapter(StoragePort):
         )
         return url, {"Content-Type": mime_type}
 
+    def generate_presigned_read_url(
+        self,
+        *,
+        storage_key: str,
+        expires_in_seconds: int,
+    ) -> str:
+        """Generate a GET-only URL without exposing bucket credentials or write capability."""
+        url: str = self._client.generate_presigned_url(
+            ClientMethod="get_object",
+            Params={"Bucket": self._bucket, "Key": storage_key},
+            ExpiresIn=expires_in_seconds,
+            HttpMethod="GET",
+        )
+        return url
+
     async def verify_object_and_compute_sha256(
         self,
         *,

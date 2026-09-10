@@ -50,6 +50,15 @@ class StoragePort(Protocol):
         """Generate a presigned PUT URL and any required headers for direct client upload."""
         ...
 
+    def generate_presigned_read_url(
+        self,
+        *,
+        storage_key: str,
+        expires_in_seconds: int,
+    ) -> str:
+        """Generate a short-lived GET-only URL for one private final object."""
+        ...
+
     async def verify_object_and_compute_sha256(
         self,
         *,

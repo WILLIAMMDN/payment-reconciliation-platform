@@ -50,6 +50,16 @@ id, business_id, evidence_id, engine, engine_version, status, attempts, raw_text
 fields_json JSONB, overall_confidence INTEGER, error_code, started_at, completed_at, created_at
 UNIQUE(evidence_id)
 
+## payment_evidence_reviews
+id, business_id, evidence_id, extraction_id, revision, reviewed_by_user_id,
+corrections_json JSONB, effective_fields_json JSONB, reason, created_at
+UNIQUE(evidence_id,revision)
+
+Rows are append-only at the database boundary: `UPDATE` and `DELETE` are rejected.
+Composite foreign keys bind the evidence, extraction, and reviewer membership to the
+same Business. `revision > 0`; the effective review is the greatest revision for an
+evidence. OCR `raw_text`, `fields_json`, and `overall_confidence` remain immutable.
+
 ## reconciliations
 id, business_id, scope_type, scope_id, status, expected_amount, observed_amount, difference_amount, confidence, rule_version, created_at
 

@@ -51,6 +51,12 @@ class PaymentEvidenceExtractionRecord(Base):
             "evidence_id",
             name="uq_payment_evidence_extractions_evidence_id",
         ),
+        UniqueConstraint(
+            "id",
+            "evidence_id",
+            "business_id",
+            name="uq_payment_evidence_extractions_id_evidence_business",
+        ),
         ForeignKeyConstraint(
             ["evidence_id", "business_id"],
             ["payment_evidence.id", "payment_evidence.business_id"],
