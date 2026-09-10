@@ -25,6 +25,7 @@ from recon_api.modules.financial_controls.infrastructure.models import (
     AuditEventRecord,
     OutboxEventRecord,
 )
+from recon_api.modules.payments.application.duplicate_detection import BasicDuplicateDetector
 from recon_api.modules.payments.application.ports import StoragePort
 from recon_api.modules.payments.domain.entities import Payment, PaymentAllocation, PaymentEvidence
 from recon_api.modules.payments.domain.enums import (
@@ -456,6 +457,12 @@ class FinalizePaymentEvidence:
                     occurred_at=now,
                 ),
             ]
+        )
+        await BasicDuplicateDetector(self._session).reevaluate_payment(
+            business_id=business_id,
+            payment_id=payment.id,
+            trigger_type="evidence.finalized",
+            trigger_id=evidence.id,
         )
         await complete_command(
             self._session,

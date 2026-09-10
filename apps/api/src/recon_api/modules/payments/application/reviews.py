@@ -24,6 +24,7 @@ from recon_api.modules.financial_controls.infrastructure.models import (
     AuditEventRecord,
     OutboxEventRecord,
 )
+from recon_api.modules.payments.application.duplicate_detection import BasicDuplicateDetector
 from recon_api.modules.payments.application.ports import StoragePort
 from recon_api.modules.payments.domain.enums import EvidenceStatus
 from recon_api.modules.payments.domain.errors import (
@@ -227,6 +228,12 @@ class ReviewPaymentEvidence:
                     occurred_at=now,
                 ),
             ]
+        )
+        await BasicDuplicateDetector(self._session).reevaluate_payment(
+            business_id=business_id,
+            payment_id=payment_id,
+            trigger_type="evidence.reviewed",
+            trigger_id=review.id,
         )
         await complete_command(
             self._session,

@@ -72,10 +72,15 @@ class IdempotencyKeyRecord(Base):
 
 
 class AuditEventRecord(Base):
-    """Append-only user and domain accountability event."""
+    """Append-only user or system domain accountability event."""
 
     __tablename__ = "audit_events"
     __table_args__ = (
+        CheckConstraint(
+            "(actor_type = 'USER' AND actor_user_id IS NOT NULL) OR "
+            "(actor_type = 'SYSTEM' AND actor_user_id IS NULL)",
+            name="ck_audit_events_actor_consistent",
+        ),
         Index("ix_audit_events_business_id_occurred_at", "business_id", "occurred_at"),
     )
 
@@ -83,8 +88,11 @@ class AuditEventRecord(Base):
     business_id: Mapped[UUID] = mapped_column(
         PostgreSQLUUID(as_uuid=True), ForeignKey("businesses.id"), nullable=False
     )
-    actor_user_id: Mapped[UUID] = mapped_column(
-        PostgreSQLUUID(as_uuid=True), ForeignKey("users.id"), nullable=False
+    actor_user_id: Mapped[UUID | None] = mapped_column(
+        PostgreSQLUUID(as_uuid=True), ForeignKey("users.id"), nullable=True
+    )
+    actor_type: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="USER", server_default="USER"
     )
     entity_type: Mapped[str] = mapped_column(String(64), nullable=False)
     entity_id: Mapped[UUID] = mapped_column(PostgreSQLUUID(as_uuid=True), nullable=False)

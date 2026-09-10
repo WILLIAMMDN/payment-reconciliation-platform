@@ -21,6 +21,7 @@ from recon_api.modules.financial_controls.infrastructure.models import (
     AuditEventRecord,
     OutboxEventRecord,
 )
+from recon_api.modules.payments.application.duplicate_detection import BasicDuplicateDetector
 from recon_api.modules.payments.domain.enums import EvidenceStatus
 from recon_api.modules.payments.domain.errors import (
     EvidenceObjectNotFoundError,
@@ -161,6 +162,12 @@ class EvidenceExtractionProcessor:
             extraction.overall_confidence = normalized.overall_confidence
             extraction.error_code = None
             extraction.completed_at = now
+            await BasicDuplicateDetector(session).reevaluate_payment(
+                business_id=job.business_id,
+                payment_id=job.payment_id,
+                trigger_type="extraction.completed",
+                trigger_id=extraction.id,
+            )
             await self._add_result_events(
                 session,
                 job=job,
@@ -296,6 +303,12 @@ class EvidenceExtractionProcessor:
         extraction.overall_confidence = 0
         extraction.error_code = error.code.value
         extraction.completed_at = now
+        await BasicDuplicateDetector(session).reevaluate_payment(
+            business_id=job.business_id,
+            payment_id=job.payment_id,
+            trigger_type="extraction.completed",
+            trigger_id=extraction.id,
+        )
         await self._add_result_events(
             session,
             job=job,

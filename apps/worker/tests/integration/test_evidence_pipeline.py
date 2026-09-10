@@ -34,6 +34,9 @@ from recon_api.modules.financial_controls.infrastructure.models import (
     OutboxEventRecord,
 )
 from recon_api.modules.identity_access.infrastructure.models import UserRecord
+from recon_api.modules.payments.infrastructure.duplicate_models import (
+    PaymentDuplicateCandidateRecord,
+)
 from recon_api.modules.payments.infrastructure.models import (
     PaymentAllocationRecord,
     PaymentEvidenceRecord,
@@ -298,6 +301,11 @@ async def _cleanup(
     async with database.session_factory.begin() as session:
         business_id = environment.business_id
         await session.execute(
+            delete(PaymentDuplicateCandidateRecord).where(
+                PaymentDuplicateCandidateRecord.business_id == business_id
+            )
+        )
+        await session.execute(
             delete(PaymentEvidenceExtractionRecord).where(
                 PaymentEvidenceExtractionRecord.business_id == business_id
             )
@@ -467,9 +475,11 @@ def test_real_pipeline_concurrency_redelivery_and_failures() -> None:
                 }
 
                 # Two consumers receive duplicate transport entries for one fresh
-                # evidence. PostgreSQL locking + UNIQUE(evidence_id) leaves one result.
+                # evidence. A harmless trailing byte gives it a different SHA while
+                # preserving the same OCR fields, so this also exercises field-based
+                # duplicate detection from extraction.completed.
                 concurrent_evidence, concurrent_staging = await _create_uploaded_evidence(
-                    client, environment, fixture_payload, sale_suffix=uuid4().hex
+                    client, environment, fixture_payload + b"\n", sale_suffix=uuid4().hex
                 )
                 storage_keys.extend([concurrent_staging, str(concurrent_evidence["storage_key"])])
                 concurrent_stream = f"test:ocr:concurrent:{uuid4()}"
@@ -515,7 +525,29 @@ def test_real_pipeline_concurrency_redelivery_and_failures() -> None:
                             == UUID(str(concurrent_evidence["id"]))
                         )
                     )
+                    candidates = list(
+                        await session.scalars(
+                            select(PaymentDuplicateCandidateRecord).where(
+                                PaymentDuplicateCandidateRecord.business_id
+                                == environment.business_id
+                            )
+                        )
+                    )
                 assert concurrent_count == 1
+                field_candidate = next(
+                    candidate
+                    for candidate in candidates
+                    if {
+                        candidate.payment_a_id,
+                        candidate.payment_b_id,
+                    }
+                    == {
+                        UUID(str(evidence["payment_id"])),
+                        UUID(str(concurrent_evidence["payment_id"])),
+                    }
+                )
+                assert "SAME_OPERATION_CODE" in field_candidate.signals_json
+                assert "IDENTICAL_EVIDENCE_SHA" not in field_candidate.signals_json
 
                 # Commit without XACK, then reclaim the pending message and ACK the
                 # idempotent terminal observation from another consumer.
@@ -638,6 +670,22 @@ def test_real_pipeline_concurrency_redelivery_and_failures() -> None:
                             )
                         ).all()
                     )
+                    duplicate_statuses = list(
+                        (
+                            await session.scalars(
+                                select(PaymentRecord.duplicate_status).where(
+                                    PaymentRecord.business_id == environment.business_id
+                                )
+                            )
+                        ).all()
+                    )
+                    candidate_count = await session.scalar(
+                        select(func.count())
+                        .select_from(PaymentDuplicateCandidateRecord)
+                        .where(
+                            PaymentDuplicateCandidateRecord.business_id == environment.business_id
+                        )
+                    )
                     audit_actions = set(
                         (
                             await session.scalars(
@@ -648,6 +696,8 @@ def test_real_pipeline_concurrency_redelivery_and_failures() -> None:
                         ).all()
                     )
                 assert payment_statuses and set(payment_statuses) == {"RECORDED"}
+                assert candidate_count is not None and candidate_count > 0
+                assert set(duplicate_statuses) <= {"NONE", "POSSIBLE_DUPLICATE"}
                 assert "PAYMENT_EVIDENCE_EXTRACTED" in audit_actions
                 assert "PAYMENT_EVIDENCE_EXTRACTION_FAILED" in audit_actions
         finally:

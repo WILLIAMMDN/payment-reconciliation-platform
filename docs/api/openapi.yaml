@@ -553,6 +553,80 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/payments/{payment_id}:
+    get:
+      tags:
+      - payments
+      summary: Get Payment
+      description: Read one Payment, including its current duplicate status, tenant-safely.
+      operationId: get_payment_api_v1_payments__payment_id__get
+      parameters:
+      - name: payment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Payment Id
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentRead'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/payments/{payment_id}/duplicate-candidates:
+    get:
+      tags:
+      - payments
+      summary: List Duplicate Candidates
+      description: List durable duplicate explanations inside the active Business boundary.
+      operationId: list_duplicate_candidates_api_v1_payments__payment_id__duplicate_candidates_get
+      parameters:
+      - name: payment_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Payment Id
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PaymentDuplicateCandidateRead'
+                title: Response List Duplicate Candidates Api V1 Payments  Payment
+                  Id  Duplicate Candidates Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/payments/{payment_id}/evidence/upload-intent:
     post:
       tags:
@@ -1681,6 +1755,23 @@ components:
       - confidence
       title: DetectedFieldRead
       description: One normalized detected value and its OCR-derived confidence.
+    DuplicateCandidateStatus:
+      type: string
+      enum:
+      - ACTIVE
+      - SUPERSEDED
+      title: DuplicateCandidateStatus
+    DuplicateSignal:
+      type: string
+      enum:
+      - IDENTICAL_EVIDENCE_SHA
+      - SAME_OPERATION_CODE
+      - SAME_AMOUNT
+      - SAME_METHOD
+      - SAME_CURRENCY
+      - NEAR_OCCURRED_AT
+      - SAME_RECIPIENT
+      title: DuplicateSignal
     DuplicateStatus:
       type: string
       enum:
@@ -2151,6 +2242,36 @@ components:
       - currency
       title: PaymentCreate
       description: One full payment tender for one Sale; Shift is server-derived.
+    PaymentDuplicateCandidateRead:
+      properties:
+        candidate_id:
+          type: string
+          format: uuid
+          title: Candidate Id
+        related_payment_id:
+          type: string
+          format: uuid
+          title: Related Payment Id
+        signals:
+          items:
+            $ref: '#/components/schemas/DuplicateSignal'
+          type: array
+          title: Signals
+        detected_at:
+          type: string
+          format: date-time
+          title: Detected At
+        status:
+          $ref: '#/components/schemas/DuplicateCandidateStatus'
+      type: object
+      required:
+      - candidate_id
+      - related_payment_id
+      - signals
+      - detected_at
+      - status
+      title: PaymentDuplicateCandidateRead
+      description: Minimal explanation for one durable Payment duplicate candidate.
     PaymentEvidenceRead:
       properties:
         id:
