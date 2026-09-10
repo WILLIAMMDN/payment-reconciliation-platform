@@ -1,12 +1,14 @@
-export type PaymentMethod = 'CASH';
+export type PaymentMethod = 'CASH' | 'YAPE' | 'PLIN' | 'BANK_TRANSFER';
 export type PaymentVerificationStatus = 'RECORDED';
 
-export interface CashPaymentCreateRequest {
+export interface PaymentCreateRequest {
   readonly sale_id: string;
-  readonly method: 'CASH';
+  readonly method: PaymentMethod;
   readonly amount: string; // Exact decimal string equal to sale total e.g. "150.50"
   readonly currency: string; // ISO 4217 e.g. "PEN"
 }
+
+export type CashPaymentCreateRequest = PaymentCreateRequest;
 
 export interface PaymentAllocationRead {
   readonly payment_id: string;
@@ -15,16 +17,63 @@ export interface PaymentAllocationRead {
   readonly currency: string;
 }
 
-export interface CashPaymentRead {
+export interface PaymentRead {
   readonly id: string;
   readonly business_id: string;
   readonly shift_id: string;
   readonly created_by_user_id: string;
-  readonly method: 'CASH';
+  readonly method: PaymentMethod;
   readonly amount: string;
   readonly currency: string;
   readonly verification_status: PaymentVerificationStatus;
+  readonly duplicate_status?: string;
   readonly occurred_at: string;
   readonly created_at: string;
   readonly allocation: PaymentAllocationRead;
 }
+
+export type CashPaymentRead = PaymentRead;
+
+export type EvidenceCaptureSource = 'CAMERA' | 'FILE';
+export type EvidenceStatus = 'UPLOADED' | 'PROCESSING' | 'EXTRACTED' | 'FAILED' | 'REVIEWED';
+export type EvidenceType = 'PAYMENT_RECEIPT';
+
+export interface EvidenceUploadIntentRequest {
+  readonly mime_type: string;
+  readonly size_bytes: number;
+  readonly capture_source: EvidenceCaptureSource;
+}
+
+export interface EvidenceUploadIntentResponse {
+  readonly storage_key: string;
+  readonly upload_url: string;
+  readonly upload_fields?: Record<string, string>;
+  readonly expires_at: string;
+  readonly required_headers?: Record<string, string>;
+}
+
+export interface EvidenceFinalizeRequest {
+  readonly storage_key: string;
+  readonly sha256: string;
+  readonly mime_type: string;
+  readonly size_bytes: number;
+  readonly evidence_type: 'PAYMENT_RECEIPT';
+  readonly capture_source: EvidenceCaptureSource;
+  readonly captured_at: string;
+}
+
+export interface PaymentEvidenceRead {
+  readonly id: string;
+  readonly business_id: string;
+  readonly payment_id: string;
+  readonly storage_key: string;
+  readonly sha256: string;
+  readonly mime_type: string;
+  readonly size_bytes: number;
+  readonly evidence_type: 'PAYMENT_RECEIPT';
+  readonly capture_source: EvidenceCaptureSource;
+  readonly status: 'UPLOADED';
+  readonly captured_at: string;
+  readonly created_at: string;
+}
+

@@ -47,6 +47,8 @@ Allowed values:
 | **Future Financial Actions (Frozen for FIN-001 / FIN-002)** | | | | |
 | `create_sale` | `ALLOW` | `ALLOW` | `ALLOW` | Recording commercial sales obligations is a core cashier activity, also executable by owners/admins. |
 | `create_cash_payment` | `ALLOW` | `ALLOW` | `ALLOW` | Receiving physical cash and recording payment tender is performed at the point of sale. |
+| `create_digital_payment` | `ALLOW` | `ALLOW` | `ALLOW` | Recording digital payment declarations (Yape, Plin, Bank Transfer) is a routine point-of-sale operation. |
+| `create_payment_evidence` | `ALLOW` | `ALLOW` | `ALLOW` | Capturing and uploading evidence receipts for payments is a routine point-of-sale operation. |
 | `create_cash_movement` | `ALLOW` | `ALLOW` | `CONDITIONAL` | **Condition**: In *"Tengo equipo"*, allowed only for routine movements (`CASH_IN`, `PAYOUT`, `CASH_DROP`) on an active shift operated by the worker, with a mandatory reason. `REVERSAL` is strictly prohibited under this action. Owners/Admins may record movements on any open shift in the business. |
 | `reverse_cash_movement` | `ALLOW` | `ALLOW` | `DENY` | Reversals negate previous cash movements. Separation of duties requires supervisor (`ADMIN`) or `OWNER` authorization to prevent drawer fraud. |
 | `declare_observed_cash` | `ALLOW` | `ALLOW` | `CONDITIONAL` | **Condition**: In *"Tengo equipo"*, workers declare physical cash count only for the shift they operated upon closing. Owners and Admins can declare observed cash for any shift. |

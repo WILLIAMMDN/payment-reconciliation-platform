@@ -1,16 +1,23 @@
-"""Framework-independent cash Payment and allocation facts."""
+"""Framework-independent Payment, allocation, and evidence facts."""
 
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from recon_api.modules.payments.domain.enums import PaymentMethod, PaymentVerificationStatus
+from recon_api.modules.payments.domain.enums import (
+    CaptureSource,
+    DuplicateStatus,
+    EvidenceStatus,
+    EvidenceType,
+    PaymentMethod,
+    PaymentVerificationStatus,
+)
 
 
 @dataclass(frozen=True, slots=True)
 class PaymentAllocation:
-    """The full immutable allocation of one VS01 cash Payment."""
+    """The full immutable allocation of one Payment."""
 
     payment_id: UUID
     sale_id: UUID
@@ -20,7 +27,7 @@ class PaymentAllocation:
 
 @dataclass(frozen=True, slots=True)
 class Payment:
-    """A recorded physical cash tender."""
+    """A recorded payment tender."""
 
     id: UUID
     business_id: UUID
@@ -31,4 +38,23 @@ class Payment:
     currency: str
     verification_status: PaymentVerificationStatus
     occurred_at: datetime
+    created_at: datetime
+    duplicate_status: DuplicateStatus = DuplicateStatus.NONE
+
+
+@dataclass(frozen=True, slots=True)
+class PaymentEvidence:
+    """An uploaded evidence artifact backing a digital payment."""
+
+    id: UUID
+    business_id: UUID
+    payment_id: UUID
+    storage_key: str
+    sha256: str
+    mime_type: str
+    size_bytes: int
+    evidence_type: EvidenceType
+    capture_source: CaptureSource
+    status: EvidenceStatus
+    captured_at: datetime
     created_at: datetime

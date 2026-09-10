@@ -65,140 +65,329 @@
         (click)="retryPayment()"
       >
         <span nz-icon nzType="sync" aria-hidden="true"></span>
-        <span>Reintentar Pago en Efectivo</span>
+        <span>{{ selectedMethod() === 'CASH' ? 'Reintentar Pago en Efectivo' : 'Reintentar Pago Digital' }}</span>
       </button>
     </div>
   }
 
-  <div class="sale-form-card">
-    <form (ngSubmit)="submitSale(false)" class="sale-form" novalidate>
-      <!-- Section 1: Monto -->
-      <div class="form-section">
-        <label for="sale-amount" class="section-label">
-          Monto Total <span class="required-star">*</span>
-        </label>
-
-        <div class="amount-input-wrapper">
-          <span class="currency-prefix">S/</span>
-          <input
-            id="sale-amount"
-            type="text"
-            [ngModel]="amountInput()"
-            (ngModelChange)="amountInput.set($event)"
-            name="amount"
-            class="large-amount-input"
-            placeholder="0.00"
-            required
-            aria-required="true"
-            [disabled]="!isShiftOpen() || isSubmitting()"
-          />
+  @if (recordedPayment(); as payment) {
+    @if (payment.method !== 'CASH') {
+      <!-- Evidence Attachment Step (VS02-001) -->
+      <div class="evidence-card" data-testid="evidence-attachment-step">
+        <div class="evidence-header">
+          <div class="step-indicator-badge">Paso 2: Adjuntar comprobante</div>
+          <h3 class="evidence-step-title">Comprobante de Pago Digital</h3>
+          <p class="evidence-step-sub">
+            Venta #{{ payment.saleNumber }} — Pago digital registrado
+          </p>
         </div>
 
-        <div class="quick-amounts-bar" aria-label="Montos rápidos">
-          <span class="quick-label">Montos rápidos:</span>
-          <div class="chips-group">
-            @for (val of quickAmounts; track val) {
-              <button
-                type="button"
-                class="amount-chip"
-                [class.active]="amountInput() === val.toFixed(2)"
-                [disabled]="!isShiftOpen() || isSubmitting()"
-                (click)="setQuickAmount(val)"
-              >
-                S/ {{ val }}.00
-              </button>
-            }
+        <!-- Invariant: "Pago digital registrado" (never "confirmado") -->
+        <div class="financial-invariant-banner" role="status">
+          <div class="banner-icon-col">
+            <span nz-icon nzType="info-circle" class="status-info-icon" aria-hidden="true"></span>
+          </div>
+          <div class="banner-body-col">
+            <div class="status-badge-row">
+              <span class="status-pill recorded">Pago digital registrado</span>
+            </div>
+            <p class="status-disclaimer">
+              Los fondos aún no están confirmados ni acreditados en cuenta bancaria. Adjunta la foto o captura del comprobante de transferencia para su posterior verificación y conciliación.
+            </p>
           </div>
         </div>
-      </div>
 
-      <!-- Section 2: Medio de Pago -->
-      <div class="form-section">
-        <span class="section-label" id="payment-methods-heading">
-          Método de Pago <span class="required-star">*</span>
-        </span>
-        <div class="payment-methods-grid" role="radiogroup" aria-labelledby="payment-methods-heading">
-          @for (method of paymentMethods; track method.key) {
+        <div class="payment-summary-strip">
+          <div class="summary-chip">
+            <span class="chip-label">Canal:</span>
+            <span class="chip-value highlight">{{ payment.method }}</span>
+          </div>
+          <div class="summary-chip">
+            <span class="chip-label">Monto:</span>
+            <span class="chip-value bold">{{ formattedPreview() }}</span>
+          </div>
+          <div class="summary-chip">
+            <span class="chip-label">Estado:</span>
+            <span class="chip-value text-primary">RECORDED</span>
+          </div>
+        </div>
+
+        <!-- Hidden mobile-web inputs -->
+        <input
+          #cameraInput
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          capture="environment"
+          style="display: none;"
+          (change)="onFileSelected($event, 'CAMERA')"
+          data-testid="camera-input"
+        />
+        <input
+          #fileInput
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          style="display: none;"
+          (change)="onFileSelected($event, 'FILE')"
+          data-testid="file-input"
+        />
+
+        <!-- Upload State Machine -->
+        @if (evidenceState() === 'idle') {
+          <div class="evidence-actions-box">
+            <p class="upload-lead-text">Selecciona una opción para adjuntar el comprobante:</p>
+            <div class="upload-options-grid">
+              <button
+                type="button"
+                class="btn-evidence-camera"
+                (click)="cameraInput.click()"
+                data-testid="btn-camera"
+              >
+                <span nz-icon nzType="camera" class="action-btn-icon" aria-hidden="true"></span>
+                <span class="action-btn-text">Tomar foto</span>
+                <span class="action-btn-sub">Cámara de dispositivo móvil</span>
+              </button>
+
+              <button
+                type="button"
+                class="btn-evidence-file"
+                (click)="fileInput.click()"
+                data-testid="btn-file"
+              >
+                <span nz-icon nzType="upload" class="action-btn-icon" aria-hidden="true"></span>
+                <span class="action-btn-text">Elegir archivo</span>
+                <span class="action-btn-sub">Galería o explorador de archivos</span>
+              </button>
+            </div>
+            <span class="upload-specs-note">Formatos admitidos: JPG, PNG o WebP (máximo 10 MiB)</span>
+          </div>
+        }
+
+        @if (evidenceState() === 'preparing') {
+          <div class="state-progress-card" role="status">
+            <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
+            <div class="progress-details">
+              <span class="progress-stage-title">Preparando comprobante...</span>
+              <span class="progress-stage-desc">Calculando huella SHA-256 en el navegador con Web Crypto</span>
+            </div>
+          </div>
+        }
+
+        @if (evidenceState() === 'uploading') {
+          <div class="state-progress-card" role="status">
+            <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
+            <div class="progress-details">
+              <span class="progress-stage-title">Subiendo comprobante...</span>
+              <span class="progress-stage-desc">Transfiriendo archivo directamente al almacenamiento seguro (S3/MinIO)</span>
+            </div>
+          </div>
+        }
+
+        @if (evidenceState() === 'finalizing') {
+          <div class="state-progress-card" role="status">
+            <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
+            <div class="progress-details">
+              <span class="progress-stage-title">Finalizando registro...</span>
+              <span class="progress-stage-desc">Registrando evidencia en el sistema de manera atómica</span>
+            </div>
+          </div>
+        }
+
+        @if (evidenceState() === 'uploaded') {
+          <div class="state-success-card" role="status">
+            <span nz-icon nzType="check-circle" class="success-status-icon" aria-hidden="true"></span>
+            <div class="success-details">
+              <h4 class="success-headline">Comprobante recibido exitosamente (UPLOADED)</h4>
+              <p class="success-message">
+                La evidencia quedó vinculada al pago digital. Estado actual: <strong>UPLOADED</strong> (no procesada por OCR aún).
+              </p>
+              @if (uploadedEvidence(); as evi) {
+                <div class="evidence-metadata-list">
+                  <span><strong>Hash SHA-256:</strong> <code>{{ evi.sha256 | slice: 0: 20 }}...</code></span>
+                  <span><strong>Tamaño:</strong> {{ evi.size_bytes }} bytes</span>
+                  <span><strong>Origen:</strong> {{ evi.capture_source }}</span>
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        @if (evidenceState() === 'error') {
+          <div class="error-banner" role="alert">
+            <div class="error-text-box">
+              <span nz-icon nzType="close-circle" class="error-icon" aria-hidden="true"></span>
+              <span>{{ evidenceErrorMessage() }}</span>
+            </div>
+            <div class="error-actions-group">
+              <button
+                type="button"
+                class="btn-retry-action"
+                (click)="retryEvidence()"
+                data-testid="btn-retry-evidence"
+              >
+                <span nz-icon nzType="sync" aria-hidden="true"></span>
+                <span>Reintentar</span>
+              </button>
+            </div>
+          </div>
+        }
+
+        <!-- Evidence Footer Buttons -->
+        <div class="evidence-footer-row">
+          @if (evidenceState() === 'uploaded') {
             <button
               type="button"
-              role="radio"
-              [attr.aria-checked]="selectedMethod() === method.key"
-              class="method-tile"
-              [class.selected]="selectedMethod() === method.key"
-              [disabled]="!isShiftOpen() || isSubmitting()"
-              (click)="selectMethod(method.key)"
+              class="btn-evidence-complete"
+              (click)="finishAndNavigate()"
+              data-testid="btn-finish-evidence"
             >
-              <span nz-icon [nzType]="method.icon" class="tile-icon" aria-hidden="true"></span>
-              <span class="tile-label">{{ method.label }}</span>
-              @if (selectedMethod() === method.key) {
-                <span nz-icon nzType="check" class="check-indicator" aria-hidden="true"></span>
-              }
+              <span>Finalizar y volver a Ventas</span>
+              <span nz-icon nzType="arrow-right" aria-hidden="true"></span>
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="btn-evidence-skip"
+              (click)="finishAndNavigate()"
+              data-testid="btn-skip-evidence"
+            >
+              <span>Omitir por ahora</span>
             </button>
           }
         </div>
       </div>
-
-      <!-- Section 3: Referencia y Datos Adicionales -->
-      <div class="form-section extra-fields-grid">
-        <div class="field-item">
-          <label for="sale-reference" class="sub-label">
-            @if (selectedMethod() === 'CASH') {
-              Referencia / Comentario de caja (opcional)
-            } @else {
-              Nro. de Operación / Referencia (opcional)
-            }
+    }
+  } @else {
+    <!-- Standard New Sale Form -->
+    <div class="sale-form-card">
+      <form (ngSubmit)="submitSale(false)" class="sale-form" novalidate>
+        <!-- Section 1: Monto -->
+        <div class="form-section">
+          <label for="sale-amount" class="section-label">
+            Monto Total <span class="required-star">*</span>
           </label>
-          <input
-            id="sale-reference"
-            type="text"
-            [ngModel]="reference()"
-            (ngModelChange)="reference.set($event)"
-            name="reference"
-            class="standard-input"
-            placeholder="Ej. Op #489201"
-            [disabled]="!isShiftOpen() || isSubmitting()"
-          />
+
+          <div class="amount-input-wrapper">
+            <span class="currency-prefix">S/</span>
+            <input
+              id="sale-amount"
+              type="text"
+              [ngModel]="amountInput()"
+              (ngModelChange)="amountInput.set($event)"
+              name="amount"
+              class="large-amount-input"
+              placeholder="0.00"
+              required
+              aria-required="true"
+              [disabled]="!isShiftOpen() || isSubmitting()"
+            />
+          </div>
+
+          <div class="quick-amounts-bar" aria-label="Montos rápidos">
+            <span class="quick-label">Montos rápidos:</span>
+            <div class="chips-group">
+              @for (val of quickAmounts; track val) {
+                <button
+                  type="button"
+                  class="amount-chip"
+                  [class.active]="amountInput() === val.toFixed(2)"
+                  [disabled]="!isShiftOpen() || isSubmitting()"
+                  (click)="setQuickAmount(val)"
+                >
+                  S/ {{ val }}.00
+                </button>
+              }
+            </div>
+          </div>
         </div>
 
-        <div class="field-item">
-          <label for="customer-note" class="sub-label">Nota o Descripción (opcional)</label>
-          <input
-            id="customer-note"
-            type="text"
-            [ngModel]="customerNote()"
-            (ngModelChange)="customerNote.set($event)"
-            name="note"
-            class="standard-input"
-            placeholder="Ej. Consumo salón / ticket mesa 3"
-            [disabled]="!isShiftOpen() || isSubmitting()"
-          />
+        <!-- Section 2: Medio de Pago -->
+        <div class="form-section">
+          <span class="section-label" id="payment-methods-heading">
+            Método de Pago <span class="required-star">*</span>
+          </span>
+          <div class="payment-methods-grid" role="radiogroup" aria-labelledby="payment-methods-heading">
+            @for (method of paymentMethods; track method.key) {
+              <button
+                type="button"
+                role="radio"
+                [attr.aria-checked]="selectedMethod() === method.key"
+                class="method-tile"
+                [class.selected]="selectedMethod() === method.key"
+                [disabled]="!isShiftOpen() || isSubmitting()"
+                (click)="selectMethod(method.key)"
+              >
+                <span nz-icon [nzType]="method.icon" class="tile-icon" aria-hidden="true"></span>
+                <span class="tile-label">{{ method.label }}</span>
+                @if (selectedMethod() === method.key) {
+                  <span nz-icon nzType="check" class="check-indicator" aria-hidden="true"></span>
+                }
+              </button>
+            }
+          </div>
         </div>
-      </div>
 
-      <!-- Live Summary Banner -->
-      <div class="confirmation-summary-box">
-        <div class="summary-details">
-          <span class="summary-caption">Total a registrar:</span>
-          <span class="summary-amount">{{ formattedPreview() }}</span>
-        </div>
-        <div class="summary-method">
-          <span class="summary-caption">Medio:</span>
-          <span class="summary-method-name">{{ selectedMethod() }}</span>
-        </div>
-      </div>
+        <!-- Section 3: Referencia y Datos Adicionales -->
+        <div class="form-section extra-fields-grid">
+          <div class="field-item">
+            <label for="sale-reference" class="sub-label">
+              @if (selectedMethod() === 'CASH') {
+                Referencia / Comentario de caja (opcional)
+              } @else {
+                Nro. de Operación / Referencia (opcional)
+              }
+            </label>
+            <input
+              id="sale-reference"
+              type="text"
+              [ngModel]="reference()"
+              (ngModelChange)="reference.set($event)"
+              name="reference"
+              class="standard-input"
+              placeholder="Ej. Op #489201"
+              [disabled]="!isShiftOpen() || isSubmitting()"
+            />
+          </div>
 
-      <!-- Form Actions -->
-      <div class="form-actions">
-        <a routerLink="/sales" class="btn-cancel">Cancelar</a>
-        <button
-          type="submit"
-          class="btn-confirm-sale"
-          [disabled]="!isShiftOpen() || !isValidAmount() || isSubmitting()"
-        >
-          <span nz-icon [nzType]="isSubmitting() ? 'sync' : 'check'" [nzSpin]="isSubmitting()" aria-hidden="true"></span>
-          <span>{{ isSubmitting() ? 'Registrando...' : 'Confirmar Venta' }}</span>
-        </button>
-      </div>
-    </form>
-  </div>
+          <div class="field-item">
+            <label for="customer-note" class="sub-label">Nota o Descripción (opcional)</label>
+            <input
+              id="customer-note"
+              type="text"
+              [ngModel]="customerNote()"
+              (ngModelChange)="customerNote.set($event)"
+              name="note"
+              class="standard-input"
+              placeholder="Ej. Consumo salón / ticket mesa 3"
+              [disabled]="!isShiftOpen() || isSubmitting()"
+            />
+          </div>
+        </div>
+
+        <!-- Live Summary Banner -->
+        <div class="confirmation-summary-box">
+          <div class="summary-details">
+            <span class="summary-caption">Total a registrar:</span>
+            <span class="summary-amount">{{ formattedPreview() }}</span>
+          </div>
+          <div class="summary-method">
+            <span class="summary-caption">Medio:</span>
+            <span class="summary-method-name">{{ selectedMethod() }}</span>
+          </div>
+        </div>
+
+        <!-- Form Actions -->
+        <div class="form-actions">
+          <a routerLink="/sales" class="btn-cancel">Cancelar</a>
+          <button
+            type="submit"
+            class="btn-confirm-sale"
+            [disabled]="!isShiftOpen() || !isValidAmount() || isSubmitting()"
+          >
+            <span nz-icon [nzType]="isSubmitting() ? 'sync' : 'check'" [nzSpin]="isSubmitting()" aria-hidden="true"></span>
+            <span>{{ isSubmitting() ? 'Registrando...' : 'Confirmar Venta' }}</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  }
 </div>

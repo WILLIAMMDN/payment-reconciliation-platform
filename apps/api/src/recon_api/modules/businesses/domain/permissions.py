@@ -17,9 +17,11 @@ class Permission(StrEnum):
     OPEN_SHIFT = "open_shift"
     VIEW_SHIFT = "view_shift"
 
-    # Future financial permissions (frozen for FIN-001 / FIN-002)
+    # Future financial permissions (frozen for FIN-001 / FIN-002 / VS02-001)
     CREATE_SALE = "create_sale"
     CREATE_CASH_PAYMENT = "create_cash_payment"
+    CREATE_DIGITAL_PAYMENT = "create_digital_payment"
+    CREATE_PAYMENT_EVIDENCE = "create_payment_evidence"
     CREATE_CASH_MOVEMENT = "create_cash_movement"
     REVERSE_CASH_MOVEMENT = "reverse_cash_movement"
     DECLARE_OBSERVED_CASH = "declare_observed_cash"
@@ -48,6 +50,8 @@ ROLE_PERMISSIONS: Final[dict[BusinessRole, frozenset[Permission]]] = {
             Permission.VIEW_SHIFT,
             Permission.CREATE_SALE,
             Permission.CREATE_CASH_PAYMENT,
+            Permission.CREATE_DIGITAL_PAYMENT,
+            Permission.CREATE_PAYMENT_EVIDENCE,
             Permission.CREATE_CASH_MOVEMENT,
             Permission.REVERSE_CASH_MOVEMENT,
             Permission.DECLARE_OBSERVED_CASH,
@@ -65,6 +69,8 @@ ROLE_PERMISSIONS: Final[dict[BusinessRole, frozenset[Permission]]] = {
             Permission.VIEW_SHIFT,
             Permission.CREATE_SALE,
             Permission.CREATE_CASH_PAYMENT,
+            Permission.CREATE_DIGITAL_PAYMENT,
+            Permission.CREATE_PAYMENT_EVIDENCE,
             Permission.CREATE_CASH_MOVEMENT,
             Permission.REVERSE_CASH_MOVEMENT,
             Permission.DECLARE_OBSERVED_CASH,
@@ -80,6 +86,8 @@ ROLE_PERMISSIONS: Final[dict[BusinessRole, frozenset[Permission]]] = {
             Permission.VIEW_SHIFT,
             Permission.CREATE_SALE,
             Permission.CREATE_CASH_PAYMENT,
+            Permission.CREATE_DIGITAL_PAYMENT,
+            Permission.CREATE_PAYMENT_EVIDENCE,
             Permission.CREATE_CASH_MOVEMENT,
             Permission.DECLARE_OBSERVED_CASH,
             Permission.CLOSE_SHIFT,

@@ -34,6 +34,25 @@ claim about evidence or OCR.
 `REVERSED` is not reachable because cash-Payment refund/reversal is outside
 VS01. No transition endpoint is exposed for a VS01 cash Payment.
 
+### Digital payment in VS02-001
+
+`Payment(method IN (YAPE, PLIN, BANK_TRANSFER))` is created with `verification_status=RECORDED`.
+
+Interpretación digital de `RECORDED`:
+"El operador registró que el cliente declaró/realizó un pago digital."
+
+NO significa:
+- banco confirmado;
+- Yape confirmado;
+- Plin confirmado;
+- fondos verificados.
+
+Principio crítico: **Evidence analyzed != funds confirmed.**
+Un comprobante subido, procesado, con OCR exitoso y campos coincidentes NUNCA significa automáticamente `CONFIRMED`. `CONFIRMED` exige fuente financiera autoritativa. VS02-001 NO produce `CONFIRMED`.
+Digital payment no afecta `CashPosition.expected_cash` (solo `Payment(method=CASH)` contribuye a la gaveta física).
+Todo Digital Payment nuevo nace con `duplicate_status=NONE`.
+
+
 ## Duplicate status
 NONE
 POSSIBLE_DUPLICATE

@@ -1,13 +1,21 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { SlicePipe } from '@angular/common';
 import { firstValueFrom } from 'rxjs';
 import { NzIconDirective } from 'ng-zorro-antd/icon';
 import { NzMessageService } from 'ng-zorro-antd/message';
 
 import { SalesRepository } from '../../data-access/sales.repository';
 import { PaymentsRepository } from '../../../payments/data-access/payments.repository';
-import { PaymentMethod } from '../../../payments/domain/payment.model';
+import { Payment } from '../../../payments/domain/payment.model';
+import {
+  EvidenceCaptureSource,
+  EvidenceFinalizeRequest,
+  EvidenceUploadIntentResponse,
+  PaymentEvidenceRead,
+  PaymentMethod,
+} from '../../../payments/data-access/payments-http.models';
 import {
   formatExactMoneyDisplay,
   normalizeMoneyInput,
@@ -16,9 +24,15 @@ import {
 import { ShiftContextService } from '../../../../core/shifts/shift-context.service';
 import { IdempotencyTracker } from '../../../../core/idempotency/idempotency';
 import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
-import { CashPaymentRead } from '../../../payments/data-access/payments-http.models';
 
 export type MutationState = 'idle' | 'loading' | 'success' | 'error';
+export type EvidenceUploadState =
+  | 'idle'
+  | 'preparing'
+  | 'uploading'
+  | 'finalizing'
+  | 'uploaded'
+  | 'error';
 
 @Component({
   selector: 'app-new-sale-page',
@@ -26,6 +40,7 @@ export type MutationState = 'idle' | 'loading' | 'success' | 'error';
   imports: [
     RouterLink,
     FormsModule,
+    SlicePipe,
     NzIconDirective,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,10 +78,28 @@ export class NewSalePageComponent {
     readonly totalAmount: string;
     readonly currency: string;
   } | null>(null);
-  readonly recordedPayment = signal<CashPaymentRead | null>(null);
+  readonly recordedPayment = signal<Payment | null>(null);
+
+  // Evidence upload state
+  readonly evidenceState = signal<EvidenceUploadState>('idle');
+  readonly evidenceErrorMessage = signal<string | null>(null);
+  readonly uploadedEvidence = signal<PaymentEvidenceRead | null>(null);
+
+  // Cached state for retry (Section 36)
+  private selectedEvidenceFile: File | null = null;
+  private selectedCaptureSource: EvidenceCaptureSource | null = null;
+  private currentUploadIntent: EvidenceUploadIntentResponse | null = null;
+  private computedSha256: string | null = null;
+  private failedStage: 'put' | 'finalize' | null = null;
+  private lastFinalizeCommand: {
+    readonly paymentId: string;
+    readonly idempotencyKey: string;
+    readonly payload: EvidenceFinalizeRequest;
+  } | null = null;
 
   private readonly saleIdempotency = new IdempotencyTracker();
   private readonly paymentIdempotency = new IdempotencyTracker();
+  private readonly finalizeIdempotency = new IdempotencyTracker();
 
   readonly quickAmounts = [10, 20, 25, 50, 100] as const;
 
@@ -78,7 +111,6 @@ export class NewSalePageComponent {
     { key: 'CASH', label: 'Efectivo', icon: 'dollar' },
     { key: 'YAPE', label: 'Yape', icon: 'mobile' },
     { key: 'PLIN', label: 'Plin', icon: 'mobile' },
-    { key: 'CARD', label: 'Tarjeta', icon: 'credit-card' },
     { key: 'BANK_TRANSFER', label: 'Transferencia', icon: 'bank' },
   ];
 
@@ -171,7 +203,6 @@ export class NewSalePageComponent {
       this.saleState.set('success');
       this.message.success(`Venta #${sale.saleNumber} registrada exitosamente (RECORDED)`);
 
-      // If method is cash, proceed to real cash payment
       if (this.selectedMethod() === 'CASH') {
         await this.executeCashPayment(
           saleContext.id,
@@ -181,7 +212,14 @@ export class NewSalePageComponent {
           false
         );
       } else {
-        await this.router.navigate(['/sales']);
+        await this.executeDigitalPayment(
+          saleContext.id,
+          saleContext.saleNumber,
+          saleContext.totalAmount,
+          saleContext.currency,
+          this.selectedMethod(),
+          false
+        );
       }
     } catch (err: unknown) {
       this.saleState.set('error');
@@ -206,7 +244,7 @@ export class NewSalePageComponent {
       : this.paymentIdempotency.refreshKey();
 
     try {
-      await this.paymentsRepo.recordCashPayment(
+      const payment = await this.paymentsRepo.recordCashPayment(
         saleId,
         saleNumber,
         amount,
@@ -215,12 +253,50 @@ export class NewSalePageComponent {
       );
 
       this.paymentState.set('success');
+      this.recordedPayment.set(payment);
       // Invariant: Copy strictly says "Pago en efectivo registrado"
       this.message.success(`Pago en efectivo registrado por ${formatExactMoneyDisplay(amount, currency)}`);
       await this.router.navigate(['/sales']);
     } catch (err: unknown) {
       this.paymentState.set('error');
       const errorMsg = getApiErrorMessage(err, 'Error al registrar el pago en efectivo.');
+      this.paymentErrorMessage.set(errorMsg);
+      this.message.error(errorMsg);
+    }
+  }
+
+  async executeDigitalPayment(
+    saleId: string,
+    saleNumber: string,
+    amount: string,
+    currency: string,
+    method: PaymentMethod,
+    isRetry: boolean = false
+  ): Promise<void> {
+    this.paymentState.set('loading');
+    this.paymentErrorMessage.set(null);
+
+    const idempotencyKey = isRetry
+      ? this.paymentIdempotency.getKeyForRetry()
+      : this.paymentIdempotency.refreshKey();
+
+    try {
+      const payment = await this.paymentsRepo.recordPayment(
+        saleId,
+        saleNumber,
+        amount,
+        currency,
+        method,
+        idempotencyKey
+      );
+
+      this.paymentState.set('success');
+      this.recordedPayment.set(payment);
+      // Invariant: Copy strictly says "Pago digital registrado" (NEVER "confirmado" or "fondos verificados")
+      this.message.success('Pago digital registrado');
+    } catch (err: unknown) {
+      this.paymentState.set('error');
+      const errorMsg = getApiErrorMessage(err, 'Error al registrar el pago digital.');
       this.paymentErrorMessage.set(errorMsg);
       this.message.error(errorMsg);
     }
@@ -233,6 +309,167 @@ export class NewSalePageComponent {
   async retryPayment(): Promise<void> {
     const sale = this.createdSaleContext();
     if (!sale) return;
-    await this.executeCashPayment(sale.id, sale.saleNumber, sale.totalAmount, sale.currency, true);
+    if (this.selectedMethod() === 'CASH') {
+      await this.executeCashPayment(sale.id, sale.saleNumber, sale.totalAmount, sale.currency, true);
+    } else {
+      await this.executeDigitalPayment(
+        sale.id,
+        sale.saleNumber,
+        sale.totalAmount,
+        sale.currency,
+        this.selectedMethod(),
+        true
+      );
+    }
+  }
+
+  async onFileSelected(event: Event, source: EvidenceCaptureSource): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+
+    await this.processEvidenceUpload(file, source);
+  }
+
+  async processEvidenceUpload(file: File, source: EvidenceCaptureSource): Promise<void> {
+    const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedMimeTypes.includes(file.type)) {
+      this.evidenceErrorMessage.set('Formato no permitido. Solo se aceptan imágenes JPG, PNG o WebP.');
+      this.evidenceState.set('error');
+      this.message.error('Formato no permitido. Solo se aceptan imágenes JPG, PNG o WebP.');
+      return;
+    }
+
+    const MAX_SIZE_BYTES = 10 * 1024 * 1024; // 10 MiB
+    if (file.size <= 0 || file.size > MAX_SIZE_BYTES) {
+      this.evidenceErrorMessage.set('El tamaño del archivo debe ser mayor a 0 y menor o igual a 10 MiB.');
+      this.evidenceState.set('error');
+      this.message.error('El archivo excede el tamaño máximo permitido de 10 MiB.');
+      return;
+    }
+
+    const payment = this.recordedPayment();
+    if (!payment) {
+      this.evidenceErrorMessage.set('No se encontró el pago registrado.');
+      this.evidenceState.set('error');
+      return;
+    }
+
+    this.selectedEvidenceFile = file;
+    this.selectedCaptureSource = source;
+    this.evidenceErrorMessage.set(null);
+    this.failedStage = null;
+
+    try {
+      // Step 1: Preparing (Client Web Crypto SHA-256)
+      this.evidenceState.set('preparing');
+      const arrayBuffer = await file.arrayBuffer();
+      const hashBuffer = await window.crypto.subtle.digest('SHA-256', arrayBuffer);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      const sha256 = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+      this.computedSha256 = sha256;
+
+      // Step 2: Uploading (Request Upload Intent + Direct PUT)
+      this.evidenceState.set('uploading');
+      const intent = await this.paymentsRepo.requestUploadIntent(
+        payment.id,
+        file.type,
+        file.size,
+        source
+      );
+      this.currentUploadIntent = intent;
+
+      try {
+        await this.paymentsRepo.uploadToPresignedUrl(
+          intent.upload_url,
+          file,
+          file.type,
+          intent.upload_fields,
+          intent.required_headers
+        );
+      } catch (putErr) {
+        this.failedStage = 'put';
+        throw putErr;
+      }
+
+      // Step 3: Finalizing (Server-side metadata & hash verification)
+      this.evidenceState.set('finalizing');
+      const finalizeKey = this.finalizeIdempotency.refreshKey();
+      const finalizePayload: EvidenceFinalizeRequest = {
+        storage_key: intent.storage_key,
+        sha256,
+        mime_type: file.type,
+        size_bytes: file.size,
+        evidence_type: 'PAYMENT_RECEIPT',
+        capture_source: source,
+        captured_at: new Date().toISOString(),
+      };
+      this.lastFinalizeCommand = {
+        paymentId: payment.id,
+        idempotencyKey: finalizeKey,
+        payload: finalizePayload,
+      };
+
+      try {
+        const evidence = await this.paymentsRepo.finalizeEvidence(
+          payment.id,
+          finalizePayload,
+          finalizeKey
+        );
+
+        this.uploadedEvidence.set(evidence);
+        this.evidenceState.set('uploaded');
+        this.message.success('Comprobante recibido exitosamente (UPLOADED)');
+      } catch (finErr) {
+        this.failedStage = 'finalize';
+        throw finErr;
+      }
+    } catch (err: unknown) {
+      this.evidenceState.set('error');
+      const errorMsg = getApiErrorMessage(
+        err,
+        this.failedStage === 'finalize'
+          ? 'Error al finalizar el registro del comprobante.'
+          : 'Error al subir el comprobante a almacenamiento.'
+      );
+      this.evidenceErrorMessage.set(errorMsg);
+      this.message.error(errorMsg);
+    }
+  }
+
+  async retryEvidence(): Promise<void> {
+    if (!this.selectedEvidenceFile || !this.selectedCaptureSource) return;
+
+    if (this.failedStage === 'finalize' && this.lastFinalizeCommand) {
+      // Reintentar finalize usando EXACTAMENTE el mismo body y la misma Idempotency-Key
+      const stored = this.lastFinalizeCommand;
+      this.evidenceState.set('finalizing');
+      this.evidenceErrorMessage.set(null);
+
+      try {
+        const evidence = await this.paymentsRepo.finalizeEvidence(
+          stored.paymentId,
+          stored.payload,
+          stored.idempotencyKey
+        );
+
+        this.uploadedEvidence.set(evidence);
+        this.evidenceState.set('uploaded');
+        this.message.success('Comprobante recibido exitosamente (UPLOADED)');
+      } catch (err: unknown) {
+        this.evidenceState.set('error');
+        const errorMsg = getApiErrorMessage(err, 'Error al reintentar la finalización del comprobante.');
+        this.evidenceErrorMessage.set(errorMsg);
+        this.message.error(errorMsg);
+      }
+    } else {
+      // Si falla subida, solicita nuevo upload intent y reintenta la subida
+      await this.processEvidenceUpload(this.selectedEvidenceFile, this.selectedCaptureSource);
+    }
+  }
+
+  finishAndNavigate(): void {
+    this.router.navigate(['/sales']);
   }
 }

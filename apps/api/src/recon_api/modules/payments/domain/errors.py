@@ -1,12 +1,13 @@
-"""Cash Payment command failures."""
+"""Payment and evidence command failures."""
 
 from http import HTTPStatus
+from uuid import UUID
 
 from recon_api.core.errors.exceptions import ApplicationError
 
 
 class SaleAlreadyAllocatedError(ApplicationError):
-    """Raised when VS01 would create a second allocation for a Sale."""
+    """Raised when an operation would create a second allocation for a Sale."""
 
     def __init__(self) -> None:
         super().__init__(
@@ -18,12 +19,110 @@ class SaleAlreadyAllocatedError(ApplicationError):
 
 
 class PaymentAmountMismatchError(ApplicationError):
-    """Raised when cash tender does not exactly pay the selected Sale."""
+    """Raised when payment tender does not exactly pay the selected Sale."""
 
     def __init__(self) -> None:
         super().__init__(
             code="payment_amount_mismatch",
-            message="The cash payment amount must equal the sale total.",
+            message="The payment amount must equal the sale total.",
             status_code=HTTPStatus.CONFLICT,
-            public_detail="The cash payment amount must equal the sale total.",
+            public_detail="The payment amount must equal the sale total.",
+        )
+
+
+class PaymentNotFoundError(ApplicationError):
+    """Raised when the target payment is not found in the active business."""
+
+    def __init__(self, payment_id: UUID | None = None) -> None:
+        super().__init__(
+            code="payment_not_found",
+            message=f"Payment {payment_id} not found." if payment_id else "Payment not found.",
+            status_code=HTTPStatus.NOT_FOUND,
+            public_detail="The payment was not found.",
+        )
+
+
+class EvidenceNotAllowedForCashError(ApplicationError):
+    """Raised when upload intent or evidence is requested for a CASH payment."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            code="evidence_not_allowed_for_cash",
+            message="Payment evidence is not allowed for cash payments.",
+            status_code=HTTPStatus.CONFLICT,
+            public_detail="Payment evidence is not allowed for cash payments.",
+        )
+
+
+class InvalidEvidenceMimeTypeError(ApplicationError):
+    """Raised when evidence MIME type is not allowed."""
+
+    def __init__(self, mime_type: str) -> None:
+        super().__init__(
+            code="invalid_mime_type",
+            message=f"MIME type '{mime_type}' is not supported.",
+            status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
+            public_detail=(
+                "MIME type is not supported. Supported: image/jpeg, image/png, image/webp."
+            ),
+        )
+
+
+class EvidencePayloadTooLargeError(ApplicationError):
+    """Raised when evidence file size exceeds 10 MiB limit."""
+
+    def __init__(self, size_bytes: int) -> None:
+        super().__init__(
+            code="evidence_payload_too_large",
+            message=f"File size {size_bytes} exceeds 10 MiB limit.",
+            status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
+            public_detail="File size exceeds maximum allowed size of 10 MiB.",
+        )
+
+
+class EvidenceStorageKeyInvalidError(ApplicationError):
+    """Raised when storage key format is invalid or references another tenant."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            code="invalid_storage_key",
+            message="The storage key is invalid or belongs to another business.",
+            status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
+            public_detail="The storage key is invalid.",
+        )
+
+
+class EvidenceObjectNotFoundError(ApplicationError):
+    """Raised when the object does not exist in object storage."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            code="evidence_object_not_found",
+            message="The evidence object was not found in storage.",
+            status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
+            public_detail="The evidence object was not found in storage.",
+        )
+
+
+class EvidenceVerificationFailedError(ApplicationError):
+    """Raised when size, mime type, or sha256 checksum fails verification."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(
+            code="evidence_verification_failed",
+            message=f"Evidence verification failed: {reason}",
+            status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
+            public_detail=f"Evidence verification failed: {reason}",
+        )
+
+
+class EvidenceAlreadyFinalizedError(ApplicationError):
+    """Raised when evidence for this staging object or storage key is already finalized."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            code="evidence_already_finalized",
+            message="Evidence for this storage key has already been finalized.",
+            status_code=HTTPStatus.CONFLICT,
+            public_detail="Evidence for this storage key has already been finalized.",
         )

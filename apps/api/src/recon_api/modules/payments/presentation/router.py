@@ -1,35 +1,106 @@
-"""FastAPI route for atomic cash Payment recording."""
+"""FastAPI route for atomic Payment recording and evidence ingestion."""
 
+from functools import lru_cache
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from recon_api.core.config.settings import Settings, get_settings
 from recon_api.core.database.dependencies import get_database_session
 from recon_api.core.logging.request_id import get_request_id
 from recon_api.modules.businesses.domain.entities import BusinessContext
-from recon_api.modules.businesses.domain.permissions import Permission
-from recon_api.modules.businesses.presentation.dependencies import require_permission
+from recon_api.modules.businesses.domain.errors import PermissionDeniedError
+from recon_api.modules.businesses.domain.permissions import Permission, has_permission
+from recon_api.modules.businesses.presentation.dependencies import (
+    get_business_context,
+    require_permission,
+)
 from recon_api.modules.financial_controls.presentation.dependencies import require_idempotency_key
-from recon_api.modules.payments.application.use_cases import RecordCashPayment
+from recon_api.modules.payments.application.ports import StoragePort
+from recon_api.modules.payments.application.use_cases import (
+    CreateEvidenceUploadIntent,
+    FinalizePaymentEvidence,
+    RecordPayment,
+)
 from recon_api.modules.payments.domain.enums import PaymentMethod
-from recon_api.modules.payments.presentation.schemas import CashPaymentCreate, CashPaymentRead
+from recon_api.modules.payments.infrastructure.storage import S3CompatibleStorageAdapter
+from recon_api.modules.payments.presentation.schemas import (
+    EvidenceFinalizeRequest,
+    EvidenceUploadIntentRequest,
+    EvidenceUploadIntentResponse,
+    PaymentCreate,
+    PaymentEvidenceRead,
+    PaymentRead,
+)
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
 
-@router.post("", response_model=CashPaymentRead, status_code=status.HTTP_201_CREATED)
-async def record_cash_payment(
-    payload: CashPaymentCreate,
-    context: Annotated[
-        BusinessContext,
-        Depends(require_permission(Permission.CREATE_CASH_PAYMENT)),
-    ],
+@lru_cache
+def _get_storage_cached(
+    endpoint_url: str,
+    region: str,
+    bucket: str,
+    access_key: str,
+    secret_key: str,
+    auto_provision: bool,
+    cors_allowed_origins: tuple[str, ...],
+) -> S3CompatibleStorageAdapter:
+    adapter = S3CompatibleStorageAdapter(
+        endpoint_url=endpoint_url,
+        region=region,
+        bucket=bucket,
+        access_key=access_key,
+        secret_key=secret_key,
+    )
+    if auto_provision:
+        adapter.provision_storage(allowed_origins=cors_allowed_origins)
+    return adapter
+
+
+def get_storage(
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> StoragePort:
+    return _get_storage_cached(
+        settings.s3_endpoint_url,
+        settings.s3_region,
+        settings.s3_bucket,
+        settings.s3_access_key,
+        settings.s3_secret_key,
+        settings.s3_auto_provision,
+        settings.cors_allowed_origins,
+    )
+
+
+def authorize_payment_method(
+    payload: PaymentCreate,
+    context: Annotated[BusinessContext, Depends(get_business_context)],
+) -> BusinessContext:
+    """Reusable presentation authorization dependency enforcing tender-specific permissions."""
+    required_permission = (
+        Permission.CREATE_CASH_PAYMENT
+        if payload.method == PaymentMethod.CASH
+        else Permission.CREATE_DIGITAL_PAYMENT
+    )
+    if not has_permission(context.membership.role, required_permission):
+        raise PermissionDeniedError(
+            action=required_permission.value,
+            role=context.membership.role.value,
+        )
+    return context
+
+
+@router.post("", response_model=PaymentRead, status_code=status.HTTP_201_CREATED)
+async def record_payment(
+    payload: PaymentCreate,
+    context: Annotated[BusinessContext, Depends(authorize_payment_method)],
     idempotency_key: Annotated[str, Depends(require_idempotency_key)],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> dict[str, object]:
-    """Record a cash Payment and exactly one full allocation in one transaction."""
-    return await RecordCashPayment(session).execute(
+    """Record a cash or digital Payment and exactly one full allocation in one transaction."""
+    return await RecordPayment(session).execute(
         business_id=context.current_business.id,
         business_currency=context.current_business.currency,
         actor_user_id=context.current_user.id,
@@ -39,4 +110,66 @@ async def record_cash_payment(
         currency=payload.currency,
         idempotency_key=idempotency_key,
         request_id=get_request_id(),
+    )
+
+
+@router.post(
+    "/{payment_id}/evidence/upload-intent",
+    response_model=EvidenceUploadIntentResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_upload_intent(
+    payment_id: UUID,
+    payload: EvidenceUploadIntentRequest,
+    context: Annotated[
+        BusinessContext,
+        Depends(require_permission(Permission.CREATE_PAYMENT_EVIDENCE)),
+    ],
+    session: Annotated[AsyncSession, Depends(get_database_session)],
+    storage: Annotated[StoragePort, Depends(get_storage)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> dict[str, object]:
+    """Request a presigned POST policy to upload evidence directly to S3/MinIO."""
+    return await CreateEvidenceUploadIntent(session).execute(
+        business_id=context.current_business.id,
+        payment_id=payment_id,
+        mime_type=payload.mime_type,
+        size_bytes=payload.size_bytes,
+        capture_source=payload.capture_source,
+        storage=storage,
+        ttl_seconds=settings.s3_presign_ttl_seconds,
+    )
+
+
+@router.post(
+    "/{payment_id}/evidence",
+    response_model=PaymentEvidenceRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def finalize_evidence(
+    payment_id: UUID,
+    payload: EvidenceFinalizeRequest,
+    context: Annotated[
+        BusinessContext,
+        Depends(require_permission(Permission.CREATE_PAYMENT_EVIDENCE)),
+    ],
+    idempotency_key: Annotated[str, Depends(require_idempotency_key)],
+    session: Annotated[AsyncSession, Depends(get_database_session)],
+    storage: Annotated[StoragePort, Depends(get_storage)],
+) -> dict[str, object]:
+    """Finalize evidence after direct storage upload; verifies object and SHA-256."""
+    return await FinalizePaymentEvidence(session).execute(
+        business_id=context.current_business.id,
+        actor_user_id=context.current_user.id,
+        payment_id=payment_id,
+        storage_key=payload.storage_key,
+        sha256=payload.sha256,
+        mime_type=payload.mime_type,
+        size_bytes=payload.size_bytes,
+        evidence_type=payload.evidence_type,
+        capture_source=payload.capture_source,
+        captured_at=payload.captured_at,
+        idempotency_key=idempotency_key,
+        request_id=get_request_id(),
+        storage=storage,
     )

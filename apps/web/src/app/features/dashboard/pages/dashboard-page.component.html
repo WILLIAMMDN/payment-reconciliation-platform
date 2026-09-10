@@ -87,8 +87,8 @@
         <span nz-icon nzType="mobile" class="kpi-icon digital-icon" aria-hidden="true"></span>
       </div>
       <div class="kpi-body">
-        <app-money-display [amountMinor]="totalDigitalMinor()" size="xl"></app-money-display>
-        <span class="kpi-sub">Yape, Plin, Tarjetas, Transf.</span>
+        <span class="kpi-tag-pending" style="display: inline-block; padding: 4px 8px; background: #e0f2fe; color: #0369a1; border-radius: 4px; font-size: 13px; font-weight: 600; margin-bottom: 4px;">Pendiente de conciliación</span>
+        <span class="kpi-sub">Yape, Plin, Transferencia (VS02)</span>
       </div>
     </div>
 
@@ -114,29 +114,6 @@
           </div>
           <span class="kpi-sub">Arqueo físico al cerrar caja</span>
         }
-      </div>
-    </div>
-  </div>
-
-  <!-- Digital Channels Live Summary Row -->
-  <div class="channels-strip">
-    <span class="strip-label">Desglose de canales digitales en turno:</span>
-    <div class="strip-items">
-      <div class="channel-pill yape">
-        <span class="c-name">Yape:</span>
-        <app-money-display [amountMinor]="digitalTotals().YAPE" size="sm"></app-money-display>
-      </div>
-      <div class="channel-pill plin">
-        <span class="c-name">Plin:</span>
-        <app-money-display [amountMinor]="digitalTotals().PLIN" size="sm"></app-money-display>
-      </div>
-      <div class="channel-pill card">
-        <span class="c-name">Tarjetas:</span>
-        <app-money-display [amountMinor]="digitalTotals().CARD" size="sm"></app-money-display>
-      </div>
-      <div class="channel-pill transfer">
-        <span class="c-name">Transferencias:</span>
-        <app-money-display [amountMinor]="digitalTotals().BANK_TRANSFER" size="sm"></app-money-display>
       </div>
     </div>
   </div>
