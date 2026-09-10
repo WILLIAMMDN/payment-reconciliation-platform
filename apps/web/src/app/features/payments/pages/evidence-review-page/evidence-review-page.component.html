@@ -1,0 +1,571 @@
+<div class="review-page-container" data-testid="evidence-review-page">
+  <!-- Mobile Navigation Header -->
+  <header class="review-top-bar">
+    <button
+      type="button"
+      class="btn-back"
+      (click)="navigateBack()"
+      aria-label="Volver a lista de pagos"
+      data-testid="btn-review-back"
+    >
+      <span nz-icon nzType="arrow-left" aria-hidden="true"></span>
+      <span class="back-text">Pagos</span>
+    </button>
+    <div class="review-header-title-box">
+      <h1 class="review-page-title">Revisión de comprobante</h1>
+      @if (evidence(); as evi) {
+        <span class="review-status-tag" [class.is-reviewed]="evi.status === 'REVIEWED'">
+          {{ evi.status === 'REVIEWED' ? 'Comprobante revisado' : 'Pendiente de revisión' }}
+        </span>
+      }
+    </div>
+  </header>
+
+  <!-- Loading State -->
+  @if (isLoading()) {
+    <div class="review-loading-state" role="status" aria-live="polite">
+      <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
+      <span>Cargando datos del comprobante...</span>
+    </div>
+  } @else if (pageError() && !evidence()) {
+    <!-- Critical Error Banner -->
+    <div class="review-error-banner" role="alert" data-testid="page-critical-error">
+      <span nz-icon nzType="close-circle" class="error-icon" aria-hidden="true"></span>
+      <p class="error-text">{{ pageError() }}</p>
+      <button type="button" class="btn-retry" (click)="loadAll()">Reintentar</button>
+    </div>
+  } @else {
+    <!-- Main Review Content -->
+    <main class="review-main-content">
+      <!-- Offline Notice Banner -->
+      @if (!isOnline()) {
+        <div class="review-offline-banner" role="alert" data-testid="offline-banner">
+          <span nz-icon nzType="wifi" class="offline-icon" aria-hidden="true"></span>
+          <span class="offline-text">{{ copies.OFFLINE_BLOCK_COPY }}</span>
+        </div>
+      }
+
+      <!-- Success Live Notice -->
+      @if (isSuccessNoticeVisible()) {
+        <div class="review-success-banner" role="status" aria-live="polite" data-testid="success-banner">
+          <span nz-icon nzType="check-circle" class="success-icon" aria-hidden="true"></span>
+          <div>
+            <strong class="success-title">{{ copies.REVIEWED_TITLE }}</strong>
+            <p class="success-desc">{{ copies.REVIEW_SAVED }}</p>
+          </div>
+        </div>
+      }
+
+      <!-- Page Level Error (e.g. submit error) -->
+      @if (pageError()) {
+        <div class="review-error-banner" role="alert" data-testid="submit-error-banner">
+          <span nz-icon nzType="exclamation-circle" class="error-icon" aria-hidden="true"></span>
+          <p class="error-text">{{ pageError() }}</p>
+        </div>
+      }
+
+      <!-- Integrity Blocked Notice -->
+      @if (isIntegrityBlocked()) {
+        <div class="review-warning-banner" role="alert" data-testid="integrity-blocked-banner">
+          <span nz-icon nzType="warning" class="warning-icon" aria-hidden="true"></span>
+          <p class="warning-text">No pudimos validar el archivo del comprobante.</p>
+        </div>
+      }
+
+      <!-- Section 1: Secure Evidence Image Viewer -->
+      <section class="review-section image-viewer-section" aria-labelledby="image-section-title">
+        <div class="section-header-row">
+          <h2 id="image-section-title" class="section-title">Comprobante de pago</h2>
+          @if (readUrl()) {
+            <button
+              type="button"
+              class="btn-zoom-trigger"
+              (click)="toggleZoomModal()"
+              aria-label="Ampliar imagen del comprobante"
+              data-testid="btn-zoom-image"
+            >
+              <span nz-icon nzType="fullscreen" aria-hidden="true"></span>
+              <span>Ampliar</span>
+            </button>
+          }
+        </div>
+
+        <div class="image-frame-box" data-testid="evidence-image-frame">
+          @if (isImageLoading()) {
+            <div class="image-loading-overlay">
+              <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
+              <span>Cargando imagen...</span>
+            </div>
+          } @else if (isImageExpired() || !readUrl()) {
+            <div class="image-expired-box" data-testid="image-expired-box">
+              <span nz-icon nzType="clock-circle" class="expired-icon" aria-hidden="true"></span>
+              <p class="expired-text">
+                {{ !isOnline() ? copies.OFFLINE_VIEW_INTENT_COPY : copies.EXPIRED_URL_COPY }}
+              </p>
+              @if (isOnline()) {
+                <button
+                  type="button"
+                  class="btn-reload-image"
+                  (click)="loadViewIntent()"
+                  data-testid="btn-reload-image"
+                >
+                  <span nz-icon nzType="sync" aria-hidden="true"></span>
+                  <span>{{ copies.RELOAD_EVIDENCE_CTA }}</span>
+                </button>
+              }
+            </div>
+          } @else {
+            <div class="receipt-image-wrapper">
+              <img
+                [src]="readUrl()"
+                alt="Comprobante de pago"
+                class="receipt-image"
+                (error)="onImageError()"
+                data-testid="receipt-image"
+              />
+            </div>
+          }
+        </div>
+      </section>
+
+      <!-- Section 2: Effective Fields Summary -->
+      @if (effectiveFields(); as eff) {
+        <section class="review-section effective-summary-section" aria-labelledby="effective-section-title">
+          <div class="section-header-row">
+            <h2 id="effective-section-title" class="section-title">Datos vigentes del comprobante</h2>
+            <span class="origin-note">
+              {{ latestReview() ? 'Autoridad: Última revisión guardada' : 'Autoridad: Lectura OCR' }}
+            </span>
+          </div>
+
+          <div class="effective-fields-list" data-testid="effective-fields-summary">
+            <!-- Método de pago -->
+            <div class="effective-field-row" data-testid="eff-payment-method">
+              <span class="field-name">Método de pago:</span>
+              <div class="field-val-group">
+                <strong class="field-val">{{ eff.payment_method.value || 'No detectado' }}</strong>
+                <span class="source-tag" [attr.data-source]="eff.payment_method.source || 'OCR'">
+                  {{ eff.payment_method.source === 'HUMAN_REVIEW' ? 'Revisado' : 'OCR' }}
+                  @if (eff.payment_method.source === 'OCR' && eff.payment_method.ocr_confidence) {
+                    · {{ eff.payment_method.ocr_confidence }}%
+                  }
+                </span>
+              </div>
+            </div>
+
+            <!-- Monto -->
+            <div class="effective-field-row" data-testid="eff-amount">
+              <span class="field-name">Monto:</span>
+              <div class="field-val-group">
+                <strong class="field-val font-mono">
+                  {{ eff.amount.value ? ('S/ ' + eff.amount.value) : 'No detectado' }}
+                </strong>
+                <span class="source-tag" [attr.data-source]="eff.amount.source || 'OCR'">
+                  {{ eff.amount.source === 'HUMAN_REVIEW' ? 'Revisado' : 'OCR' }}
+                  @if (eff.amount.source === 'OCR' && eff.amount.ocr_confidence) {
+                    · {{ eff.amount.ocr_confidence }}%
+                  }
+                </span>
+              </div>
+            </div>
+
+            <!-- Moneda -->
+            <div class="effective-field-row" data-testid="eff-currency">
+              <span class="field-name">Moneda:</span>
+              <div class="field-val-group">
+                <span class="field-val">{{ eff.currency.value || 'PEN' }}</span>
+                <span class="source-tag" [attr.data-source]="eff.currency.source || 'OCR'">
+                  {{ eff.currency.source === 'HUMAN_REVIEW' ? 'Revisado' : 'OCR' }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Código de Operación -->
+            <div class="effective-field-row" data-testid="eff-operation-code">
+              <span class="field-name">Código de operación:</span>
+              <div class="field-val-group">
+                <span class="field-val font-mono">{{ eff.operation_code.value || 'No detectado' }}</span>
+                <span class="source-tag" [attr.data-source]="eff.operation_code.source || 'OCR'">
+                  {{ eff.operation_code.source === 'HUMAN_REVIEW' ? 'Revisado' : 'OCR' }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Destinatario -->
+            <div class="effective-field-row" data-testid="eff-recipient">
+              <span class="field-name">Destinatario:</span>
+              <div class="field-val-group">
+                <span class="field-val">{{ eff.recipient.value || 'No detectado' }}</span>
+                <span class="source-tag" [attr.data-source]="eff.recipient.source || 'OCR'">
+                  {{ eff.recipient.source === 'HUMAN_REVIEW' ? 'Revisado' : 'OCR' }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Fecha y hora -->
+            <div class="effective-field-row" data-testid="eff-occurred-at">
+              <span class="field-name">Fecha y hora:</span>
+              <div class="field-val-group">
+                <span class="field-val">{{ eff.occurred_at.value || 'No detectado' }}</span>
+                <span class="source-tag" [attr.data-source]="eff.occurred_at.source || 'OCR'">
+                  {{ eff.occurred_at.source === 'HUMAN_REVIEW' ? 'Revisado' : 'OCR' }}
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+      }
+
+      <!-- Section 3: Editable Form -->
+      @if (canReview() && !isIntegrityBlocked()) {
+        <section class="review-section form-section" aria-labelledby="form-section-title">
+          <h2 id="form-section-title" class="section-title">Corregir o ajustar datos</h2>
+          <p class="form-instructions">
+            Modifica únicamente los campos que requieran corrección. Si un dato fue leído por error, puedes eliminarlo con "Quitar valor".
+          </p>
+
+          <form class="review-form" (ngSubmit)="submitReview()" novalidate>
+            <!-- 1. Método -->
+            <div class="form-group" data-testid="form-group-payment-method">
+              <div class="label-row">
+                <label for="input-payment-method" class="form-label">Método</label>
+                @if (formState().payment_method.isExplicitlyCleared) {
+                  <span class="cleared-indicator">Marcado como no detectado</span>
+                }
+              </div>
+              <div class="input-action-row">
+                <select
+                  id="input-payment-method"
+                  name="payment_method"
+                  class="form-select"
+                  [ngModel]="formState().payment_method.currentValue"
+                  (ngModelChange)="onFieldValueChange('payment_method', $event)"
+                  [disabled]="formState().payment_method.isExplicitlyCleared"
+                  data-testid="input-payment-method"
+                >
+                  <option [ngValue]="null">-- Seleccionar --</option>
+                  <option value="YAPE">Yape</option>
+                  <option value="PLIN">Plin</option>
+                  <option value="BANK_TRANSFER">Transferencia bancaria</option>
+                </select>
+                @if (formState().payment_method.isExplicitlyCleared) {
+                  <button
+                    type="button"
+                    class="btn-restore-field"
+                    (click)="onRestoreField('payment_method')"
+                    data-testid="btn-restore-payment-method"
+                  >
+                    Restablecer
+                  </button>
+                } @else {
+                  <button
+                    type="button"
+                    class="btn-clear-field"
+                    (click)="onClearField('payment_method')"
+                    data-testid="btn-clear-payment-method"
+                  >
+                    Quitar valor
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- 2. Monto -->
+            <div class="form-group" data-testid="form-group-amount">
+              <div class="label-row">
+                <label for="input-amount" class="form-label">Monto (exacto S/)</label>
+                @if (formState().amount.isExplicitlyCleared) {
+                  <span class="cleared-indicator">Marcado como no detectado</span>
+                }
+              </div>
+              <div class="input-action-row">
+                <input
+                  type="text"
+                  id="input-amount"
+                  name="amount"
+                  class="form-input font-mono"
+                  placeholder="Ej. 25.50"
+                  [ngModel]="formState().amount.currentValue"
+                  (ngModelChange)="onFieldValueChange('amount', $event)"
+                  [disabled]="formState().amount.isExplicitlyCleared"
+                  aria-describedby="amount-hint"
+                  data-testid="input-amount"
+                />
+                @if (formState().amount.isExplicitlyCleared) {
+                  <button
+                    type="button"
+                    class="btn-restore-field"
+                    (click)="onRestoreField('amount')"
+                    data-testid="btn-restore-amount"
+                  >
+                    Restablecer
+                  </button>
+                } @else {
+                  <button
+                    type="button"
+                    class="btn-clear-field"
+                    (click)="onClearField('amount')"
+                    data-testid="btn-clear-amount"
+                  >
+                    Quitar valor
+                  </button>
+                }
+              </div>
+              @if (!isAmountValid()) {
+                <span id="amount-hint" class="field-error-text" role="alert">
+                  Ingresa un monto decimal exacto con dos decimales (ej. 30.00).
+                </span>
+              }
+            </div>
+
+            <!-- 3. Moneda -->
+            <div class="form-group" data-testid="form-group-currency">
+              <div class="label-row">
+                <label for="input-currency" class="form-label">Moneda</label>
+              </div>
+              <div class="input-action-row">
+                <input
+                  type="text"
+                  id="input-currency"
+                  name="currency"
+                  class="form-input"
+                  value="PEN"
+                  readonly
+                  disabled
+                  data-testid="input-currency"
+                />
+              </div>
+            </div>
+
+            <!-- 4. Código de Operación -->
+            <div class="form-group" data-testid="form-group-operation-code">
+              <div class="label-row">
+                <label for="input-operation-code" class="form-label">Código de operación</label>
+                @if (formState().operation_code.isExplicitlyCleared) {
+                  <span class="cleared-indicator">Marcado como no detectado</span>
+                }
+              </div>
+              <div class="input-action-row">
+                <input
+                  type="text"
+                  id="input-operation-code"
+                  name="operation_code"
+                  class="form-input font-mono"
+                  maxlength="128"
+                  placeholder="Ej. 12345678"
+                  [ngModel]="formState().operation_code.currentValue"
+                  (ngModelChange)="onFieldValueChange('operation_code', $event)"
+                  [disabled]="formState().operation_code.isExplicitlyCleared"
+                  data-testid="input-operation-code"
+                />
+                @if (formState().operation_code.isExplicitlyCleared) {
+                  <button
+                    type="button"
+                    class="btn-restore-field"
+                    (click)="onRestoreField('operation_code')"
+                    data-testid="btn-restore-operation-code"
+                  >
+                    Restablecer
+                  </button>
+                } @else {
+                  <button
+                    type="button"
+                    class="btn-clear-field"
+                    (click)="onClearField('operation_code')"
+                    data-testid="btn-clear-operation-code"
+                  >
+                    Quitar valor
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- 5. Destinatario -->
+            <div class="form-group" data-testid="form-group-recipient">
+              <div class="label-row">
+                <label for="input-recipient" class="form-label">Destinatario</label>
+                @if (formState().recipient.isExplicitlyCleared) {
+                  <span class="cleared-indicator">Marcado como no detectado</span>
+                }
+              </div>
+              <div class="input-action-row">
+                <input
+                  type="text"
+                  id="input-recipient"
+                  name="recipient"
+                  class="form-input"
+                  maxlength="200"
+                  placeholder="Nombre de la cuenta o tienda"
+                  [ngModel]="formState().recipient.currentValue"
+                  (ngModelChange)="onFieldValueChange('recipient', $event)"
+                  [disabled]="formState().recipient.isExplicitlyCleared"
+                  data-testid="input-recipient"
+                />
+                @if (formState().recipient.isExplicitlyCleared) {
+                  <button
+                    type="button"
+                    class="btn-restore-field"
+                    (click)="onRestoreField('recipient')"
+                    data-testid="btn-restore-recipient"
+                  >
+                    Restablecer
+                  </button>
+                } @else {
+                  <button
+                    type="button"
+                    class="btn-clear-field"
+                    (click)="onClearField('recipient')"
+                    data-testid="btn-clear-recipient"
+                  >
+                    Quitar valor
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- 6. Fecha y hora -->
+            <div class="form-group" data-testid="form-group-occurred-at">
+              <div class="label-row">
+                <label for="input-occurred-at" class="form-label">Fecha y hora</label>
+                @if (formState().occurred_at.isExplicitlyCleared) {
+                  <span class="cleared-indicator">Marcado como no detectado</span>
+                }
+              </div>
+              <div class="input-action-row">
+                <input
+                  type="text"
+                  id="input-occurred-at"
+                  name="occurred_at"
+                  class="form-input font-mono"
+                  placeholder="Ej. 2026-09-10T16:00:00Z"
+                  [ngModel]="formState().occurred_at.currentValue"
+                  (ngModelChange)="onFieldValueChange('occurred_at', $event)"
+                  [disabled]="formState().occurred_at.isExplicitlyCleared"
+                  data-testid="input-occurred-at"
+                />
+                @if (formState().occurred_at.isExplicitlyCleared) {
+                  <button
+                    type="button"
+                    class="btn-restore-field"
+                    (click)="onRestoreField('occurred_at')"
+                    data-testid="btn-restore-occurred-at"
+                  >
+                    Restablecer
+                  </button>
+                } @else {
+                  <button
+                    type="button"
+                    class="btn-clear-field"
+                    (click)="onClearField('occurred_at')"
+                    data-testid="btn-clear-occurred-at"
+                  >
+                    Quitar valor
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Motivo de la revisión -->
+            <div class="form-group reason-group" data-testid="form-group-reason">
+              <div class="label-row">
+                <label for="input-reason" class="form-label">Motivo de la revisión *</label>
+                <span class="char-count">{{ reviewReason().length }}/500</span>
+              </div>
+              <p class="field-hint">{{ copies.REASON_PLACEHOLDER }}</p>
+              <textarea
+                id="input-reason"
+                name="reason"
+                rows="3"
+                class="form-textarea"
+                maxlength="500"
+                [ngModel]="reviewReason()"
+                (ngModelChange)="reviewReason.set($event)"
+                placeholder="Ej. Monto verificado contra el comprobante"
+                data-testid="input-review-reason"
+                required
+              ></textarea>
+              @if (reviewReason().length > 0 && !reasonValidation().valid) {
+                <span class="field-error-text" role="alert">
+                  {{ reasonValidation().error }}
+                </span>
+              }
+            </div>
+
+            <!-- Submit Action -->
+            <div class="form-submit-row">
+              <button
+                type="submit"
+                class="btn-save-review"
+                [disabled]="!isFormValid() || isSubmitting() || !isOnline()"
+                data-testid="btn-save-review"
+              >
+                @if (isSubmitting()) {
+                  <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+                  <span>Guardando revisión...</span>
+                } @else {
+                  <span nz-icon nzType="check" aria-hidden="true"></span>
+                  <span>Guardar revisión</span>
+                }
+              </button>
+            </div>
+          </form>
+        </section>
+      }
+
+      <!-- Section 4: Revision History (Secondary) -->
+      @if (reviews().length > 0) {
+        <section class="review-section history-section" aria-labelledby="history-section-title">
+          <h2 id="history-section-title" class="section-title">Historial de revisiones ({{ reviews().length }})</h2>
+          <div class="history-list" data-testid="review-history-list">
+            @for (rev of reviews(); track rev.review_id) {
+              <div class="history-item-card" data-testid="history-item">
+                <div class="history-item-header">
+                  <span class="revision-badge">Revisión #{{ rev.revision }}</span>
+                  <span class="revision-time">{{ rev.created_at | date: 'dd/MM/yyyy HH:mm' }}</span>
+                </div>
+                <p class="revision-reason"><strong>Motivo:</strong> {{ rev.reason }}</p>
+                @if (rev.corrections && (rev.corrections | keyvalue).length > 0) {
+                  <div class="corrections-summary">
+                    <span class="corrections-label">Ajustes:</span>
+                    <ul class="corrections-list">
+                      @for (item of rev.corrections | keyvalue; track item.key) {
+                        <li>
+                          <code>{{ item.key }}</code>:
+                          <strong [class.text-muted]="item.value === null">
+                            {{ item.value === null ? '(eliminado)' : item.value }}
+                          </strong>
+                        </li>
+                      }
+                    </ul>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </section>
+      }
+    </main>
+  }
+
+  <!-- Fullscreen Zoom Modal (Lightbox) -->
+  @if (isZoomModalOpen() && readUrl()) {
+    <div class="zoom-modal-backdrop" role="dialog" aria-modal="true" aria-label="Visualización ampliada del comprobante" data-testid="zoom-modal">
+      <div class="zoom-modal-toolbar">
+        <span class="zoom-modal-title">Comprobante</span>
+        <button
+          type="button"
+          class="btn-close-zoom"
+          (click)="toggleZoomModal()"
+          aria-label="Cerrar vista ampliada"
+          data-testid="btn-close-zoom"
+        >
+          <span nz-icon nzType="close" aria-hidden="true"></span>
+          <span>Cerrar</span>
+        </button>
+      </div>
+      <div class="zoom-modal-body">
+        <img [src]="readUrl()" alt="Comprobante de pago ampliado" class="zoom-modal-image" />
+      </div>
+    </div>
+  }
+</div>

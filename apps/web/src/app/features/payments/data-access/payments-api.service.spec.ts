@@ -239,4 +239,108 @@ describe('PaymentsApiService', () => {
     expect(req.request.method).toBe('GET');
     req.flush(mockExtraction);
   });
+
+  it('should call POST /api/v1/payments/{payment_id}/evidence/{evidence_id}/view-intent on createEvidenceViewIntent', () => {
+    const paymentId = 'pay-uuid-abc';
+    const evidenceId = 'evi-uuid-123';
+    const mockViewIntent = {
+      read_url: 'http://localhost:9000/payment-evidence/receipt.jpg?token=xyz',
+      expires_at: '2026-09-10T16:05:00Z',
+    };
+
+    service.createEvidenceViewIntent(paymentId, evidenceId).subscribe((res) => {
+      expect(res.read_url).toBe(mockViewIntent.read_url);
+      expect(res.expires_at).toBe(mockViewIntent.expires_at);
+    });
+
+    const req = httpMock.expectOne(
+      `/api/v1/payments/${paymentId}/evidence/${evidenceId}/view-intent`
+    );
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({});
+    req.flush(mockViewIntent, { status: 201, statusText: 'Created' });
+  });
+
+  it('should call GET /api/v1/payments/{payment_id}/evidence/{evidence_id}/reviews on listEvidenceReviews', () => {
+    const paymentId = 'pay-uuid-abc';
+    const evidenceId = 'evi-uuid-123';
+    const mockReviews = [
+      {
+        review_id: 'rev-1',
+        evidence_id: evidenceId,
+        extraction_id: 'ext-1',
+        revision: 1,
+        corrections: { amount: '60.00' },
+        effective_fields: {
+          payment_method: { value: 'YAPE', source: 'OCR' as const, ocr_confidence: 95 },
+          amount: { value: '60.00', source: 'HUMAN_REVIEW' as const, ocr_confidence: 80 },
+          currency: { value: 'PEN', source: 'OCR' as const, ocr_confidence: 92 },
+          operation_code: { value: '123456', source: 'OCR' as const, ocr_confidence: 90 },
+          recipient: { value: null, source: 'OCR' as const, ocr_confidence: null },
+          occurred_at: { value: null, source: 'OCR' as const, ocr_confidence: null },
+        },
+        reason: 'Corrección de monto verificado en imagen',
+        reviewed_by_user_id: 'user-1',
+        created_at: '2026-09-10T16:00:00Z',
+      },
+    ];
+
+    service.listEvidenceReviews(paymentId, evidenceId).subscribe((res) => {
+      expect(res.length).toBe(1);
+      expect(res[0].revision).toBe(1);
+      expect(res[0].effective_fields.amount.source).toBe('HUMAN_REVIEW');
+    });
+
+    const req = httpMock.expectOne(
+      `/api/v1/payments/${paymentId}/evidence/${evidenceId}/reviews`
+    );
+    expect(req.request.method).toBe('GET');
+    req.flush(mockReviews);
+  });
+
+  it('should call POST /api/v1/payments/{payment_id}/evidence/{evidence_id}/reviews with Idempotency-Key on submitEvidenceReview', () => {
+    const paymentId = 'pay-uuid-abc';
+    const evidenceId = 'evi-uuid-123';
+    const payload = {
+      corrections: {
+        amount: '60.00',
+        recipient: null,
+      },
+      reason: 'Monto corregido y destinatario removido por falta de legibilidad',
+    };
+    const idempotencyKey = 'key-review-001';
+
+    const mockResponse = {
+      review_id: 'rev-new',
+      evidence_id: evidenceId,
+      extraction_id: 'ext-1',
+      revision: 1,
+      corrections: payload.corrections,
+      effective_fields: {
+        payment_method: { value: 'YAPE', source: 'OCR' as const, ocr_confidence: 95 },
+        amount: { value: '60.00', source: 'HUMAN_REVIEW' as const, ocr_confidence: 80 },
+        currency: { value: 'PEN', source: 'OCR' as const, ocr_confidence: 92 },
+        operation_code: { value: '123456', source: 'OCR' as const, ocr_confidence: 90 },
+        recipient: { value: null, source: 'HUMAN_REVIEW' as const, ocr_confidence: 85 },
+        occurred_at: { value: null, source: 'OCR' as const, ocr_confidence: null },
+      },
+      reason: payload.reason,
+      reviewed_by_user_id: 'user-1',
+      created_at: '2026-09-10T16:01:00Z',
+    };
+
+    service.submitEvidenceReview(paymentId, evidenceId, payload, idempotencyKey).subscribe((res) => {
+      expect(res.review_id).toBe('rev-new');
+      expect(res.effective_fields.amount.value).toBe('60.00');
+      expect(res.effective_fields.recipient.value).toBeNull();
+    });
+
+    const req = httpMock.expectOne(
+      `/api/v1/payments/${paymentId}/evidence/${evidenceId}/reviews`
+    );
+    expect(req.request.method).toBe('POST');
+    expect(req.request.headers.get('Idempotency-Key')).toBe(idempotencyKey);
+    expect(req.request.body).toEqual(payload);
+    req.flush(mockResponse, { status: 201, statusText: 'Created' });
+  });
 });

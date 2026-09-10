@@ -4,11 +4,17 @@ import { Payment } from '../domain/payment.model';
 import { InMemorySessionStore } from '../../../core/session/in-memory-session.store';
 import { parseExactMoneyToBigInt } from '../../../shared/domain/money';
 import {
+  EffectiveEvidenceFieldRead,
+  EffectiveEvidenceFieldsRead,
   EvidenceCaptureSource,
   EvidenceExtractionRead,
   EvidenceFinalizeRequest,
+  EvidenceReviewCorrections,
+  EvidenceReviewCreateRequest,
+  EvidenceReviewRead,
   EvidenceStatus,
   EvidenceUploadIntentResponse,
+  EvidenceViewIntentResponse,
   PaymentEvidenceRead,
   PaymentMethod,
 } from './payments-http.models';
@@ -20,6 +26,7 @@ export class InMemoryPaymentsRepository extends PaymentsRepository {
   private readonly store = inject(InMemorySessionStore);
   private readonly evidenceByPaymentId = new Map<string, PaymentEvidenceRead[]>();
   private readonly extractionsByEvidenceId = new Map<string, EvidenceExtractionRead>();
+  private readonly reviewsByEvidenceId = new Map<string, EvidenceReviewRead[]>();
 
   override getPayments(): Signal<readonly Payment[]> {
     return this.store.payments;
@@ -136,8 +143,122 @@ export class InMemoryPaymentsRepository extends PaymentsRepository {
     return extraction;
   }
 
+  override async createEvidenceViewIntent(
+    paymentId: string,
+    evidenceId: string
+  ): Promise<EvidenceViewIntentResponse> {
+    void paymentId;
+    return {
+      read_url: `http://localhost:9000/mock-evidence/${evidenceId}.jpg`,
+      expires_at: new Date(Date.now() + 300000).toISOString(),
+    };
+  }
+
+  override async listEvidenceReviews(
+    paymentId: string,
+    evidenceId: string
+  ): Promise<readonly EvidenceReviewRead[]> {
+    void paymentId;
+    return this.reviewsByEvidenceId.get(evidenceId) ?? [];
+  }
+
+  override async submitEvidenceReview(
+    paymentId: string,
+    evidenceId: string,
+    payload: EvidenceReviewCreateRequest,
+    idempotencyKey?: string
+  ): Promise<EvidenceReviewRead> {
+    void idempotencyKey;
+    const currentReviews = this.reviewsByEvidenceId.get(evidenceId) ?? [];
+    const revision = currentReviews.length + 1;
+
+    let previousEffective: EffectiveEvidenceFieldsRead;
+    if (currentReviews.length > 0) {
+      previousEffective = currentReviews[currentReviews.length - 1].effective_fields;
+    } else {
+      const extraction = this.extractionsByEvidenceId.get(evidenceId);
+      previousEffective = {
+        payment_method: {
+          value: extraction?.fields.payment_method?.value ?? null,
+          source: 'OCR',
+          ocr_confidence: extraction?.fields.payment_method?.confidence ?? null,
+        },
+        amount: {
+          value: extraction?.fields.amount?.value ?? null,
+          source: 'OCR',
+          ocr_confidence: extraction?.fields.amount?.confidence ?? null,
+        },
+        currency: {
+          value: extraction?.fields.currency?.value ?? null,
+          source: 'OCR',
+          ocr_confidence: extraction?.fields.currency?.confidence ?? null,
+        },
+        operation_code: {
+          value: extraction?.fields.operation_code?.value ?? null,
+          source: 'OCR',
+          ocr_confidence: extraction?.fields.operation_code?.confidence ?? null,
+        },
+        recipient: {
+          value: extraction?.fields.recipient?.value ?? null,
+          source: 'OCR',
+          ocr_confidence: extraction?.fields.recipient?.confidence ?? null,
+        },
+        occurred_at: {
+          value: extraction?.fields.occurred_at?.value ?? null,
+          source: 'OCR',
+          ocr_confidence: extraction?.fields.occurred_at?.confidence ?? null,
+        },
+      };
+    }
+
+    const applyField = (
+      fieldName: keyof EvidenceReviewCorrections,
+      prev: EffectiveEvidenceFieldRead
+    ): EffectiveEvidenceFieldRead => {
+      if (Object.prototype.hasOwnProperty.call(payload.corrections, fieldName)) {
+        const corrVal = payload.corrections[fieldName];
+        return {
+          value: corrVal === undefined ? null : corrVal,
+          source: 'HUMAN_REVIEW',
+          ocr_confidence: prev.ocr_confidence,
+        };
+      }
+      return prev;
+    };
+
+    const newEffective: EffectiveEvidenceFieldsRead = {
+      payment_method: applyField('payment_method', previousEffective.payment_method),
+      amount: applyField('amount', previousEffective.amount),
+      currency: applyField('currency', previousEffective.currency),
+      operation_code: applyField('operation_code', previousEffective.operation_code),
+      recipient: applyField('recipient', previousEffective.recipient),
+      occurred_at: applyField('occurred_at', previousEffective.occurred_at),
+    };
+
+    const review: EvidenceReviewRead = {
+      review_id: `rev-${Date.now()}-${revision}`,
+      evidence_id: evidenceId,
+      extraction_id: this.extractionsByEvidenceId.get(evidenceId)?.evidence_id ?? `ext-${evidenceId}`,
+      revision,
+      corrections: payload.corrections,
+      effective_fields: newEffective,
+      reason: payload.reason,
+      reviewed_by_user_id: 'mock-user-id',
+      created_at: new Date().toISOString(),
+    };
+
+    this.reviewsByEvidenceId.set(evidenceId, [...currentReviews, review]);
+    this.updateEvidenceStatus(paymentId, evidenceId, 'REVIEWED');
+
+    return review;
+  }
+
   setMockExtraction(evidenceId: string, extraction: EvidenceExtractionRead): void {
     this.extractionsByEvidenceId.set(evidenceId, extraction);
+  }
+
+  setMockReviews(evidenceId: string, reviews: EvidenceReviewRead[]): void {
+    this.reviewsByEvidenceId.set(evidenceId, reviews);
   }
 
   updateEvidenceStatus(paymentId: string, evidenceId: string, status: EvidenceStatus): void {
@@ -148,6 +269,12 @@ export class InMemoryPaymentsRepository extends PaymentsRepository {
         list[idx] = { ...list[idx], status };
       }
     }
+  }
+
+  clear(): void {
+    this.evidenceByPaymentId.clear();
+    this.extractionsByEvidenceId.clear();
+    this.reviewsByEvidenceId.clear();
   }
 }
 

@@ -1,12 +1,14 @@
-import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
+import { provideRouter, Router } from '@angular/router';
 import { provideNzIcons } from 'ng-zorro-antd/icon';
 import {
   CheckOutline,
   ClockCircleOutline,
   CloseCircleOutline,
+  EditOutline,
   ExclamationCircleOutline,
+  EyeOutline,
   FileTextOutline,
   InfoCircleOutline,
   SyncOutline,
@@ -18,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OcrResultCardComponent } from './ocr-result-card.component';
 import { PaymentsRepository } from '../../data-access/payments.repository';
 import { ConnectivityService } from '../../../../core/connectivity/connectivity.service';
+import { BusinessContextService } from '../../../../core/business/business-context.service';
 import {
   EvidenceExtractionRead,
   PaymentEvidenceRead,
@@ -31,6 +34,10 @@ describe('OcrResultCardComponent', () => {
     getEvidenceExtraction: ReturnType<typeof vi.fn>;
   };
   let isOnlineSignal: ReturnType<typeof signal<boolean>>;
+  let businessContextMock: {
+    hasPermission: ReturnType<typeof vi.fn>;
+  };
+  let router: Router;
 
   const mockUploadedEvidence: PaymentEvidenceRead = {
     id: 'evi-uuid-1',
@@ -95,14 +102,21 @@ describe('OcrResultCardComponent', () => {
       getEvidenceExtraction: vi.fn(),
     };
 
+    businessContextMock = {
+      hasPermission: vi.fn().mockReturnValue(true),
+    };
+
     await TestBed.configureTestingModule({
       imports: [OcrResultCardComponent],
       providers: [
+        provideRouter([]),
         provideNzIcons([
           CheckOutline,
           ClockCircleOutline,
           CloseCircleOutline,
+          EditOutline,
           ExclamationCircleOutline,
+          EyeOutline,
           FileTextOutline,
           InfoCircleOutline,
           SyncOutline,
@@ -110,6 +124,7 @@ describe('OcrResultCardComponent', () => {
           WifiOutline,
         ]),
         { provide: PaymentsRepository, useValue: paymentsRepoMock },
+        { provide: BusinessContextService, useValue: businessContextMock },
         {
           provide: ConnectivityService,
           useValue: {
@@ -118,6 +133,9 @@ describe('OcrResultCardComponent', () => {
         },
       ],
     }).compileComponents();
+
+    router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
     fixture = TestBed.createComponent(OcrResultCardComponent);
     component = fixture.componentInstance;
@@ -525,5 +543,124 @@ describe('OcrResultCardComponent', () => {
     expect(rendered).not.toContain('fondos confirmados');
     expect(rendered).not.toContain('plin confirmado');
     expect(rendered).not.toContain('banco verificó');
+  });
+
+  it('EXTRACTED shows "Revisar datos" CTA when permitted and navigates on click', async () => {
+    businessContextMock.hasPermission.mockReturnValue(true);
+    paymentsRepoMock.listEvidence.mockResolvedValueOnce([mockExtractedEvidence]);
+    paymentsRepoMock.getEvidenceExtraction.mockResolvedValueOnce(mockExtractionRead);
+
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const reviewBtn = el.querySelector('[data-testid="btn-review-evidence"]') as HTMLButtonElement;
+    expect(reviewBtn).not.toBeNull();
+    expect(reviewBtn.textContent).toContain('Revisar datos');
+
+    reviewBtn.click();
+    expect(router.navigate).toHaveBeenCalledWith([
+      '/payments',
+      'pay-uuid-1',
+      'evidence',
+      'evi-uuid-1',
+      'review',
+    ]);
+  });
+
+  it('permission absent hides "Revisar datos" CTA even when evidence is EXTRACTED', async () => {
+    businessContextMock.hasPermission.mockReturnValue(false);
+    paymentsRepoMock.listEvidence.mockResolvedValueOnce([mockExtractedEvidence]);
+    paymentsRepoMock.getEvidenceExtraction.mockResolvedValueOnce(mockExtractionRead);
+
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="btn-review-evidence"]')).toBeNull();
+  });
+
+  it('REVIEWED shows "Ver revisión" button when permitted and navigates on click', async () => {
+    businessContextMock.hasPermission.mockReturnValue(true);
+    paymentsRepoMock.listEvidence.mockResolvedValueOnce([mockReviewedEvidence]);
+    paymentsRepoMock.getEvidenceExtraction.mockResolvedValueOnce(mockExtractionRead);
+
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const viewBtn = el.querySelector('[data-testid="btn-view-review"]') as HTMLButtonElement;
+    expect(viewBtn).not.toBeNull();
+    expect(viewBtn.textContent).toContain('Ver revisión');
+
+    viewBtn.click();
+    expect(router.navigate).toHaveBeenCalledWith([
+      '/payments',
+      'pay-uuid-1',
+      'evidence',
+      'evi-uuid-1',
+      'review',
+    ]);
+  });
+
+  it('FAILED with OCR failure (OCR_NO_TEXT) offers "Revisar manualmente" when permitted', async () => {
+    businessContextMock.hasPermission.mockReturnValue(true);
+    const mockFailedEvidence: PaymentEvidenceRead = {
+      ...mockUploadedEvidence,
+      status: 'FAILED',
+    };
+    const mockFailedExtraction: EvidenceExtractionRead = {
+      ...mockExtractionRead,
+      status: 'FAILED',
+      error_code: 'OCR_NO_TEXT',
+    };
+
+    paymentsRepoMock.listEvidence.mockResolvedValueOnce([mockFailedEvidence]);
+    paymentsRepoMock.getEvidenceExtraction.mockResolvedValueOnce(mockFailedExtraction);
+
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const manualBtn = el.querySelector('[data-testid="btn-review-failed"]') as HTMLButtonElement;
+    expect(manualBtn).not.toBeNull();
+    expect(manualBtn.textContent).toContain('Revisar manualmente');
+
+    manualBtn.click();
+    expect(router.navigate).toHaveBeenCalledWith([
+      '/payments',
+      'pay-uuid-1',
+      'evidence',
+      'evi-uuid-1',
+      'review',
+    ]);
+  });
+
+  it('FAILED with integrity error (STORAGE_HASH_MISMATCH) does NOT offer manual review', async () => {
+    businessContextMock.hasPermission.mockReturnValue(true);
+    const mockFailedEvidence: PaymentEvidenceRead = {
+      ...mockUploadedEvidence,
+      status: 'FAILED',
+    };
+    const mockIntegrityExtraction: EvidenceExtractionRead = {
+      ...mockExtractionRead,
+      status: 'FAILED',
+      error_code: 'STORAGE_HASH_MISMATCH',
+    };
+
+    paymentsRepoMock.listEvidence.mockResolvedValueOnce([mockFailedEvidence]);
+    paymentsRepoMock.getEvidenceExtraction.mockResolvedValueOnce(mockIntegrityExtraction);
+
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="btn-review-failed"]')).toBeNull();
+    expect(el.textContent).toContain('No pudimos validar el archivo del comprobante.');
   });
 });

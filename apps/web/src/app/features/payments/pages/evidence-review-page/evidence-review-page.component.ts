@@ -1,0 +1,492 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
+import { NzIconDirective } from 'ng-zorro-antd/icon';
+import { NzMessageService } from 'ng-zorro-antd/message';
+
+import { PaymentsRepository } from '../../data-access/payments.repository';
+import {
+  EffectiveEvidenceFieldsRead,
+  EvidenceExtractionRead,
+  EvidenceReviewCreateRequest,
+  EvidenceReviewRead,
+  PaymentEvidenceRead,
+} from '../../data-access/payments-http.models';
+import { BusinessContextService } from '../../../../core/business/business-context.service';
+import { ConnectivityService } from '../../../../core/connectivity/connectivity.service';
+import { TransactionTrackerService } from '../../../../core/transaction/transaction-tracker.service';
+import { IdempotencyTracker } from '../../../../core/idempotency/idempotency';
+import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
+import {
+  FIELD_LABELS,
+  FormFieldState,
+  REVIEW_COPIES,
+  REVIEWABLE_FIELD_KEYS,
+  ReviewableFieldKey,
+  buildPartialCorrections,
+  getFieldSourceLabel,
+  isIntegrityFailure,
+  isReviewEligible,
+  validateExactAmount,
+  validateReviewReason,
+} from '../../domain/evidence-review';
+import { getSafeExtractionErrorMessage } from '../../domain/ocr-presentation';
+
+@Component({
+  selector: 'app-evidence-review-page',
+  standalone: true,
+  imports: [CommonModule, FormsModule, NzIconDirective],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './evidence-review-page.component.html',
+  styleUrl: './evidence-review-page.component.css',
+})
+export class EvidenceReviewPageComponent implements OnInit {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly paymentsRepo = inject(PaymentsRepository);
+  private readonly businessContext = inject(BusinessContextService);
+  private readonly connectivity = inject(ConnectivityService);
+  private readonly transactionTracker = inject(TransactionTrackerService);
+  private readonly message = inject(NzMessageService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly copies = REVIEW_COPIES;
+  readonly fieldLabels = FIELD_LABELS;
+  readonly fieldKeys = REVIEWABLE_FIELD_KEYS;
+
+  // Identifiers
+  readonly paymentId = signal<string>('');
+  readonly evidenceId = signal<string>('');
+  private initialBusinessId: string | null = null;
+
+  // State signals
+  readonly isLoading = signal<boolean>(true);
+  readonly isSubmitting = signal<boolean>(false);
+  readonly evidence = signal<PaymentEvidenceRead | null>(null);
+  readonly extraction = signal<EvidenceExtractionRead | null>(null);
+  readonly reviews = signal<readonly EvidenceReviewRead[]>([]);
+  readonly pageError = signal<string | null>(null);
+  readonly isSuccessNoticeVisible = signal<boolean>(false);
+
+  // Secure Image View Intent (strictly in memory, never persisted)
+  readonly readUrl = signal<string | null>(null);
+  readonly expiresAt = signal<string | null>(null);
+  readonly isImageLoading = signal<boolean>(false);
+  readonly isImageExpired = signal<boolean>(false);
+  readonly isZoomModalOpen = signal<boolean>(false);
+
+  // Connectivity
+  readonly isOnline = this.connectivity.isOnline;
+
+  // Permission
+  readonly canReview = computed<boolean>(() =>
+    this.businessContext.hasPermission('review_payment_evidence')
+  );
+
+  // Computed Latest Review
+  readonly latestReview = computed<EvidenceReviewRead | null>(() => {
+    const list = this.reviews();
+    return list.length > 0 ? list[list.length - 1] : null;
+  });
+
+  // Authoritative Effective Fields
+  readonly effectiveFields = computed<EffectiveEvidenceFieldsRead | null>(() => {
+    const review = this.latestReview();
+    if (review) {
+      return review.effective_fields;
+    }
+    const ext = this.extraction();
+    if (ext) {
+      return {
+        payment_method: {
+          value: ext.fields.payment_method?.value ?? null,
+          source: 'OCR',
+          ocr_confidence: ext.fields.payment_method?.confidence ?? null,
+        },
+        amount: {
+          value: ext.fields.amount?.value ?? null,
+          source: 'OCR',
+          ocr_confidence: ext.fields.amount?.confidence ?? null,
+        },
+        currency: {
+          value: ext.fields.currency?.value ?? null,
+          source: 'OCR',
+          ocr_confidence: ext.fields.currency?.confidence ?? null,
+        },
+        operation_code: {
+          value: ext.fields.operation_code?.value ?? null,
+          source: 'OCR',
+          ocr_confidence: ext.fields.operation_code?.confidence ?? null,
+        },
+        recipient: {
+          value: ext.fields.recipient?.value ?? null,
+          source: 'OCR',
+          ocr_confidence: ext.fields.recipient?.confidence ?? null,
+        },
+        occurred_at: {
+          value: ext.fields.occurred_at?.value ?? null,
+          source: 'OCR',
+          ocr_confidence: ext.fields.occurred_at?.confidence ?? null,
+        },
+      };
+    }
+    return null;
+  });
+
+  // Eligibility
+  readonly isEligible = computed<boolean>(() => {
+    const evi = this.evidence();
+    const ext = this.extraction();
+    if (!evi) return false;
+    return isReviewEligible(evi.status, ext?.error_code);
+  });
+
+  readonly isIntegrityBlocked = computed<boolean>(() => {
+    const ext = this.extraction();
+    return isIntegrityFailure(ext?.error_code);
+  });
+
+  // In-Memory Form State
+  readonly formState = signal<Record<ReviewableFieldKey, FormFieldState>>({
+    payment_method: { initialValue: null, currentValue: null, isExplicitlyCleared: false },
+    amount: { initialValue: null, currentValue: null, isExplicitlyCleared: false },
+    currency: { initialValue: 'PEN', currentValue: 'PEN', isExplicitlyCleared: false },
+    operation_code: { initialValue: null, currentValue: null, isExplicitlyCleared: false },
+    recipient: { initialValue: null, currentValue: null, isExplicitlyCleared: false },
+    occurred_at: { initialValue: null, currentValue: null, isExplicitlyCleared: false },
+  });
+
+  // Reason
+  readonly reviewReason = signal<string>('');
+  readonly reasonValidation = computed(() => validateReviewReason(this.reviewReason()));
+
+  // Form Validation
+  readonly isAmountValid = computed<boolean>(() => {
+    const amtState = this.formState().amount;
+    if (amtState.isExplicitlyCleared) return true;
+    const val = amtState.currentValue?.trim();
+    if (!val) {
+      // If cleared or null
+      return amtState.initialValue === null;
+    }
+    return validateExactAmount(val);
+  });
+
+  readonly isFormValid = computed<boolean>(() => {
+    if (!this.canReview()) return false;
+    if (!this.isEligible()) return false;
+    if (!this.reasonValidation().valid) return false;
+    if (!this.isAmountValid()) return false;
+    return true;
+  });
+
+  // Idempotency tracking
+  private readonly idempotencyTracker = new IdempotencyTracker();
+  private lastSubmittedPayload: string | null = null;
+
+  constructor() {
+    // Discard all secure URLs and session state upon component destruction
+    this.destroyRef.onDestroy(() => {
+      this.readUrl.set(null);
+      this.expiresAt.set(null);
+      this.idempotencyTracker.reset();
+    });
+
+    // Tenant Isolation: Watch active business changes
+    effect(() => {
+      const activeId = this.businessContext.activeBusinessId();
+      if (this.initialBusinessId && activeId && activeId !== this.initialBusinessId) {
+        this.onBusinessChanged();
+      }
+    });
+  }
+
+  ngOnInit(): void {
+    const pId = this.route.snapshot.paramMap.get('paymentId') || '';
+    const eId = this.route.snapshot.paramMap.get('evidenceId') || '';
+    this.paymentId.set(pId);
+    this.evidenceId.set(eId);
+    this.initialBusinessId = this.businessContext.activeBusinessId();
+
+    if (!pId || !eId) {
+      this.pageError.set('Identificadores de pago o comprobante no especificados.');
+      this.isLoading.set(false);
+      return;
+    }
+
+    void this.loadAll();
+  }
+
+  private onBusinessChanged(): void {
+    // Invalidate and discard immediately
+    this.readUrl.set(null);
+    this.expiresAt.set(null);
+    this.idempotencyTracker.reset();
+    this.message.warning('El contexto del negocio cambió. Redirigiendo...');
+    void this.router.navigate(['/payments']);
+  }
+
+  async loadAll(): Promise<void> {
+    this.isLoading.set(true);
+    this.pageError.set(null);
+
+    try {
+      const pId = this.paymentId();
+      const eId = this.evidenceId();
+
+      // 1. Evidence record
+      const evidenceList = await this.paymentsRepo.listEvidence(pId);
+      const foundEvidence = evidenceList.find((e) => e.id === eId);
+      if (!foundEvidence) {
+        this.pageError.set('No se encontró el comprobante solicitado en este negocio.');
+        this.isLoading.set(false);
+        return;
+      }
+      this.evidence.set(foundEvidence);
+
+      // 2. Extraction record (if exists)
+      try {
+        const ext = await this.paymentsRepo.getEvidenceExtraction(pId, eId);
+        this.extraction.set(ext);
+      } catch {
+        this.extraction.set(null);
+      }
+
+      // 3. Reviews list
+      try {
+        const revList = await this.paymentsRepo.listEvidenceReviews(pId, eId);
+        this.reviews.set(revList);
+      } catch {
+        this.reviews.set([]);
+      }
+
+      // Check integrity failure
+      if (this.isIntegrityBlocked()) {
+        const safeError = getSafeExtractionErrorMessage(this.extraction()?.error_code);
+        this.pageError.set(safeError);
+        this.isLoading.set(false);
+        return;
+      }
+
+      // 4. Initialize form state from effective fields
+      this.resetFormFromEffective();
+
+      // 5. Load secure view intent
+      await this.loadViewIntent();
+    } catch (err: unknown) {
+      const msg = getApiErrorMessage(err, 'Error al cargar los datos del comprobante.');
+      this.pageError.set(msg);
+    } finally {
+      this.isLoading.set(false);
+    }
+  }
+
+  async loadViewIntent(): Promise<void> {
+    if (!this.connectivity.isOnline()) {
+      this.isImageLoading.set(false);
+      return;
+    }
+
+    this.isImageLoading.set(true);
+    this.isImageExpired.set(false);
+
+    try {
+      const res = await this.paymentsRepo.createEvidenceViewIntent(
+        this.paymentId(),
+        this.evidenceId()
+      );
+      this.readUrl.set(res.read_url);
+      this.expiresAt.set(res.expires_at);
+    } catch {
+      this.readUrl.set(null);
+      this.isImageExpired.set(true);
+    } finally {
+      this.isImageLoading.set(false);
+    }
+  }
+
+  onImageError(): void {
+    // If the image fails to load (e.g. presigned URL expired after 5 minutes)
+    this.isImageExpired.set(true);
+    this.readUrl.set(null);
+  }
+
+  toggleZoomModal(): void {
+    this.isZoomModalOpen.update((v) => !v);
+  }
+
+  resetFormFromEffective(): void {
+    const effective = this.effectiveFields();
+    if (!effective) return;
+
+    this.formState.set({
+      payment_method: {
+        initialValue: effective.payment_method.value,
+        currentValue: effective.payment_method.value,
+        isExplicitlyCleared: false,
+      },
+      amount: {
+        initialValue: effective.amount.value,
+        currentValue: effective.amount.value,
+        isExplicitlyCleared: false,
+      },
+      currency: {
+        initialValue: effective.currency.value || 'PEN',
+        currentValue: effective.currency.value || 'PEN',
+        isExplicitlyCleared: false,
+      },
+      operation_code: {
+        initialValue: effective.operation_code.value,
+        currentValue: effective.operation_code.value,
+        isExplicitlyCleared: false,
+      },
+      recipient: {
+        initialValue: effective.recipient.value,
+        currentValue: effective.recipient.value,
+        isExplicitlyCleared: false,
+      },
+      occurred_at: {
+        initialValue: effective.occurred_at.value,
+        currentValue: effective.occurred_at.value,
+        isExplicitlyCleared: false,
+      },
+    });
+  }
+
+  onFieldValueChange(key: ReviewableFieldKey, val: string | null): void {
+    this.formState.update((prev) => ({
+      ...prev,
+      [key]: {
+        ...prev[key],
+        currentValue: val,
+        isExplicitlyCleared: false,
+      },
+    }));
+  }
+
+  onClearField(key: ReviewableFieldKey): void {
+    this.formState.update((prev) => ({
+      ...prev,
+      [key]: {
+        ...prev[key],
+        currentValue: null,
+        isExplicitlyCleared: true,
+      },
+    }));
+  }
+
+  onRestoreField(key: ReviewableFieldKey): void {
+    this.formState.update((prev) => ({
+      ...prev,
+      [key]: {
+        ...prev[key],
+        currentValue: prev[key].initialValue,
+        isExplicitlyCleared: false,
+      },
+    }));
+  }
+
+  getSourceLabel(fieldKey: ReviewableFieldKey): string {
+    const field = this.effectiveFields()?.[fieldKey];
+    if (!field) return 'OCR';
+    return getFieldSourceLabel(field.source);
+  }
+
+  getConfidenceDisplay(fieldKey: ReviewableFieldKey): string | null {
+    const field = this.effectiveFields()?.[fieldKey];
+    if (!field || field.ocr_confidence == null) return null;
+    return `${field.ocr_confidence}%`;
+  }
+
+  async submitReview(isRetry: boolean = false): Promise<void> {
+    if (!this.connectivity.isOnline()) {
+      this.message.warning(REVIEW_COPIES.OFFLINE_BLOCK_COPY);
+      return;
+    }
+
+    if (!this.canReview()) {
+      this.message.error('No tienes permiso para revisar comprobantes de pago.');
+      return;
+    }
+
+    if (!this.isFormValid() || this.isSubmitting()) {
+      return;
+    }
+
+    const endOp = this.transactionTracker.startOperation();
+    this.isSubmitting.set(true);
+    this.pageError.set(null);
+    this.isSuccessNoticeVisible.set(false);
+
+    const corrections = buildPartialCorrections(this.formState());
+    const reason = this.reviewReason().trim();
+
+    const requestPayload: EvidenceReviewCreateRequest = {
+      corrections,
+      reason,
+    };
+
+    const payloadFingerprint = JSON.stringify(requestPayload);
+
+    // Idempotency: reuse key on retry with identical payload; refresh if modified
+    let idempotencyKey: string;
+    if (isRetry && this.lastSubmittedPayload === payloadFingerprint) {
+      idempotencyKey = this.idempotencyTracker.getKeyForRetry();
+    } else {
+      idempotencyKey = this.idempotencyTracker.refreshKey();
+      this.lastSubmittedPayload = payloadFingerprint;
+    }
+
+    try {
+      await this.paymentsRepo.submitEvidenceReview(
+        this.paymentId(),
+        this.evidenceId(),
+        requestPayload,
+        idempotencyKey
+      );
+
+      // Section 13: Success State — Do not rely purely on local state. Refresh from backend!
+      this.message.success(REVIEW_COPIES.REVIEW_SAVED);
+      this.isSuccessNoticeVisible.set(true);
+
+      // Refetch authoritative backend data
+      const [updatedEvidenceList, updatedReviews] = await Promise.all([
+        this.paymentsRepo.listEvidence(this.paymentId()),
+        this.paymentsRepo.listEvidenceReviews(this.paymentId(), this.evidenceId()),
+      ]);
+
+      const foundEvi = updatedEvidenceList.find((e) => e.id === this.evidenceId());
+      if (foundEvi) {
+        this.evidence.set(foundEvi);
+      }
+      this.reviews.set(updatedReviews);
+
+      // Reset form to the new effective fields
+      this.resetFormFromEffective();
+      this.reviewReason.set('');
+      this.idempotencyTracker.reset();
+      this.lastSubmittedPayload = null;
+    } catch (err: unknown) {
+      const errorMsg = getApiErrorMessage(err, 'Error al guardar la revisión.');
+      this.pageError.set(errorMsg);
+      this.message.error(errorMsg);
+    } finally {
+      this.isSubmitting.set(false);
+      endOp();
+    }
+  }
+
+  navigateBack(): void {
+    void this.router.navigate(['/payments']);
+  }
+}

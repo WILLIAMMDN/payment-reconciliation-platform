@@ -105,3 +105,53 @@ export interface EvidenceExtractionRead {
   readonly completed_at: string | null;
 }
 
+export interface EvidenceViewIntentResponse {
+  readonly read_url: string;
+  readonly expires_at: string;
+}
+
+export type ReviewFieldSource = 'OCR' | 'HUMAN_REVIEW';
+
+export interface EffectiveEvidenceFieldRead {
+  readonly value: string | null;
+  readonly source: ReviewFieldSource;
+  readonly ocr_confidence: number | null;
+}
+
+export interface EffectiveEvidenceFieldsRead {
+  readonly payment_method: EffectiveEvidenceFieldRead;
+  readonly amount: EffectiveEvidenceFieldRead;
+  readonly currency: EffectiveEvidenceFieldRead;
+  readonly operation_code: EffectiveEvidenceFieldRead;
+  readonly recipient: EffectiveEvidenceFieldRead;
+  readonly occurred_at: EffectiveEvidenceFieldRead;
+}
+
+export type ReviewPaymentMethod = 'YAPE' | 'PLIN' | 'BANK_TRANSFER';
+
+export interface EvidenceReviewCorrections {
+  readonly payment_method?: ReviewPaymentMethod | null;
+  readonly amount?: string | null;
+  readonly currency?: 'PEN' | null;
+  readonly operation_code?: string | null;
+  readonly recipient?: string | null;
+  readonly occurred_at?: string | null;
+}
+
+export interface EvidenceReviewCreateRequest {
+  readonly corrections: EvidenceReviewCorrections;
+  readonly reason: string;
+}
+
+export interface EvidenceReviewRead {
+  readonly review_id: string;
+  readonly evidence_id: string;
+  readonly extraction_id: string;
+  readonly revision: number;
+  readonly corrections: EvidenceReviewCorrections;
+  readonly effective_fields: EffectiveEvidenceFieldsRead;
+  readonly reason: string;
+  readonly reviewed_by_user_id: string;
+  readonly created_at: string;
+}
+
