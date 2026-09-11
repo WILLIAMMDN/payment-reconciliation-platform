@@ -182,6 +182,19 @@
                   ></app-cash-difference-badge>
                 </div>
               </div>
+
+              @if (currentShift(); as shift) {
+                <div class="diff-preview-explanation-link">
+                  <a
+                    [routerLink]="['/cash/close', shift.id, 'discrepancies']"
+                    class="link-analyze-diff"
+                    data-testid="link-analyze-preview-diff"
+                  >
+                    <span nz-icon nzType="search" aria-hidden="true"></span>
+                    <span>{{ live.isBalanced ? 'Analizar operaciones del turno' : 'Analizar diferencia detectada' }}</span>
+                  </a>
+                </div>
+              }
             }
 
             <!-- Mutation Error Banner with Stable Idempotency Retry -->

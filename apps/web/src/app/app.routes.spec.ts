@@ -21,6 +21,12 @@ import {
   WifiOutline,
   CloudSyncOutline,
   ReloadOutline,
+  FileSearchOutline,
+  SearchOutline,
+  ExclamationCircleOutline,
+  CloseCircleOutline,
+  ArrowLeftOutline,
+  ArrowRightOutline,
 } from '@ant-design/icons-angular/icons';
 import { of } from 'rxjs';
 
@@ -60,6 +66,12 @@ describe('AppRoutes', () => {
           WifiOutline,
           CloudSyncOutline,
           ReloadOutline,
+          FileSearchOutline,
+          SearchOutline,
+          ExclamationCircleOutline,
+          CloseCircleOutline,
+          ArrowLeftOutline,
+          ArrowRightOutline,
         ]),
         { provide: SalesRepository, useClass: InMemorySalesRepository },
         { provide: PaymentsRepository, useClass: InMemoryPaymentsRepository },
@@ -67,6 +79,8 @@ describe('AppRoutes', () => {
         {
           provide: BusinessContextService,
           useValue: {
+            bootstrapStatus: () => 'ready',
+            hasPermission: () => true,
             getCurrentBusiness: () =>
               of({
                 id: '00000000-0000-0000-0000-000000000001',
@@ -93,5 +107,15 @@ describe('AppRoutes', () => {
   it('should redirect non-existent routes to /404', async () => {
     await router.navigate(['/unrecognized-route']);
     expect(location.path()).toBe('/404');
+  });
+
+  it('should resolve /cash/close/:shiftId/discrepancies route', async () => {
+    await router.navigate(['/cash/close', 'test-shift-1', 'discrepancies']);
+    expect(location.path()).toBe('/cash/close/test-shift-1/discrepancies');
+  });
+
+  it('should resolve /cash/reconciliation/:shiftId route', async () => {
+    await router.navigate(['/cash/reconciliation', 'test-shift-1']);
+    expect(location.path()).toBe('/cash/reconciliation/test-shift-1');
   });
 });

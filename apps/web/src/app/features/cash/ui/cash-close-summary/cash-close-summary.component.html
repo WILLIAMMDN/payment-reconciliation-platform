@@ -48,6 +48,32 @@
     </div>
   </div>
 
+  <!-- Discrepancy & Reconciliation Entry Banner -->
+  <div class="reconciliation-entry-card" data-testid="reconciliation-entry-banner">
+    <div class="reconciliation-entry-left">
+      <span nz-icon nzType="file-search" class="reconciliation-entry-icon" aria-hidden="true"></span>
+      <div class="reconciliation-entry-text">
+        <h4 class="reconciliation-entry-title">
+          {{ close().status === 'BALANCED' ? 'Conciliación de Operaciones del Turno' : 'Explicación de la Diferencia Detectada' }}
+        </h4>
+        <p class="reconciliation-entry-desc">
+          {{ close().status === 'BALANCED'
+            ? 'Examina las ventas, pagos declarados y comprobantes para detectar anomalías o situaciones pendientes.'
+            : 'Revisa las operaciones y comprobantes del turno para identificar posibles causas explicables.' }}
+        </p>
+      </div>
+    </div>
+    <a
+      [routerLink]="['/cash/close', close().shift_id, 'discrepancies']"
+      class="btn-reconciliation-cta"
+      data-testid="btn-discrepancy-cta"
+      aria-label="Abrir pantalla de análisis de diferencia y anomalías"
+    >
+      <span nz-icon nzType="search" aria-hidden="true"></span>
+      <span>{{ close().status === 'BALANCED' ? 'Analizar diferencia' : 'Revisar diferencia' }}</span>
+    </a>
+  </div>
+
   <!-- Components Breakdown (Gaveta Física) -->
   <div class="digital-breakdown-card">
     <div class="breakdown-header">

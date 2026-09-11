@@ -25,6 +25,7 @@ import { ActiveBusinessState } from './active-business-state.service';
 import { ConnectivityService } from '../connectivity/connectivity.service';
 import { InMemorySessionStore } from '../session/in-memory-session.store';
 import { ShiftContextService } from '../shifts/shift-context.service';
+import { ReconciliationStore } from '../../features/cash/data-access/reconciliation.store';
 import { getApiErrorMessage } from '../errors/api-error-mapper';
 
 @Injectable({
@@ -37,6 +38,7 @@ export class BusinessContextService {
   private readonly connectivity = inject(ConnectivityService);
   private readonly sessionStore = inject(InMemorySessionStore);
   private readonly shiftContext = inject(ShiftContextService);
+  private readonly reconciliationStore = inject(ReconciliationStore);
 
   private inFlightBootstrap$: Observable<CurrentBusiness | null> | null = null;
 
@@ -179,6 +181,7 @@ export class BusinessContextService {
     // INVARIANT: Reset tenant-scoped state to avoid data leakage
     this.sessionStore.clearTenantData();
     this.shiftContext.reset();
+    this.reconciliationStore.reset();
 
     this.state.setActiveBusinessId(businessId);
 

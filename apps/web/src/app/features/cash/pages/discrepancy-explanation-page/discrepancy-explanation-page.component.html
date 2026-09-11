@@ -1,0 +1,216 @@
+<div class="discrepancy-page-container">
+  <!-- Top Navigation & Header -->
+  <header class="page-top-bar">
+    <a
+      [routerLink]="shiftId() ? ['/cash/close', shiftId()] : ['/cash']"
+      class="back-link"
+      aria-label="Volver al cierre de caja"
+    >
+      <span nz-icon nzType="arrow-left" aria-hidden="true"></span>
+      <span>Volver al Cierre</span>
+    </a>
+    <h2 class="page-title">Explicación de Diferencia & Conciliación</h2>
+    <p class="page-subtitle">
+      Revisión explicable de posibles inconsistencias u observaciones encontradas en este turno
+    </p>
+  </header>
+
+  <!-- Offline Status Alert -->
+  @if (!isOnline()) {
+    <div class="offline-banner" role="alert" data-testid="reconciliation-offline-notice">
+      <span nz-icon nzType="wifi" aria-hidden="true"></span>
+      <div class="offline-text">
+        <span class="offline-title">Modo sin conexión</span>
+        <span class="offline-desc">
+          Para ejecutar o actualizar el análisis de operaciones necesitas estar en línea.
+          @if (hasCompletedRun()) {
+            Se muestra el análisis registrado previamente en memoria.
+          }
+        </span>
+      </div>
+    </div>
+  }
+
+  <!-- Loading State -->
+  @if (runState() === 'loading') {
+    <div class="state-container loading-box">
+      <span nz-icon nzType="sync" nzSpin="true" class="spin-icon" aria-hidden="true"></span>
+      <p class="loading-label">Consultando el análisis de operaciones del turno...</p>
+    </div>
+  }
+
+  <!-- Error: Shift Not Found (404) -->
+  @else if (errorCode() === 'shift_not_found') {
+    <div class="state-container error-card" role="alert">
+      <span nz-icon nzType="close-circle" class="error-icon" aria-hidden="true"></span>
+      <h3 class="card-title">Turno no encontrado</h3>
+      <p class="card-desc">{{ loadError() }}</p>
+      <a routerLink="/cash" class="btn-cta-primary">Volver a Caja</a>
+    </div>
+  }
+
+  <!-- Error: Permission Denied (403) -->
+  @else if (errorCode() === 'permission_denied') {
+    <div class="state-container error-card" role="alert">
+      <span nz-icon nzType="close-circle" class="error-icon" aria-hidden="true"></span>
+      <h3 class="card-title">Acceso restringido</h3>
+      <p class="card-desc">{{ loadError() }}</p>
+      <a routerLink="/dashboard" class="btn-cta-primary">Volver al Dashboard</a>
+    </div>
+  }
+
+  <!-- General GET Error State with Retry -->
+  @else if (runState() === 'error') {
+    <div class="state-container error-card" role="alert">
+      <span nz-icon nzType="close-circle" class="error-icon" aria-hidden="true"></span>
+      <h3 class="card-title">Error al consultar el análisis</h3>
+      <p class="card-desc">{{ loadError() }}</p>
+      <button type="button" class="btn-cta-primary" (click)="retryLoad()">
+        <span nz-icon nzType="reload" aria-hidden="true"></span>
+        <span>Reintentar</span>
+      </button>
+    </div>
+  }
+
+  <!-- State: No Reconciliation Yet (404 reconciliation_not_found) -->
+  @else if (runState() === 'not-found') {
+    <div class="state-container empty-analysis-card">
+      <span nz-icon nzType="file-search" class="empty-icon" aria-hidden="true"></span>
+      <h3 class="card-title">Aún no has analizado este turno</h3>
+      <p class="card-desc">
+        El análisis examina automáticamente las ventas registradas, pagos declarados y comprobantes digitales
+        para detectar posibles inconsistencias o cobros pendientes de verificación.
+      </p>
+
+      <!-- Mutation Error Banner (Failed Attempt) with Same Key Retry -->
+      @if (submitError(); as errorMsg) {
+        <div class="action-error-banner" role="alert">
+          <span nz-icon nzType="close-circle" class="banner-icon" aria-hidden="true"></span>
+          <div class="banner-content">
+            <span class="banner-title">No se pudo completar el análisis</span>
+            <span class="banner-desc">{{ errorMsg }}</span>
+          </div>
+          <button
+            type="button"
+            class="btn-retry-action"
+            (click)="runAnalysis()"
+            [disabled]="isSubmitting() || !isOnline()"
+          >
+            Reintentar
+          </button>
+        </div>
+      }
+
+      <div class="action-row">
+        <button
+          type="button"
+          class="btn-analyze-cta"
+          [disabled]="isSubmitting() || !isOnline()"
+          (click)="runAnalysis()"
+          data-testid="btn-run-reconciliation"
+        >
+          <span nz-icon [nzType]="isSubmitting() ? 'sync' : 'search'" [nzSpin]="isSubmitting()" aria-hidden="true"></span>
+          <span>{{ isSubmitting() ? 'Analizando operaciones...' : 'Analizar operaciones' }}</span>
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- State: Reconciliation Completed -->
+  @else if (hasCompletedRun()) {
+    <!-- Mutation Error Banner on Rerun Failure -->
+    @if (submitError(); as errorMsg) {
+      <div class="action-error-banner" role="alert">
+        <span nz-icon nzType="close-circle" class="banner-icon" aria-hidden="true"></span>
+        <div class="banner-content">
+          <span class="banner-title">Error al actualizar el análisis</span>
+          <span class="banner-desc">{{ errorMsg }}</span>
+        </div>
+        <button
+          type="button"
+          class="btn-retry-action"
+          (click)="runAnalysis()"
+          [disabled]="isSubmitting() || !isOnline()"
+        >
+          Reintentar
+        </button>
+      </div>
+    }
+
+    <!-- Main Summary Card (Strictly Non-Causal) -->
+    <section class="summary-section-card" data-testid="reconciliation-summary">
+      <div class="summary-header">
+        <span nz-icon nzType="info-circle" class="summary-badge-icon" aria-hidden="true"></span>
+        <div class="summary-title-col">
+          <h3 class="summary-headline" data-testid="summary-copy">{{ summaryCopy() }}</h3>
+          @if (snapshotCompletedAt(); as timestamp) {
+            <span class="snapshot-time">
+              Análisis realizado: {{ timestamp | date: 'dd/MM/yyyy HH:mm:ss' }}
+            </span>
+          }
+        </div>
+      </div>
+
+      <!-- Cash Close Difference Indicator (if present from backend) -->
+      @if (formattedCashDifference(); as cashDiff) {
+        <div class="cash-diff-callout" data-testid="cash-difference-display">
+          <span class="callout-label">Diferencia de caja registrada:</span>
+          <span class="callout-amount">{{ cashDiff }}</span>
+        </div>
+      }
+
+      <p class="summary-caveat">
+        Las observaciones corresponden a situaciones operativas detectadas en las operaciones del turno.
+        No se afirma relación causal directa ni que la suma de anomalías equivalga a la diferencia de caja.
+      </p>
+
+      <!-- Rerun Action (New command, fresh idempotency key) -->
+      <div class="summary-actions">
+        <button
+          type="button"
+          class="btn-rerun"
+          [disabled]="isSubmitting() || !isOnline()"
+          (click)="runAnalysis()"
+          data-testid="btn-rerun-reconciliation"
+        >
+          <span nz-icon [nzType]="isSubmitting() ? 'sync' : 'reload'" [nzSpin]="isSubmitting()" aria-hidden="true"></span>
+          <span>{{ isSubmitting() ? 'Actualizando análisis...' : 'Analizar nuevamente' }}</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Anomalies List or Explicit States -->
+    <section class="anomalies-section" aria-label="Lista de situaciones para revisar">
+      @if (anomaliesState() === 'loading') {
+        <div class="state-container loading-box" data-testid="anomalies-loading-state">
+          <span nz-icon nzType="sync" nzSpin="true" class="spin-icon" aria-hidden="true"></span>
+          <p class="loading-label">Cargando situaciones detectadas...</p>
+        </div>
+      } @else if (anomaliesState() === 'error') {
+        <div class="state-container error-card" role="alert" data-testid="anomalies-error-state">
+          <span nz-icon nzType="close-circle" class="error-icon" aria-hidden="true"></span>
+          <h3 class="card-title">No pudimos cargar las situaciones detectadas</h3>
+          <p class="card-desc">{{ anomaliesError() ?? 'El análisis se completó, pero no pudimos cargar los resultados.' }}</p>
+          <button type="button" class="btn-cta-primary" (click)="retryAnomaliesLoad()" data-testid="btn-retry-anomalies">
+            <span nz-icon nzType="reload" aria-hidden="true"></span>
+            <span>Volver a cargar resultados</span>
+          </button>
+        </div>
+      } @else if (anomaliesState() === 'success' && anomalies().length === 0) {
+        <div class="empty-anomalies-card" data-testid="zero-anomalies-state">
+          <span nz-icon nzType="check-circle" class="empty-success-icon" aria-hidden="true"></span>
+          <h4 class="empty-success-title">Sin situaciones pendientes en este análisis</h4>
+          <p class="empty-success-desc">
+            No se identificaron inconsistencias o diferencias entre las ventas registradas, pagos y comprobantes analizados en este turno.
+          </p>
+        </div>
+      } @else if (anomaliesState() === 'success' && anomalies().length > 0) {
+        <div class="anomalies-list">
+          @for (anomaly of anomalies(); track anomaly.id) {
+            <app-reconciliation-anomaly-card [anomaly]="anomaly"></app-reconciliation-anomaly-card>
+          }
+        </div>
+      }
+    </section>
+  }
+</div>

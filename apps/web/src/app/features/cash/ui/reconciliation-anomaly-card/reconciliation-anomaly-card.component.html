@@ -1,0 +1,115 @@
+<article class="anomaly-card" [attr.data-testid]="'anomaly-card-' + anomaly().id">
+  <!-- Warning rail & Title (No capsule tags) -->
+  <div class="anomaly-header">
+    <span nz-icon nzType="exclamation-circle" class="anomaly-icon" aria-hidden="true"></span>
+    <h4 class="anomaly-title">{{ parsed().title }}</h4>
+  </div>
+
+  <!-- Safe Explanation Copy (Never Accusatory) -->
+  <p class="anomaly-explanation">{{ parsed().explanation }}</p>
+
+  <!-- Key Comparisons Breakdown (Flat Layout, No Nested Card) -->
+  @if (parsed().expectedDisplay || parsed().observedDisplay || parsed().declaredMethod || parsed().detectedMethod) {
+    <div class="comparison-section">
+      <!-- Expected vs Observed Amounts -->
+      @if (parsed().expectedDisplay && parsed().observedDisplay) {
+        <div class="comparison-grid">
+          <div class="comparison-col">
+            <span class="col-label">{{ parsed().expectedLabel ?? 'Esperado' }}</span>
+            <span class="col-value amount-expected">{{ parsed().expectedDisplay }}</span>
+          </div>
+          <div class="comparison-divider" aria-hidden="true"></div>
+          <div class="comparison-col">
+            <span class="col-label">{{ parsed().observedLabel ?? 'Registrado' }}</span>
+            <span class="col-value amount-observed">{{ parsed().observedDisplay }}</span>
+          </div>
+        </div>
+      } @else if (parsed().observedDisplay) {
+        <div class="single-amount-row">
+          <span class="col-label">{{ parsed().observedLabel ?? 'Monto registrado' }}:</span>
+          <span class="col-value amount-observed">{{ parsed().observedDisplay }}</span>
+        </div>
+      }
+
+      <!-- Declared vs Detected Method -->
+      @if (parsed().declaredMethod && parsed().detectedMethod) {
+        <div class="method-comparison-row">
+          <div class="method-col">
+            <span class="col-label">Medio declarado</span>
+            <span class="method-value declared">{{ parsed().declaredMethod }}</span>
+          </div>
+          <span nz-icon nzType="arrow-right" class="arrow-separator" aria-hidden="true"></span>
+          <div class="method-col">
+            <span class="col-label">Comprobante detectado</span>
+            <span class="method-value detected">{{ parsed().detectedMethod }}</span>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Contextual Metadata Line (Safe plain semantic text, no pills/capsules) -->
+  @if (parsed().sourceLabel || parsed().signals.length > 0) {
+    <div class="anomaly-metadata">
+      @if (parsed().sourceLabel; as src) {
+        <div class="meta-line meta-source">
+          <span nz-icon nzType="file-text" class="meta-icon" aria-hidden="true"></span>
+          <span class="meta-text">Origen: {{ src }}</span>
+        </div>
+      }
+      @for (sig of parsed().signals; track sig) {
+        <div class="meta-line meta-signal">
+          <span nz-icon nzType="info-circle" class="meta-icon" aria-hidden="true"></span>
+          <span class="meta-text">{{ sig }}</span>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- Validated Navigation Actions (Only to Real Routes) -->
+  <div class="anomaly-actions">
+    @if (hasEvidenceReviewLink()) {
+      <a
+        [routerLink]="['/payments', parsed().paymentId, 'evidence', parsed().evidenceId, 'review']"
+        class="btn-action-primary"
+        aria-label="Revisar comprobante digital asociado"
+      >
+        <span nz-icon nzType="file-search" aria-hidden="true"></span>
+        <span>Revisar comprobante</span>
+      </a>
+    }
+
+    @if (parsed().saleId) {
+      <a
+        routerLink="/sales"
+        class="btn-action-secondary"
+        aria-label="Ir al listado de ventas del turno"
+      >
+        <span nz-icon nzType="shopping-cart" aria-hidden="true"></span>
+        <span>Ver ventas</span>
+      </a>
+    }
+
+    @if (parsed().paymentId && !hasEvidenceReviewLink()) {
+      <a
+        routerLink="/payments"
+        class="btn-action-secondary"
+        aria-label="Ir al listado de pagos del turno"
+      >
+        <span nz-icon nzType="credit-card" aria-hidden="true"></span>
+        <span>Ver pagos</span>
+      </a>
+    }
+
+    @if (parsed().relatedPaymentId) {
+      <a
+        routerLink="/payments"
+        class="btn-action-secondary"
+        aria-label="Ir al listado de pagos para verificar operación relacionada"
+      >
+        <span nz-icon nzType="credit-card" aria-hidden="true"></span>
+        <span>Ver pago relacionado</span>
+      </a>
+    }
+  </div>
+</article>
