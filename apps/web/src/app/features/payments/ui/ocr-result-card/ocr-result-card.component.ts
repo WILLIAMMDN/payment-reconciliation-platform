@@ -8,6 +8,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import { NzIconDirective } from 'ng-zorro-antd/icon';
 
 import { PaymentsRepository } from '../../data-access/payments.repository';
@@ -17,6 +18,7 @@ import {
   PaymentEvidenceRead,
 } from '../../data-access/payments-http.models';
 import { ConnectivityService } from '../../../../core/connectivity/connectivity.service';
+import { BusinessContextService } from '../../../../core/business/business-context.service';
 import {
   ConfidenceLevel,
   OCR_DISCLAIMER_COPY,
@@ -29,6 +31,7 @@ import {
   getEvidenceStatusLabel,
   getSafeExtractionErrorMessage,
 } from '../../domain/ocr-presentation';
+import { isReviewEligible } from '../../domain/evidence-review';
 
 export type OcrCardState =
   | 'idle'
@@ -52,6 +55,8 @@ export type OcrCardState =
 export class OcrResultCardComponent implements OnInit {
   private readonly paymentsRepo = inject(PaymentsRepository);
   private readonly connectivity = inject(ConnectivityService);
+  private readonly businessContext = inject(BusinessContextService);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   @Input({ required: true }) paymentId!: string;
@@ -81,6 +86,17 @@ export class OcrResultCardComponent implements OnInit {
 
   readonly isReviewed = computed<boolean>(() => this.evidence()?.status === 'REVIEWED');
 
+  readonly canReview = computed<boolean>(() =>
+    this.businessContext.hasPermission('review_payment_evidence')
+  );
+
+  readonly isEligibleForManualReview = computed<boolean>(() => {
+    const evi = this.evidence();
+    const ext = this.extraction();
+    if (!evi) return false;
+    return isReviewEligible(evi.status, ext?.error_code);
+  });
+
   readonly overallConfidenceLevel = computed<ConfidenceLevel | null>(() => {
     const ext = this.extraction();
     if (!ext || ext.overall_confidence == null) return null;
@@ -92,6 +108,12 @@ export class OcrResultCardComponent implements OnInit {
     if (!ext || ext.overall_confidence == null) return null;
     return formatConfidence(ext.overall_confidence);
   });
+
+  navigateToReview(): void {
+    const evi = this.evidence();
+    if (!evi) return;
+    void this.router.navigate(['/payments', this.paymentId, 'evidence', evi.id, 'review']);
+  }
 
   constructor() {
     this.destroyRef.onDestroy(() => {

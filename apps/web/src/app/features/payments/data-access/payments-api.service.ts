@@ -6,12 +6,15 @@ import { APP_CONFIG } from '../../../core/config/app-config.token';
 import {
   CashPaymentCreateRequest,
   CashPaymentRead,
+  EvidenceExtractionRead,
   EvidenceFinalizeRequest,
+  EvidenceReviewCreateRequest,
+  EvidenceReviewRead,
   EvidenceUploadIntentRequest,
   EvidenceUploadIntentResponse,
+  EvidenceViewIntentResponse,
   PaymentCreateRequest,
   PaymentEvidenceRead,
-  EvidenceExtractionRead,
   PaymentRead,
 } from './payments-http.models';
 
@@ -99,6 +102,35 @@ export class PaymentsApiService {
   ): Observable<EvidenceExtractionRead> {
     const url = `${this.config.apiBaseUrl}/payments/${paymentId}/evidence/${evidenceId}/extraction`;
     return this.http.get<EvidenceExtractionRead>(url);
+  }
+
+  createEvidenceViewIntent(
+    paymentId: string,
+    evidenceId: string
+  ): Observable<EvidenceViewIntentResponse> {
+    const url = `${this.config.apiBaseUrl}/payments/${paymentId}/evidence/${evidenceId}/view-intent`;
+    return this.http.post<EvidenceViewIntentResponse>(url, {});
+  }
+
+  listEvidenceReviews(
+    paymentId: string,
+    evidenceId: string
+  ): Observable<EvidenceReviewRead[]> {
+    const url = `${this.config.apiBaseUrl}/payments/${paymentId}/evidence/${evidenceId}/reviews`;
+    return this.http.get<EvidenceReviewRead[]>(url);
+  }
+
+  submitEvidenceReview(
+    paymentId: string,
+    evidenceId: string,
+    payload: EvidenceReviewCreateRequest,
+    idempotencyKey: string
+  ): Observable<EvidenceReviewRead> {
+    const url = `${this.config.apiBaseUrl}/payments/${paymentId}/evidence/${evidenceId}/reviews`;
+    const headers = new HttpHeaders({
+      'Idempotency-Key': idempotencyKey,
+    });
+    return this.http.post<EvidenceReviewRead>(url, payload, { headers });
   }
 }
 

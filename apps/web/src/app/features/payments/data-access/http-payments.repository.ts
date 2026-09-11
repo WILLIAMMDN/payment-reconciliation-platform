@@ -7,7 +7,10 @@ import {
   EvidenceCaptureSource,
   EvidenceExtractionRead,
   EvidenceFinalizeRequest,
+  EvidenceReviewCreateRequest,
+  EvidenceReviewRead,
   EvidenceUploadIntentResponse,
+  EvidenceViewIntentResponse,
   PaymentEvidenceRead,
   PaymentMethod,
 } from './payments-http.models';
@@ -133,5 +136,29 @@ export class HttpPaymentsRepository extends PaymentsRepository {
     evidenceId: string
   ): Promise<EvidenceExtractionRead> {
     return firstValueFrom(this.paymentsApi.getEvidenceExtraction(paymentId, evidenceId));
+  }
+
+  override async createEvidenceViewIntent(
+    paymentId: string,
+    evidenceId: string
+  ): Promise<EvidenceViewIntentResponse> {
+    return firstValueFrom(this.paymentsApi.createEvidenceViewIntent(paymentId, evidenceId));
+  }
+
+  override async listEvidenceReviews(
+    paymentId: string,
+    evidenceId: string
+  ): Promise<readonly EvidenceReviewRead[]> {
+    return firstValueFrom(this.paymentsApi.listEvidenceReviews(paymentId, evidenceId));
+  }
+
+  override async submitEvidenceReview(
+    paymentId: string,
+    evidenceId: string,
+    payload: EvidenceReviewCreateRequest,
+    idempotencyKey?: string
+  ): Promise<EvidenceReviewRead> {
+    const key = idempotencyKey || generateIdempotencyKey();
+    return firstValueFrom(this.paymentsApi.submitEvidenceReview(paymentId, evidenceId, payload, key));
   }
 }

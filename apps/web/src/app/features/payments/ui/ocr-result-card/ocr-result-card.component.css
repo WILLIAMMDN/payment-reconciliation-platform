@@ -405,3 +405,63 @@
 .timeout-actions-row {
   margin-top: 4px;
 }
+
+/* Review Action Strip (WEB-VS02-004) */
+.ocr-review-action-strip {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+}
+
+.ocr-failed-review-action {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+}
+
+.btn-review-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+  width: 100%;
+}
+
+.btn-start-review {
+  background-color: #255DFF;
+  color: #FFFFFF;
+  border: 1px solid #255DFF;
+}
+
+.btn-start-review:hover {
+  background-color: #1E4AD4;
+  border-color: #1E4AD4;
+}
+
+.btn-view-review {
+  background-color: #FFFFFF;
+  color: #255DFF;
+  border: 1.5px solid #255DFF;
+}
+
+.btn-view-review:hover {
+  background-color: #F1F5FD;
+}
+
+.btn-manual-review {
+  background-color: #FFFFFF;
+  color: #C93636;
+  border: 1.5px solid #C93636;
+}
+
+.btn-manual-review:hover {
+  background-color: #FFF5F5;
+}

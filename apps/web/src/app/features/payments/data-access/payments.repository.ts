@@ -4,7 +4,10 @@ import {
   EvidenceCaptureSource,
   EvidenceExtractionRead,
   EvidenceFinalizeRequest,
+  EvidenceReviewCreateRequest,
+  EvidenceReviewRead,
   EvidenceUploadIntentResponse,
+  EvidenceViewIntentResponse,
   PaymentEvidenceRead,
   PaymentMethod,
 } from './payments-http.models';
@@ -59,5 +62,22 @@ export abstract class PaymentsRepository {
     paymentId: string,
     evidenceId: string
   ): Promise<EvidenceExtractionRead>;
+
+  abstract createEvidenceViewIntent(
+    paymentId: string,
+    evidenceId: string
+  ): Promise<EvidenceViewIntentResponse>;
+
+  abstract listEvidenceReviews(
+    paymentId: string,
+    evidenceId: string
+  ): Promise<readonly EvidenceReviewRead[]>;
+
+  abstract submitEvidenceReview(
+    paymentId: string,
+    evidenceId: string,
+    payload: EvidenceReviewCreateRequest,
+    idempotencyKey?: string
+  ): Promise<EvidenceReviewRead>;
 }
 

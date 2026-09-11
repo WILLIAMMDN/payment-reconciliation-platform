@@ -17,6 +17,9 @@ describe('HttpPaymentsRepository', () => {
     finalizeEvidence: ReturnType<typeof vi.fn>;
     listEvidence: ReturnType<typeof vi.fn>;
     getEvidenceExtraction: ReturnType<typeof vi.fn>;
+    createEvidenceViewIntent: ReturnType<typeof vi.fn>;
+    listEvidenceReviews: ReturnType<typeof vi.fn>;
+    submitEvidenceReview: ReturnType<typeof vi.fn>;
   };
   let cashRepoMock: {
     refreshCashPosition: ReturnType<typeof vi.fn>;
@@ -30,6 +33,9 @@ describe('HttpPaymentsRepository', () => {
       finalizeEvidence: vi.fn(),
       listEvidence: vi.fn(),
       getEvidenceExtraction: vi.fn(),
+      createEvidenceViewIntent: vi.fn(),
+      listEvidenceReviews: vi.fn(),
+      submitEvidenceReview: vi.fn(),
     };
 
     cashRepoMock = {
@@ -230,5 +236,80 @@ describe('HttpPaymentsRepository', () => {
     const result = await repository.getEvidenceExtraction('pay-uuid-2', 'evi-1');
     expect(result).toEqual(mockExtraction);
     expect(paymentsApiMock.getEvidenceExtraction).toHaveBeenCalledWith('pay-uuid-2', 'evi-1');
+  });
+
+  it('should call api createEvidenceViewIntent and return response', async () => {
+    const mockIntent = {
+      read_url: 'http://localhost:9000/view/receipt.jpg',
+      expires_at: '2026-09-10T16:05:00Z',
+    };
+    paymentsApiMock.createEvidenceViewIntent.mockReturnValue(of(mockIntent));
+
+    const result = await repository.createEvidenceViewIntent('pay-uuid-2', 'evi-1');
+    expect(result).toEqual(mockIntent);
+    expect(paymentsApiMock.createEvidenceViewIntent).toHaveBeenCalledWith('pay-uuid-2', 'evi-1');
+  });
+
+  it('should call api listEvidenceReviews and return reviews list', async () => {
+    const mockReviews = [
+      {
+        review_id: 'rev-1',
+        evidence_id: 'evi-1',
+        extraction_id: 'ext-1',
+        revision: 1,
+        corrections: { amount: '45.00' },
+        effective_fields: {
+          payment_method: { value: 'YAPE', source: 'OCR', ocr_confidence: 90 },
+          amount: { value: '45.00', source: 'HUMAN_REVIEW', ocr_confidence: 70 },
+          currency: { value: 'PEN', source: 'OCR', ocr_confidence: 90 },
+          operation_code: { value: '001', source: 'OCR', ocr_confidence: 80 },
+          recipient: { value: null, source: 'OCR', ocr_confidence: null },
+          occurred_at: { value: null, source: 'OCR', ocr_confidence: null },
+        },
+        reason: 'Monto corregido',
+        reviewed_by_user_id: 'user-1',
+        created_at: '2026-09-10T16:00:00Z',
+      },
+    ];
+    paymentsApiMock.listEvidenceReviews.mockReturnValue(of(mockReviews));
+
+    const result = await repository.listEvidenceReviews('pay-uuid-2', 'evi-1');
+    expect(result).toEqual(mockReviews);
+    expect(paymentsApiMock.listEvidenceReviews).toHaveBeenCalledWith('pay-uuid-2', 'evi-1');
+  });
+
+  it('should call api submitEvidenceReview with stable idempotency key', async () => {
+    const payload = {
+      corrections: { amount: '45.00' },
+      reason: 'Monto corregido',
+    };
+    const mockReview = {
+      review_id: 'rev-1',
+      evidence_id: 'evi-1',
+      extraction_id: 'ext-1',
+      revision: 1,
+      corrections: { amount: '45.00' },
+      effective_fields: {
+        payment_method: { value: 'YAPE', source: 'OCR' as const, ocr_confidence: 90 },
+        amount: { value: '45.00', source: 'HUMAN_REVIEW' as const, ocr_confidence: 70 },
+        currency: { value: 'PEN', source: 'OCR' as const, ocr_confidence: 90 },
+        operation_code: { value: '001', source: 'OCR' as const, ocr_confidence: 80 },
+        recipient: { value: null, source: 'OCR' as const, ocr_confidence: null },
+        occurred_at: { value: null, source: 'OCR' as const, ocr_confidence: null },
+      },
+      reason: 'Monto corregido',
+      reviewed_by_user_id: 'user-1',
+      created_at: '2026-09-10T16:00:00Z',
+    };
+    paymentsApiMock.submitEvidenceReview.mockReturnValue(of(mockReview));
+
+    const result = await repository.submitEvidenceReview('pay-uuid-2', 'evi-1', payload, 'key-rev-1');
+    expect(result).toEqual(mockReview);
+    expect(paymentsApiMock.submitEvidenceReview).toHaveBeenCalledWith(
+      'pay-uuid-2',
+      'evi-1',
+      payload,
+      'key-rev-1'
+    );
   });
 });

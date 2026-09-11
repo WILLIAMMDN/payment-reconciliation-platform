@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { permissionGuard } from '../../core/guards/permission.guard';
 
 export const PAYMENTS_ROUTES: Routes = [
   {
@@ -7,5 +8,13 @@ export const PAYMENTS_ROUTES: Routes = [
       import('./pages/payments-list-page/payments-list-page.component').then(
         (m) => m.PaymentsListPageComponent
       ),
+  },
+  {
+    path: ':paymentId/evidence/:evidenceId/review',
+    canActivate: [permissionGuard('review_payment_evidence')],
+    loadComponent: () =>
+      import(
+        './pages/evidence-review-page/evidence-review-page.component'
+      ).then((m) => m.EvidenceReviewPageComponent),
   },
 ];

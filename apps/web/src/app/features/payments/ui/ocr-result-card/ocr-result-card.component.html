@@ -207,6 +207,33 @@
         <span nz-icon nzType="info-circle" class="disclaimer-icon" aria-hidden="true"></span>
         <span class="disclaimer-text">{{ disclaimerCopy }}</span>
       </div>
+
+      <!-- Human Evidence Review Entry Point (WEB-VS02-004) -->
+      @if (canReview()) {
+        <div class="ocr-review-action-strip">
+          @if (isReviewed()) {
+            <button
+              type="button"
+              class="btn-review-cta btn-view-review"
+              (click)="navigateToReview()"
+              data-testid="btn-view-review"
+            >
+              <span nz-icon nzType="eye" aria-hidden="true"></span>
+              <span>Ver revisión</span>
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="btn-review-cta btn-start-review"
+              (click)="navigateToReview()"
+              data-testid="btn-review-evidence"
+            >
+              <span nz-icon nzType="edit" aria-hidden="true"></span>
+              <span>Revisar datos</span>
+            </button>
+          }
+        </div>
+      }
     </div>
   }
 
@@ -224,6 +251,20 @@
         <span class="failed-note">
           El pago digital permanece registrado para su posterior verificación manual.
         </span>
+
+        @if (canReview() && isEligibleForManualReview()) {
+          <div class="ocr-failed-review-action">
+            <button
+              type="button"
+              class="btn-review-cta btn-manual-review"
+              (click)="navigateToReview()"
+              data-testid="btn-review-failed"
+            >
+              <span nz-icon nzType="edit" aria-hidden="true"></span>
+              <span>Revisar manualmente</span>
+            </button>
+          </div>
+        }
       </div>
     </div>
   }
