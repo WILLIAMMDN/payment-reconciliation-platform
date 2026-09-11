@@ -27,13 +27,9 @@ import { CashCloseStatus } from '../../../features/cash/data-access/cash-close-h
       display: inline-flex;
       align-items: center;
       gap: var(--recon-space-0-5, 4px);
-      padding: 3px 8px;
-      border-radius: var(--recon-radius-sm, 4px);
       font-size: 13px;
-      font-weight: 600;
+      font-weight: 650;
       line-height: 1.4;
-      border: 1px solid var(--recon-color-border, #d6dde8);
-      background-color: var(--recon-color-surface, #ffffff);
       white-space: nowrap;
     }
 
@@ -48,21 +44,18 @@ import { CashCloseStatus } from '../../../features/cash/data-access/cash-close-h
 
     /* Balanced = Success token #16803A */
     .diff-balanced {
-      border-left: 3px solid var(--recon-color-success, #16803a);
       color: var(--recon-color-success, #16803a);
     }
 
     /* Shortage / Deficit = Danger token #C93636 */
     .diff-deficit,
     .diff-difference-shortage {
-      border-left: 3px solid var(--recon-color-danger, #c93636);
       color: var(--recon-color-danger, #c93636);
     }
 
     /* Overage / Surplus = Warning token #B76A00 */
     .diff-surplus,
     .diff-difference-overage {
-      border-left: 3px solid var(--recon-color-warning, #b76a00);
       color: var(--recon-color-warning, #b76a00);
     }
   `,

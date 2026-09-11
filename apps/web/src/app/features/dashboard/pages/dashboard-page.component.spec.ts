@@ -77,12 +77,13 @@ describe('DashboardPageComponent', () => {
     expect(cashCollected).not.toEqual(component.totalDigitalMinor());
   });
 
-  it('should display visible CTA for Nueva venta', () => {
+  it('should keep the cash shortcut without repeating the shell sale CTA', () => {
     const el = fixture.nativeElement as HTMLElement;
-    const cta = el.querySelector('a.cta-btn-action');
-    expect(cta).not.toBeNull();
-    expect(cta?.textContent).toContain('Nueva venta');
-    expect(cta?.getAttribute('href')).toBe('/sales/new');
+    const cashShortcut = el.querySelector('a.btn-secondary-action');
+    expect(cashShortcut).not.toBeNull();
+    expect(cashShortcut?.textContent).toContain('Arqueo de Caja');
+    expect(cashShortcut?.getAttribute('href')).toBe('/cash');
+    expect(el.querySelector('a.cta-btn-action')).toBeNull();
   });
 
   it('should display recent activity section with transaction rows', () => {

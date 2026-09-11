@@ -218,10 +218,13 @@ describe('ShellComponent', () => {
       expect(skipLink?.getAttribute('href')).toBe('#main-content');
     });
 
-    it('should display the business display name and active badge in header', () => {
+    it('should display the business name in the header and neutral operational context in the sidebar', () => {
       const el = fixture.nativeElement as HTMLElement;
       expect(el.querySelector('[data-testid="business-name"]')?.textContent?.trim()).toBe('Bodega San José');
-      expect(el.querySelector('[data-testid="sidebar-business-name"]')?.textContent?.trim()).toBe('Bodega San José');
+      expect(el.querySelector('.brand-title')?.textContent?.trim()).toBe('Operaciones');
+      expect(el.querySelector('.brand-subtitle')?.textContent?.trim()).toBe('Ventas, pagos y caja');
+      expect(el.querySelector('.sidebar-header')?.textContent).not.toMatch(/\b(?:RP|Recon)\b/);
+      expect(el.querySelector('.header-context')?.textContent).toContain('Dueño');
     });
 
     it('should render mobile bottom navigation with thumb CTA for Nueva venta', () => {

@@ -25,13 +25,9 @@ import {
       display: inline-flex;
       align-items: center;
       gap: var(--recon-space-0-5, 4px);
-      padding: 2px 6px;
-      border-radius: var(--recon-radius-sm, 4px);
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 650;
       line-height: 1.4;
-      border: 1px solid var(--recon-color-border, #d6dde8);
-      background-color: var(--recon-color-surface, #ffffff);
       color: var(--recon-color-ink, #111827);
       white-space: nowrap;
     }

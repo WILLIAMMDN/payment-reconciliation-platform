@@ -7,16 +7,17 @@
     </div>
 
     <div class="header-actions">
-      <button
-        type="button"
-        class="cta-btn-secondary"
-        [disabled]="!isShiftOpen()"
-        (click)="openMovementForm()"
-        aria-label="Registrar movimiento manual de caja"
-      >
-        <span nz-icon nzType="plus-circle" aria-hidden="true"></span>
-        <span>Registrar Movimiento</span>
-      </button>
+      @if (isShiftOpen()) {
+        <button
+          type="button"
+          class="cta-btn-secondary"
+          (click)="openMovementForm()"
+          aria-label="Registrar movimiento manual de caja"
+        >
+          <span nz-icon nzType="plus-circle" aria-hidden="true"></span>
+          <span>Registrar Movimiento</span>
+        </button>
+      }
 
       @if (!isShiftOpen()) {
         <button
@@ -81,18 +82,6 @@
         <p class="warning-desc">
           No hay un turno de caja abierto en este punto de venta. Para registrar cobros en efectivo, salidas o arquear caja, primero debes abrir el turno de caja indicando el saldo inicial.
         </p>
-      </div>
-      <div class="warning-actions">
-        <button
-          type="button"
-          class="cta-btn-action"
-          [disabled]="!canOpenShift()"
-          (click)="openShiftDialog()"
-          aria-label="Abrir turno de caja"
-        >
-          <span nz-icon nzType="unlock" aria-hidden="true"></span>
-          <span>Abrir Turno de Caja</span>
-        </button>
       </div>
     </div>
   }
@@ -169,13 +158,13 @@
       </div>
     </div>
 
-    <div class="digital-notice-box" style="margin-top: 1rem; padding: 1rem 1.25rem; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; display: flex; align-items: flex-start; gap: 0.75rem;">
-      <span nz-icon nzType="info-circle" style="font-size: 1.25rem; color: #255DFF; margin-top: 2px;" aria-hidden="true"></span>
+    <div class="digital-notice-box">
+      <span nz-icon nzType="info-circle" class="digital-notice-icon" aria-hidden="true"></span>
       <div>
-        <div style="font-weight: 700; font-size: 0.875rem; color: #1e293b; margin-bottom: 0.25rem;">
+        <div class="digital-notice-title">
           Segregación financiera estricta (Efectivo vs. Digital)
         </div>
-        <p style="margin: 0; font-size: 0.8125rem; color: #64748b; line-height: 1.4;">
+        <p class="digital-notice-copy">
           Los cobros por canales electrónicos (Yape, Plin, Transferencia) se registran de manera aislada y no afectan el saldo esperado de la gaveta física. Las cifras consolidadas por banco se habilitarán con el motor de conciliación bancaria.
         </p>
       </div>
