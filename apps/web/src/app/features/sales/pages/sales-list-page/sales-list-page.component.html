@@ -79,16 +79,6 @@
       <button
         type="button"
         role="radio"
-        [attr.aria-checked]="selectedFilter() === 'CARD'"
-        class="filter-btn"
-        [class.active]="selectedFilter() === 'CARD'"
-        (click)="selectedFilter.set('CARD')"
-      >
-        Tarjeta
-      </button>
-      <button
-        type="button"
-        role="radio"
         [attr.aria-checked]="selectedFilter() === 'BANK_TRANSFER'"
         class="filter-btn"
         [class.active]="selectedFilter() === 'BANK_TRANSFER'"

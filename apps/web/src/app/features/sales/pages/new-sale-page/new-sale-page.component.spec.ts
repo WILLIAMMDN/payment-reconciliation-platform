@@ -200,6 +200,25 @@ describe('NewSalePageComponent', () => {
     expect(callArgs[3]).toBe('PEN');
   });
 
+  it('should render clean merchant-facing success view without technical sale UUID for cash sales', async () => {
+    component.amountInput.set('40.00');
+    component.selectedMethod.set('CASH');
+
+    await component.submitSale();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Cobro Registrado en Gaveta');
+    expect(el.textContent).toContain('registrada con éxito');
+    expect(el.querySelector('[data-testid="link-view-sale"]')).not.toBeNull();
+    expect(el.textContent).not.toContain('ID Venta:');
+    const createdSale = component.createdSaleContext();
+    expect(createdSale).toBeTruthy();
+    if (createdSale?.id) {
+      expect(el.textContent).not.toContain(createdSale.id.slice(0, 8));
+    }
+  });
+
   it('should maintain idempotency key on retry', async () => {
     const tracker = component['saleIdempotency'];
     const initialKey = tracker.getOrCreateKey();

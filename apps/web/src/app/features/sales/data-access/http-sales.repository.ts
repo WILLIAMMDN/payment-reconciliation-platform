@@ -27,7 +27,7 @@ export class HttpSalesRepository extends SalesRepository {
   override async loadSales(): Promise<readonly Sale[]> {
     const [salesList, paymentsList] = await Promise.all([
       firstValueFrom(this.salesApi.listSales()),
-      firstValueFrom(this.paymentsApi.listPayments()).catch(() => [] as readonly PaymentRead[]),
+      firstValueFrom(this.paymentsApi.listPayments()),
     ]);
 
     const paymentsBySale = new Map<string, PaymentRead[]>();

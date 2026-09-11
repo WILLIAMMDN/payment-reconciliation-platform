@@ -4,7 +4,7 @@
  * They are NEVER CONFIRMED without authoritative bank evidence.
  */
 
-export type PaymentMethod = 'CASH' | 'YAPE' | 'PLIN' | 'BANK_TRANSFER' | 'CARD';
+export type PaymentMethod = 'CASH' | 'YAPE' | 'PLIN' | 'BANK_TRANSFER';
 
 export type PaymentStatus = 'RECORDED' | 'REGISTERED' | 'PENDING';
 
@@ -33,7 +33,6 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   YAPE: 'Yape',
   PLIN: 'Plin',
   BANK_TRANSFER: 'Transferencia',
-  CARD: 'Tarjeta',
 };
 
 export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = {

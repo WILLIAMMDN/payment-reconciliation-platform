@@ -24,7 +24,6 @@ export const PAYMENT_METHOD_LABEL_MAP: Record<string, string> = {
   YAPE: 'Yape',
   PLIN: 'Plin',
   BANK_TRANSFER: 'Transferencia bancaria',
-  CARD: 'Tarjeta',
 };
 
 /**

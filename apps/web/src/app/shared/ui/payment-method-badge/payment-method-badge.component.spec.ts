@@ -37,7 +37,6 @@ describe('PaymentMethodBadgeComponent', () => {
     { method: 'YAPE', label: 'Yape', icon: 'mobile' },
     { method: 'PLIN', label: 'Plin', icon: 'mobile' },
     { method: 'BANK_TRANSFER', label: 'Transferencia', icon: 'bank' },
-    { method: 'CARD', label: 'Tarjeta', icon: 'credit-card' },
   ];
 
   for (const { method, label, icon } of methods) {

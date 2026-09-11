@@ -87,4 +87,27 @@ describe('SalesListPageComponent', () => {
     const cashierCell = el.querySelector('.desktop-only .col-cashier');
     expect(cashierCell?.textContent?.trim()).toBe('—');
   });
+
+  it('does NOT expose unsupported Tarjeta filter button', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const filterButtons = Array.from(el.querySelectorAll('.filter-btn')).map(
+      (btn) => btn.textContent?.trim()
+    );
+    expect(filterButtons).toEqual(['Todos', 'Efectivo', 'Yape', 'Plin', 'Transferencia']);
+    expect(filterButtons).not.toContain('Tarjeta');
+  });
+
+  it('displays error banner and retry button when loadSales fails', async () => {
+    const salesRepo = TestBed.inject(SalesRepository);
+    vi.spyOn(salesRepo, 'loadSales').mockRejectedValueOnce(new Error('Network error on sales load'));
+
+    await component.loadSales();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const errorBanner = el.querySelector('.error-banner');
+    expect(errorBanner).not.toBeNull();
+    expect(errorBanner?.textContent).toContain('Network error on sales load');
+    expect(errorBanner?.querySelector('.btn-retry-action')).not.toBeNull();
+  });
 });

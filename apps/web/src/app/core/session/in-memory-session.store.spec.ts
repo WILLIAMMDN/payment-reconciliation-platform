@@ -108,14 +108,15 @@ describe('InMemorySessionStore', () => {
   // 7. dashboard refleja nueva venta
   it('7. dashboard refleja nueva venta a través de señales consolidadas', async () => {
     const initialCollected = store.totalCollectedMinor();
+    const initialPlin = store.cashPosition().digitalTotals.PLIN;
 
     await store.createSale({
       amountMinor: 5000,
-      paymentMethod: 'CARD',
+      paymentMethod: 'PLIN',
     });
 
     expect(store.totalCollectedMinor()).toBe(initialCollected + 5000);
-    expect(store.cashPosition().digitalTotals.CARD).toBe(5000);
+    expect(store.cashPosition().digitalTotals.PLIN).toBe(initialPlin + 5000);
     expect(store.sales()[0].amountMinor).toBe(5000);
   });
 

@@ -46,7 +46,7 @@ export class InMemoryPaymentsRepository extends PaymentsRepository {
       business_id: '00000000-0000-0000-0000-000000000001',
       shift_id: '00000000-0000-0000-0000-000000000002',
       created_by_user_id: '00000000-0000-0000-0000-000000000003',
-      method: (p.method === 'CARD' ? 'BANK_TRANSFER' : p.method) as PaymentMethod,
+      method: p.method,
       amount: p.amountString || p.amount,
       currency: p.currency,
       verification_status: 'RECORDED',

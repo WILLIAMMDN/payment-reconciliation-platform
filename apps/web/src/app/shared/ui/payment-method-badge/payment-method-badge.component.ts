@@ -78,8 +78,6 @@ export class PaymentMethodBadgeComponent {
         return 'mobile';
       case 'BANK_TRANSFER':
         return 'bank';
-      case 'CARD':
-        return 'credit-card';
       default:
         return 'question';
     }

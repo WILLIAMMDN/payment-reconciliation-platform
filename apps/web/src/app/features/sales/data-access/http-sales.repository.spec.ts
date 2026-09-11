@@ -170,5 +170,36 @@ describe('HttpSalesRepository', () => {
       expect(loadedSales[1].primaryPaymentMethod).toBeNull();
       expect(loadedSales[1].paymentIds).toEqual([]);
     });
+
+    it('propagates error when paymentsApi.listPayments fails and does not store un-enriched sales', async () => {
+      const sales: SaleRead[] = [
+        {
+          id: 'sale-1',
+          business_id: 'biz-1',
+          branch_id: 'branch-1',
+          register_id: 'reg-1',
+          shift_id: 'shift-1',
+          sale_number: 'VTA-001',
+          total_amount: '40.00',
+          currency: 'PEN',
+          status: 'RECORDED',
+          created_by_user_id: 'usr-1',
+          occurred_at: '2026-09-09T10:00:00Z',
+          created_at: '2026-09-09T10:00:00Z',
+        },
+      ];
+
+      salesApiMock.listSales.mockReturnValue(of(sales));
+      paymentsApiMock.listPayments.mockReturnValue(
+        throwError(() => new Error('Auxiliary payments service failure'))
+      );
+
+      // Store initially has no sales
+      store.sales.set([]);
+
+      await expect(repository.loadSales()).rejects.toThrow('Auxiliary payments service failure');
+      // Invariant: store was NOT populated with un-enriched sales that would corrupt method filtering
+      expect(store.sales()).toEqual([]);
+    });
   });
 });
