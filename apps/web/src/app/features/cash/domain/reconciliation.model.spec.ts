@@ -99,33 +99,32 @@ describe('reconciliation.model', () => {
       expect(parsed.explanation).not.toContain('comprobante');
     });
 
-    it('formats PAYMENT_AMOUNT_MISMATCH with evidence review source when evidence data exists', () => {
+    it('formats PAYMENT_AMOUNT_MISMATCH with safe generic fallback when reason code is unknown', () => {
       const anomaly: ReconciliationAnomalyRead = {
         id: 'anom-2',
         type: 'PAYMENT_AMOUNT_MISMATCH',
         status: 'OPEN',
-        sale_id: null,
-        payment_id: 'pay-456',
+        sale_id: 'sale-456',
+        payment_id: null,
         related_payment_id: null,
         expected_amount: '50.0000',
         observed_amount: '40.0000',
         currency: 'PEN',
         details: {
-          source: 'HUMAN_REVIEW',
-          evidence_id: 'ev-789',
+          reason_code: 'FUTURE_UNKNOWN_REASON',
         },
         created_at: '2026-09-10T20:00:01Z',
       };
 
       const parsed = parseAnomalyForDisplay(anomaly);
-      expect(parsed.title).toBe('El monto del comprobante no coincide');
-      expect(parsed.observedLabel).toBe('Pago registrado');
+      expect(parsed.title).toBe('Diferencia en el monto');
+      expect(parsed.explanation).toBe('El monto registrado no coincide con el monto esperado.');
+      expect(parsed.observedLabel).toBe('Monto registrado');
       expect(parsed.observedDisplay).toBe('S/ 40.00');
-      expect(parsed.expectedLabel).toBe('Comprobante revisado');
+      expect(parsed.expectedLabel).toBe('Monto esperado');
       expect(parsed.expectedDisplay).toBe('S/ 50.00');
-      expect(parsed.sourceLabel).toBe('Revisión manual de comprobante');
-      expect(parsed.evidenceId).toBe('ev-789');
-      expect(parsed.paymentId).toBe('pay-456');
+      expect(parsed.expectedLabel).not.toContain('Comprobante');
+      expect(parsed.explanation).not.toContain('comprobante');
     });
 
     it('formats DECLARED_METHOD_MISMATCH with friendly method labels', () => {

@@ -322,6 +322,39 @@ describe('ReconciliationStore', () => {
     expect(store.runState()).toBe('idle');
   });
 
+  // Test I2: Direct stale-response regression for loadAnomalies():
+  // start delayed anomalies GET with authoritative latestRun, call reset() (business switch),
+  // resolve old response => anomalies remain [], state remains cleared/idle, Business A data cannot repopulate.
+  it('ignores delayed loadAnomalies response from Business A if store was reset (Test I2)', async () => {
+    const { Subject } = await import('rxjs');
+    const delayedAnomalies$ = new Subject<ShiftAnomaliesRead>();
+    mockApi.getShiftAnomalies.mockReturnValue(delayedAnomalies$);
+
+    // Set authoritative latestRun for Business A
+    store.latestRun.set(mockRun);
+    store.runState.set('success');
+
+    // Start in-flight loadAnomalies for Business A
+    const loadPromise = store.loadAnomalies(shiftId);
+    expect(store.anomaliesState()).toBe('loading');
+
+    // Simulate business switch / tenant reset
+    store.reset();
+    expect(store.anomaliesState()).toBe('idle');
+    expect(store.latestRun()).toBeNull();
+    expect(store.anomalies()).toEqual([]);
+
+    // Delayed response from Business A resolves late
+    delayedAnomalies$.next(mockAnomalies);
+    delayedAnomalies$.complete();
+    await loadPromise;
+
+    // Assert Business A data did NOT repopulate and state remains idle
+    expect(store.anomalies()).toEqual([]);
+    expect(store.anomaliesState()).toBe('idle');
+    expect(store.latestRun()).toBeNull();
+  });
+
   // Test J: Shift A response arrives after Shift B request => Shift A ignored
   it('ignores Shift A response arriving after Shift B request was issued (Test J)', async () => {
     const { Subject } = await import('rxjs');

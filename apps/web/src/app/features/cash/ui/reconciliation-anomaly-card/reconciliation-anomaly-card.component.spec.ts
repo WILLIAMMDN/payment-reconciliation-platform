@@ -81,20 +81,23 @@ describe('ReconciliationAnomalyCardComponent', () => {
     expect(salesLink?.textContent).toContain('Ver ventas');
   });
 
-  it('renders PAYMENT_AMOUNT_MISMATCH with link to evidence review when user has permission', () => {
+  it('renders DECLARED_METHOD_MISMATCH with link to evidence review when user has permission', () => {
     const anomaly: ReconciliationAnomalyRead = {
-      id: 'anom-amt-1',
-      type: 'PAYMENT_AMOUNT_MISMATCH',
+      id: 'anom-method-1',
+      type: 'DECLARED_METHOD_MISMATCH',
       status: 'OPEN',
       sale_id: null,
       payment_id: 'pay-uuid-1',
       related_payment_id: null,
-      expected_amount: '50.0000',
+      expected_amount: null,
       observed_amount: '40.0000',
       currency: 'PEN',
       details: {
-        source: 'HUMAN_REVIEW',
+        reason_code: 'DECLARED_CASH_DETECTED_YAPE',
         evidence_id: 'evi-uuid-1',
+        detected_method_source: 'HUMAN_REVIEW',
+        declared_method: 'CASH',
+        detected_method: 'YAPE',
       },
       created_at: '2026-09-10T20:00:01Z',
     };
@@ -103,7 +106,7 @@ describe('ReconciliationAnomalyCardComponent', () => {
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('.anomaly-title')?.textContent).toContain('El monto del comprobante no coincide');
+    expect(compiled.querySelector('.anomaly-title')?.textContent).toContain('El medio de pago no coincide');
     expect(compiled.querySelector('.meta-source')?.textContent).toContain('Revisión manual de comprobante');
 
     // Review evidence link

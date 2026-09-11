@@ -168,14 +168,6 @@ export function parseAnomalyForDisplay(
         expectedDisplay = formatReconciliationMoneyDisplay(anomaly.expected_amount, currency);
         observedLabel = 'Total asignado';
         observedDisplay = formatReconciliationMoneyDisplay(anomaly.observed_amount, currency);
-      } else if (evidenceId || details['source']) {
-        title = 'El monto del comprobante no coincide';
-        explanation =
-          'El monto registrado en caja difiere del monto verificado en el comprobante digital.';
-        observedLabel = 'Pago registrado';
-        observedDisplay = formatReconciliationMoneyDisplay(anomaly.observed_amount, currency);
-        expectedLabel = 'Comprobante revisado';
-        expectedDisplay = formatReconciliationMoneyDisplay(anomaly.expected_amount, currency);
       } else {
         title = 'Diferencia en el monto';
         explanation = 'El monto registrado no coincide con el monto esperado.';
