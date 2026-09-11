@@ -98,9 +98,9 @@ describe('PaymentsListPageComponent', () => {
 
   it('should render accounting invariant notice banner with authoritative bank confirmation copy', () => {
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Invariante Contable: Registro manual ≠ Fondo bancario confirmado');
-    expect(el.textContent).toContain('fuente financiera autoritativa (extracto bancario oficial o liquidación bancaria)');
-    expect(el.textContent).toContain('solo respaldan el análisis operativo');
+    expect(el.textContent).toContain('Un registro digital no confirma fondos bancarios');
+    expect(el.textContent).toContain('requiere un extracto o una liquidación bancaria oficial');
+    expect(el.textContent).toContain('respaldan el análisis operativo');
     expect(el.textContent).not.toContain('No se consideran confirmados hasta recibir la evidencia');
     expect(el.textContent).not.toContain('Tarjeta');
   });

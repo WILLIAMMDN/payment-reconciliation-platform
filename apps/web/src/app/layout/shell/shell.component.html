@@ -43,40 +43,30 @@
     <aside class="desktop-sidebar" aria-label="Navegación principal">
       <div class="sidebar-header">
         <div class="brand-badge" aria-hidden="true">
-          <span nz-icon nzType="shop" aria-hidden="true"></span>
+          <span>RP</span>
         </div>
         <div class="brand-meta">
-          <span class="brand-title" data-testid="sidebar-business-name">{{ businessDisplayName() || 'Mi Negocio' }}</span>
-          <span class="brand-subtitle">Panel de operaciones</span>
-        </div>
-      </div>
-
-      <div class="sidebar-role-indicator">
-        <div class="role-badge-row">
-          @if (roleBadgeText()) {
-            <span class="badge-role" [attr.data-role]="role()">{{ roleBadgeText() }}</span>
-          }
-          @if (modeBadgeText()) {
-            <span class="badge-mode">{{ modeBadgeText() }}</span>
-          }
+          <span class="brand-title">Recon</span>
+          <span class="brand-subtitle">Control de operaciones</span>
         </div>
       </div>
 
       <nav class="sidebar-navigation" aria-label="Menú de escritorio">
         <ul class="nav-list">
           @for (item of desktopNavItems(); track item.path) {
-            <li class="nav-item">
-              <a
-                [routerLink]="item.path"
-                routerLinkActive="active-link"
-                [routerLinkActiveOptions]="{ exact: false }"
-                class="nav-link"
-                [class.nav-link-cta]="item.path === '/sales/new'"
-              >
-                <span nz-icon [nzType]="item.icon" class="nav-icon" aria-hidden="true"></span>
-                <span class="nav-text">{{ item.label }}</span>
-              </a>
-            </li>
+            @if (item.path !== '/sales/new') {
+              <li class="nav-item">
+                <a
+                  [routerLink]="item.path"
+                  routerLinkActive="active-link"
+                  [routerLinkActiveOptions]="{ exact: false }"
+                  class="nav-link"
+                >
+                  <span nz-icon [nzType]="item.icon" class="nav-icon" aria-hidden="true"></span>
+                  <span class="nav-text">{{ item.label }}</span>
+                </a>
+              </li>
+            }
           }
         </ul>
       </nav>
@@ -107,22 +97,20 @@
         <div class="header-start">
           <div class="header-business-info" data-testid="header-business-info">
             <h1 class="header-heading" data-testid="business-name">{{ businessDisplayName() }}</h1>
-            <span class="business-status-badge status-success" aria-label="Negocio activo">
-              <span nz-icon nzType="check-circle" aria-hidden="true"></span>
+            <span class="header-context">
+              {{ roleBadgeText() }}@if (roleBadgeText() && modeBadgeText()) {<span aria-hidden="true"> · </span>}{{ modeBadgeText() }}
             </span>
-          </div>
-
-          <div class="header-role-tags">
-            @if (roleBadgeText()) {
-              <span class="tag-role" [attr.data-role]="role()">{{ roleBadgeText() }}</span>
-            }
-            @if (modeBadgeText()) {
-              <span class="tag-mode">{{ modeBadgeText() }}</span>
-            }
           </div>
         </div>
 
         <div class="header-end">
+          @if (canCreateSale()) {
+            <a routerLink="/sales/new" class="header-primary-action desktop-only" aria-label="Registrar nueva venta">
+              <span nz-icon nzType="plus" aria-hidden="true"></span>
+              <span>Nueva venta</span>
+            </a>
+          }
+
           @if (availableBusinesses().length > 1) {
             <button
               type="button"
@@ -143,7 +131,7 @@
           } @else {
             <span class="network-badge badge-online" data-testid="network-status-badge" aria-label="En línea">
               <span class="network-dot online" aria-hidden="true"></span>
-              <span class="badge-text">En línea</span>
+              <span class="visually-hidden">En línea</span>
             </span>
           }
         </div>
@@ -246,7 +234,7 @@
   <nz-drawer
     [nzVisible]="isMobileDrawerOpen()"
     nzPlacement="bottom"
-    nzTitle="Menú y Destinos"
+    nzTitle="Más"
     (nzOnClose)="closeMobileDrawer()"
     [nzBodyStyle]="{ padding: '0px' }"
     [nzHeight]="'auto'"
@@ -255,17 +243,10 @@
     <ng-container *nzDrawerContent>
       <div class="drawer-content-box">
         <!-- Business Summary in Drawer -->
-        <div class="drawer-business-card">
+        <div class="drawer-business-summary">
           <div class="drawer-biz-info">
             <span class="drawer-biz-name">{{ businessDisplayName() }}</span>
-            <div class="drawer-biz-badges">
-              @if (roleBadgeText()) {
-                <span class="badge-role" [attr.data-role]="role()">{{ roleBadgeText() }}</span>
-              }
-              @if (modeBadgeText()) {
-                <span class="badge-mode">{{ modeBadgeText() }}</span>
-              }
-            </div>
+            <span class="drawer-biz-context">{{ roleBadgeText() }} · {{ modeBadgeText() }}</span>
           </div>
         </div>
 

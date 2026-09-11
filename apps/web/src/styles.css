@@ -4,6 +4,32 @@
 /* Import NG-ZORRO CSS variable base stylesheet */
 @import 'ng-zorro-antd/ng-zorro-antd.variable.min.css';
 
+/*
+ * Web visual roles
+ * - Cobalt: navigation, selection and information hierarchy.
+ * - Lime: the single, high-value sales action.
+ * - Green: confirmed operational success only.
+ * - Neutrals: the default canvas, dividers and dense working surfaces.
+ *
+ * These application-level aliases refine the shared tokens without changing
+ * the cross-platform package from this frontend-only block.
+ */
+:root {
+  --recon-color-ink: #182033;
+  --recon-color-slate: #5b667a;
+  --recon-color-canvas: #f5f7fa;
+  --recon-color-border: #dfe4ec;
+  --recon-color-primary-soft: #edf2ff;
+  --recon-color-primary-border: #cdd9ff;
+  --recon-color-action-soft: #efffc7;
+  --recon-color-action-border: #8fc600;
+  --recon-color-success-soft: #eef8f1;
+  --recon-color-divider-strong: #cbd3df;
+
+  --ant-primary-color-hover: #174bdc;
+  --ant-primary-color-active: #103cad;
+}
+
 /* Global Resets & Friendly Precision Baseline */
 *,
 *::before,
@@ -18,7 +44,7 @@ body {
   width: 100%;
   min-height: 100%;
   font-family: var(--recon-font-sans);
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.5;
   color: var(--recon-color-ink);
   background-color: var(--recon-color-canvas);
@@ -56,4 +82,16 @@ body {
 /* Global button reset */
 button {
   font-family: inherit;
+}
+
+a,
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 768px) {
+  html,
+  body {
+    background-color: var(--recon-color-surface);
+  }
 }

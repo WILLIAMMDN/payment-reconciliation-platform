@@ -9,18 +9,10 @@
           <span>{{ isShiftOpen() ? 'Turno Activo' : (activeClose() ? 'Turno Cerrado' : 'Sin turno abierto') }}</span>
         </span>
       </div>
-      <p class="page-subtitle">Monitoreo en tiempo real de ventas, cobranzas y estado de caja física</p>
+      <p class="page-subtitle">Ventas, cobranzas y caja física de la jornada</p>
     </div>
 
     <div class="header-actions">
-      <a
-        routerLink="/sales/new"
-        class="cta-btn-action"
-        aria-label="Registrar nueva venta"
-      >
-        <span nz-icon nzType="plus" aria-hidden="true"></span>
-        <span>Nueva venta</span>
-      </a>
       <a
         routerLink="/cash"
         class="btn-secondary-action"
@@ -129,7 +121,8 @@
     </div>
 
     <!-- Desktop Table -->
-    <div class="table-container desktop-only">
+    @if (recentSales().length > 0) {
+      <div class="table-container desktop-only">
       <nz-table
         #recentTable
         [nzData]="recentSales()"
@@ -168,14 +161,17 @@
               <td class="col-cashier">{{ sale.cashierName }}</td>
               <td class="col-note">{{ sale.customerNote || '—' }}</td>
             </tr>
-          } @empty {
-            <tr>
-              <td colspan="7" class="empty-cell">No hay transacciones recientes.</td>
-            </tr>
           }
         </tbody>
       </nz-table>
-    </div>
+      </div>
+    } @else {
+      <div class="activity-empty-state desktop-only">
+        <span class="empty-title">La jornada todavía no tiene ventas</span>
+        <span class="empty-copy">La actividad reciente aparecerá aquí después del primer registro.</span>
+        <a routerLink="/sales/new" class="empty-action">Registrar primera venta</a>
+      </div>
+    }
 
     <!-- Mobile Rows View (No floating cards) -->
     <div class="mobile-sales-list mobile-only">
@@ -193,6 +189,11 @@
             <span class="col-cashier">{{ sale.cashierName }}</span>
             <app-payment-status-badge status="REGISTERED"></app-payment-status-badge>
           </div>
+        </div>
+      } @empty {
+        <div class="activity-empty-state">
+          <span class="empty-title">Aún no hay ventas hoy</span>
+          <span class="empty-copy">Empieza la jornada registrando una venta.</span>
         </div>
       }
     </div>
