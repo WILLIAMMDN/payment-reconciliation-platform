@@ -108,35 +108,9 @@
 .sidebar-header {
   display: flex;
   align-items: center;
-  gap: var(--recon-space-1-5);
   height: 68px;
   padding: 0 var(--recon-space-2-5);
   border-bottom: 1px solid var(--recon-color-border);
-}
-
-.brand-badge {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  background-color: var(--recon-color-primary);
-  border-radius: var(--recon-radius-sm);
-}
-
-.brand-badge::after {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 9px;
-  height: 3px;
-  background-color: var(--recon-color-action);
-  content: '';
 }
 
 .brand-meta {
@@ -147,7 +121,7 @@
 
 .brand-title {
   color: var(--recon-color-ink);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 750;
   line-height: 1.2;
 }
