@@ -73,11 +73,36 @@ Payment foreign keys are composite with `business_id`, so a pair cannot cross te
 explanatory signal codes. `detected_by` is `AUTOMATIC_BASIC_V1`. No raw OCR, operation
 code, recipient, image, storage credential, or presigned URL is stored.
 
-## reconciliations
-id, business_id, scope_type, scope_id, status, expected_amount, observed_amount, difference_amount, confidence, rule_version, created_at
+## reconciliation_runs
+id, business_id, shift_id, status, started_at, completed_at, created_by_user_id, request_id,
+cash_close_difference NUMERIC(19,4), created_at
+UNIQUE(id,business_id)
+INDEX(business_id,shift_id,status,completed_at)
 
-## anomalies
-id, business_id, reconciliation_id, code, severity, entity_type, entity_id, amount, explanation, status, resolved_by_user_id, resolved_at
+`status`: `RUNNING`, `COMPLETED`, `FAILED`.
+Foreign keys are composite with `business_id` to enforce strict tenant isolation against
+`businesses`, `shifts`, and `memberships` (for creator membership validation).
+Snapshots are append-preserved and immutable once completed.
+
+## reconciliation_anomalies
+id, business_id, reconciliation_run_id, shift_id, type, status, sale_id, payment_id,
+related_payment_id, expected_amount NUMERIC(19,4), observed_amount NUMERIC(19,4), currency,
+details_json JSONB, created_at
+
+`type`: `SALE_WITHOUT_PAYMENT`, `PAYMENT_WITHOUT_SALE`, `POSSIBLE_DUPLICATE_PAYMENT`,
+`CONFIRMED_DUPLICATE_PAYMENT`, `PAYMENT_AMOUNT_MISMATCH`, `DECLARED_METHOD_MISMATCH`.
+`status`: `OPEN`.
+Composite foreign keys bind `reconciliation_run_id`, `shift_id`, `sale_id`, `payment_id`,
+and `related_payment_id` to the active `business_id`.
+Rows are append-only at the database boundary via a PostgreSQL trigger (`reconciliation_anomalies_append_only`);
+mutation and deletion are rejected.
+
+Note on structurally impossible cases:
+`PAYMENT_WITHOUT_SALE` is not representable under the current command/API schema because
+the `POST /api/v1/payments` contract strictly requires a valid `sale_id` and records a full
+allocation atomically. The detector rule remains implemented and verified for unallocated
+payment records should future decoupled payment ingestion or legacy states exist in the database.
+
 
 ## cash_movements
 id, business_id, shift_id, type, amount, reason, created_by_user_id, occurred_at

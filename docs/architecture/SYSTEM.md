@@ -35,6 +35,12 @@ y se reevalúan tras `evidence.reviewed`. Un advisory transaction lock por Busin
 la identidad única del par hace converger entregas at-least-once y consumidores
 concurrentes sin polling ni una segunda infraestructura Redis.
 
+## Flujo de reconciliación y detección de anomalías (VS03-001)
+Reconciliación de turno genera snapshots append-preserved inmutables bajo demanda:
+Actor (o worker) → POST /shifts/{id}/reconciliation → idempotency claim → snapshot PostgreSQL con bloqueo exclusivo del Shift (`SELECT ... FOR UPDATE`) → evaluación determinista pura de 6 reglas de anomalía → persistencia inmutable de `ReconciliationRun` y `ReconciliationAnomaly` (con trigger PostgreSQL append-only) → auditoría (`RECONCILIATION_COMPLETED`) y outbox (`reconciliation.completed`) → commit atómico.
+
+Consultas de anomalías (`GET /shifts/{id}/anomalies` y `GET /shifts/{id}/reconciliation/latest`) leen exclusivamente el último snapshot persistido; nunca recalculan al vuelo ni alteran hechos financieros fuente. Reintentos concurrentes con la misma idempotency key devuelven el replay exacto; requests concurrentes con claves distintas generan ejecuciones secuencializadas independientes sin bloqueos huérfanos ni deadlocks.
+
 ## Integraciones
 PaymentProviderAdapter abstrae Yape/Plin/bancos/importadores/futuras APIs.
 

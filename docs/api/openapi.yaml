@@ -1142,8 +1142,125 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/shifts/{shift_id}/reconciliation:
+    post:
+      tags:
+      - reconciliation
+      summary: Run Shift Reconciliation
+      description: Create one atomic snapshot without changing source financial facts.
+      operationId: run_shift_reconciliation_api_v1_shifts__shift_id__reconciliation_post
+      parameters:
+      - name: shift_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Shift Id
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          title: Idempotency-Key
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconciliationRunRead'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/shifts/{shift_id}/reconciliation/latest:
+    get:
+      tags:
+      - reconciliation
+      summary: Get Latest Shift Reconciliation
+      description: Return summary metadata for the latest completed run.
+      operationId: get_latest_shift_reconciliation_api_v1_shifts__shift_id__reconciliation_latest_get
+      parameters:
+      - name: shift_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Shift Id
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReconciliationRunRead'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/shifts/{shift_id}/anomalies:
+    get:
+      tags:
+      - reconciliation
+      summary: Get Current Shift Anomalies
+      description: Return anomalies from the latest completed run, never a live recalculation.
+      operationId: get_current_shift_anomalies_api_v1_shifts__shift_id__anomalies_get
+      parameters:
+      - name: shift_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Shift Id
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShiftAnomaliesRead'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
+    AnomalyDetailValue:
+      anyOf:
+      - type: string
+      - items:
+          type: string
+        type: array
     BranchCreate:
       properties:
         name:
@@ -2446,6 +2563,181 @@ components:
       type: object
       title: ReadinessResponse
       description: Readiness response for required application dependencies.
+    ReconciliationAnomalyRead:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        type:
+          $ref: '#/components/schemas/ReconciliationAnomalyType'
+        status:
+          $ref: '#/components/schemas/ReconciliationAnomalyStatus'
+        sale_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Sale Id
+        payment_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Payment Id
+        related_payment_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Related Payment Id
+        expected_amount:
+          anyOf:
+          - type: string
+            pattern: ^-?[0-9]+\.[0-9]{4}$
+            description: Exact signed major-unit amount with four fractional digits.
+            examples:
+            - '150.0000'
+          - type: 'null'
+          title: Expected Amount
+        observed_amount:
+          anyOf:
+          - type: string
+            pattern: ^-?[0-9]+\.[0-9]{4}$
+            description: Exact signed major-unit amount with four fractional digits.
+            examples:
+            - '150.0000'
+          - type: 'null'
+          title: Observed Amount
+        currency:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Currency
+        details:
+          additionalProperties:
+            $ref: '#/components/schemas/AnomalyDetailValue'
+          type: object
+          title: Details
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - type
+      - status
+      - sale_id
+      - payment_id
+      - related_payment_id
+      - expected_amount
+      - observed_amount
+      - currency
+      - details
+      - created_at
+      title: ReconciliationAnomalyRead
+      description: One explainable anomaly without evidence payloads or credentials.
+    ReconciliationAnomalyStatus:
+      type: string
+      enum:
+      - OPEN
+      title: ReconciliationAnomalyStatus
+      description: Resolution state available in this backend foundation.
+    ReconciliationAnomalyType:
+      type: string
+      enum:
+      - SALE_WITHOUT_PAYMENT
+      - PAYMENT_WITHOUT_SALE
+      - POSSIBLE_DUPLICATE_PAYMENT
+      - CONFIRMED_DUPLICATE_PAYMENT
+      - PAYMENT_AMOUNT_MISMATCH
+      - DECLARED_METHOD_MISMATCH
+      title: ReconciliationAnomalyType
+      description: Explainable anomaly rules delivered by VS03-001.
+    ReconciliationRunRead:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        business_id:
+          type: string
+          format: uuid
+          title: Business Id
+        shift_id:
+          type: string
+          format: uuid
+          title: Shift Id
+        status:
+          $ref: '#/components/schemas/ReconciliationRunStatus'
+        started_at:
+          type: string
+          format: date-time
+          title: Started At
+        completed_at:
+          type: string
+          format: date-time
+          title: Completed At
+        created_by_user_id:
+          type: string
+          format: uuid
+          title: Created By User Id
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        summary:
+          $ref: '#/components/schemas/ReconciliationSummaryRead'
+      type: object
+      required:
+      - id
+      - business_id
+      - shift_id
+      - status
+      - started_at
+      - completed_at
+      - created_by_user_id
+      - created_at
+      - summary
+      title: ReconciliationRunRead
+      description: Metadata and summary for one completed reconciliation snapshot.
+    ReconciliationRunStatus:
+      type: string
+      enum:
+      - RUNNING
+      - COMPLETED
+      - FAILED
+      title: ReconciliationRunStatus
+      description: Lifecycle of one durable Shift reconciliation run.
+    ReconciliationSummaryRead:
+      properties:
+        total_open_anomalies:
+          type: integer
+          title: Total Open Anomalies
+        counts_by_type:
+          additionalProperties:
+            type: integer
+          propertyNames:
+            $ref: '#/components/schemas/ReconciliationAnomalyType'
+          type: object
+          title: Counts By Type
+        cash_close_difference:
+          anyOf:
+          - type: string
+            pattern: ^-?[0-9]+\.[0-9]{4}$
+            description: Exact signed major-unit amount with four fractional digits.
+            examples:
+            - '150.0000'
+          - type: 'null'
+          title: Cash Close Difference
+      type: object
+      required:
+      - total_open_anomalies
+      - counts_by_type
+      - cash_close_difference
+      title: ReconciliationSummaryRead
+      description: Safe non-causal summary of a completed run.
     RegisterCreate:
       properties:
         branch_id:
@@ -2644,6 +2936,31 @@ components:
       - RECORDED
       title: SaleStatus
       description: The sole Sale state produced by FIN-001.
+    ShiftAnomaliesRead:
+      properties:
+        reconciliation_run_id:
+          type: string
+          format: uuid
+          title: Reconciliation Run Id
+        shift_id:
+          type: string
+          format: uuid
+          title: Shift Id
+        summary:
+          $ref: '#/components/schemas/ReconciliationSummaryRead'
+        anomalies:
+          items:
+            $ref: '#/components/schemas/ReconciliationAnomalyRead'
+          type: array
+          title: Anomalies
+      type: object
+      required:
+      - reconciliation_run_id
+      - shift_id
+      - summary
+      - anomalies
+      title: ShiftAnomaliesRead
+      description: Anomalies from the latest completed run for one Shift.
     ShiftRead:
       properties:
         id:
