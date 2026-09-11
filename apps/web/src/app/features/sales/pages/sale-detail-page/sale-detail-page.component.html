@@ -101,7 +101,7 @@
       </div>
       <div class="data-row">
         <span class="data-label">Operador registrado</span>
-        <span class="data-value">{{ s.cashierName || (s.createdByUserId ? 'Usuario ' + s.createdByUserId.slice(0, 8) : '—') }}</span>
+        <span class="data-value">{{ s.cashierName || '—' }}</span>
       </div>
       @if (s.customerNote) {
         <div class="data-row">
@@ -109,22 +109,25 @@
           <span class="data-value">{{ s.customerNote }}</span>
         </div>
       }
-      <div class="data-row">
-        <span class="data-label">Identificador (ID)</span>
-        <span class="data-value mono text-subtle">{{ s.id }}</span>
-      </div>
-      @if (s.shiftId) {
-        <div class="data-row">
-          <span class="data-label">Turno de caja</span>
-          <span class="data-value mono text-subtle">{{ s.shiftId }}</span>
-        </div>
-      }
     </div>
 
     <!-- Associated Payments -->
     <div class="related-section">
       <h3 class="section-title">Cobros y Pagos Asociados</h3>
-      @if (relatedPayments().length > 0) {
+      @if (paymentsState() === 'loading') {
+        <div class="loading-state-card" role="status">
+          <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
+          <span>Consultando cobros vinculados...</span>
+        </div>
+      } @else if (paymentsState() === 'error') {
+        <div class="error-banner" role="alert" data-testid="payments-error-banner">
+          <span>{{ paymentsErrorMessage() || 'No pudimos consultar los cobros vinculados a esta venta.' }}</span>
+          <button type="button" class="btn-retry-action" (click)="retryPayments()">
+            <span nz-icon nzType="sync" aria-hidden="true"></span>
+            <span>Reintentar cobros</span>
+          </button>
+        </div>
+      } @else if (relatedPayments().length > 0) {
         <div class="payments-table-wrap">
           <table class="simple-table">
             <thead>

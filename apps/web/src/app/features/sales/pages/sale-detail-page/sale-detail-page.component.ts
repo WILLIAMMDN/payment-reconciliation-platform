@@ -48,6 +48,9 @@ export class SaleDetailPageComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly isForbidden = signal<boolean>(false);
 
+  readonly paymentsState = signal<'loading' | 'loaded' | 'error'>('loading');
+  readonly paymentsErrorMessage = signal<string | null>(null);
+
   readonly primaryMethod = computed(() => {
     const list = this.relatedPayments();
     if (list.length > 0) {
@@ -71,13 +74,12 @@ export class SaleDetailPageComponent implements OnInit {
     this.errorMessage.set(null);
     this.isForbidden.set(false);
 
+    const salePromise = this.salesRepo.getSaleById(saleId);
+    const paymentsPromise = this.loadPaymentsOnly(saleId);
+
     try {
-      const [saleResult, paymentsResult] = await Promise.all([
-        this.salesRepo.getSaleById(saleId),
-        firstValueFrom(this.salesApi.listSalePayments(saleId)).catch(() => []),
-      ]);
+      const saleResult = await salePromise;
       this.sale.set(saleResult);
-      this.relatedPayments.set(paymentsResult);
     } catch (err: unknown) {
       const status = (err as { status?: number })?.status;
       if (status === 403) {
@@ -89,12 +91,34 @@ export class SaleDetailPageComponent implements OnInit {
     } finally {
       this.isLoading.set(false);
     }
+
+    await paymentsPromise;
+  }
+
+  async loadPaymentsOnly(saleId: string): Promise<void> {
+    this.paymentsState.set('loading');
+    this.paymentsErrorMessage.set(null);
+    try {
+      const payments = await firstValueFrom(this.salesApi.listSalePayments(saleId));
+      this.relatedPayments.set(payments);
+      this.paymentsState.set('loaded');
+    } catch {
+      this.paymentsErrorMessage.set('No pudimos consultar los cobros vinculados a esta venta.');
+      this.paymentsState.set('error');
+    }
   }
 
   retry(): void {
     const id = this.saleId();
     if (id) {
       void this.loadSale(id);
+    }
+  }
+
+  retryPayments(): void {
+    const id = this.saleId();
+    if (id) {
+      void this.loadPaymentsOnly(id);
     }
   }
 }

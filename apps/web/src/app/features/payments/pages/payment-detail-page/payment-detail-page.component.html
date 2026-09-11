@@ -67,8 +67,16 @@
       </div>
     </div>
 
-    <!-- Duplicate Alert Banner (if any detected) -->
-    @if (duplicateCandidates().length > 0) {
+    <!-- Duplicate Alert Banner (if any detected) or Error State -->
+    @if (duplicatesState() === 'error') {
+      <div class="error-banner" role="alert" data-testid="duplicates-error-banner">
+        <span>{{ duplicatesErrorMessage() || 'No pudimos consultar posibles alertas de duplicados para este cobro.' }}</span>
+        <button type="button" class="btn-retry-action" (click)="retryDuplicates()">
+          <span nz-icon nzType="sync" aria-hidden="true"></span>
+          <span>Reintentar alertas</span>
+        </button>
+      </div>
+    } @else if (duplicatesState() === 'loaded' && duplicateCandidates().length > 0) {
       <div class="duplicate-alert-banner" role="region" aria-label="Alerta de duplicado">
         <div class="alert-banner-header">
           <span nz-icon nzType="warning" class="warning-icon" aria-hidden="true"></span>
@@ -133,22 +141,6 @@
           </span>
         </div>
       }
-      <div class="data-row">
-        <span class="data-label">Identificador de pago</span>
-        <span class="data-value mono text-subtle">{{ p.id }}</span>
-      </div>
-      @if (p.shift_id) {
-        <div class="data-row">
-          <span class="data-label">Turno de caja</span>
-          <span class="data-value mono text-subtle">{{ p.shift_id }}</span>
-        </div>
-      }
-      @if (p.created_by_user_id) {
-        <div class="data-row">
-          <span class="data-label">Registrado por usuario</span>
-          <span class="data-value mono text-subtle">{{ p.created_by_user_id }}</span>
-        </div>
-      }
     </div>
 
     <!-- Evidence & OCR Section for Digital Payments -->
@@ -156,7 +148,7 @@
       <div class="evidence-section">
         <div class="section-top-row">
           <h3 class="section-title">Comprobante y Análisis OCR</h3>
-          @if (evidenceList().length > 0 && canReviewEvidence()) {
+          @if (evidenceState() === 'loaded' && evidenceList().length > 0 && canReviewEvidence()) {
             <a
               [routerLink]="['/payments', p.id, 'evidence', evidenceList()[0].id, 'review']"
               class="btn-action-outline btn-sm"
@@ -167,6 +159,16 @@
             </a>
           }
         </div>
+
+        @if (evidenceState() === 'error') {
+          <div class="error-banner" role="alert" data-testid="evidence-error-banner">
+            <span>{{ evidenceErrorMessage() || 'No pudimos consultar el comprobante asociado a este cobro.' }}</span>
+            <button type="button" class="btn-retry-action" (click)="retryEvidence()">
+              <span nz-icon nzType="sync" aria-hidden="true"></span>
+              <span>Reintentar comprobante</span>
+            </button>
+          </div>
+        }
 
         <div class="ocr-card-container">
           <app-ocr-result-card [paymentId]="p.id"></app-ocr-result-card>

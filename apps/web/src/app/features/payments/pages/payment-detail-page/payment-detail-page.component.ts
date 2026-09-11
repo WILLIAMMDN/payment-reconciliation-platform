@@ -52,6 +52,12 @@ export class PaymentDetailPageComponent implements OnInit {
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
 
+  readonly duplicatesState = signal<'loading' | 'loaded' | 'error'>('loading');
+  readonly duplicatesErrorMessage = signal<string | null>(null);
+
+  readonly evidenceState = signal<'loading' | 'loaded' | 'error'>('loading');
+  readonly evidenceErrorMessage = signal<string | null>(null);
+
   readonly canReviewEvidence = computed(() =>
     this.businessContext.hasPermission('review_payment_evidence')
   );
@@ -75,20 +81,49 @@ export class PaymentDetailPageComponent implements OnInit {
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
-    try {
-      const [paymentData, candidates, evidence] = await Promise.all([
-        this.paymentsRepo.getPaymentById(id),
-        this.paymentsRepo.listDuplicateCandidates(id).catch(() => []),
-        this.paymentsRepo.listEvidence(id).catch(() => []),
-      ]);
+    const paymentPromise = this.paymentsRepo.getPaymentById(id);
+    const duplicatesPromise = this.loadDuplicatesOnly(id);
+    const evidencePromise = this.loadEvidenceOnly(id);
 
+    try {
+      const paymentData = await paymentPromise;
       this.payment.set(paymentData);
-      this.duplicateCandidates.set(candidates);
-      this.evidenceList.set(evidence);
     } catch (err: unknown) {
       this.errorMessage.set(getApiErrorMessage(err, 'Error al cargar los datos del pago.'));
     } finally {
       this.isLoading.set(false);
+    }
+
+    await Promise.allSettled([duplicatesPromise, evidencePromise]);
+  }
+
+  async loadDuplicatesOnly(id: string): Promise<void> {
+    this.duplicatesState.set('loading');
+    this.duplicatesErrorMessage.set(null);
+    try {
+      const candidates = await this.paymentsRepo.listDuplicateCandidates(id);
+      this.duplicateCandidates.set(candidates);
+      this.duplicatesState.set('loaded');
+    } catch {
+      this.duplicatesErrorMessage.set(
+        'No pudimos consultar posibles alertas de duplicados para este cobro.'
+      );
+      this.duplicatesState.set('error');
+    }
+  }
+
+  async loadEvidenceOnly(id: string): Promise<void> {
+    this.evidenceState.set('loading');
+    this.evidenceErrorMessage.set(null);
+    try {
+      const evidence = await this.paymentsRepo.listEvidence(id);
+      this.evidenceList.set(evidence);
+      this.evidenceState.set('loaded');
+    } catch {
+      this.evidenceErrorMessage.set(
+        'No pudimos consultar el comprobante asociado a este cobro.'
+      );
+      this.evidenceState.set('error');
     }
   }
 
@@ -99,10 +134,36 @@ export class PaymentDetailPageComponent implements OnInit {
     }
   }
 
+  retryDuplicates(): void {
+    const id = this.paymentId();
+    if (id) {
+      void this.loadDuplicatesOnly(id);
+    }
+  }
+
+  retryEvidence(): void {
+    const id = this.paymentId();
+    if (id) {
+      void this.loadEvidenceOnly(id);
+    }
+  }
+
   formatDuplicateSignal(signal: string): string {
     switch (signal) {
       case 'IDENTICAL_EVIDENCE_SHA':
-        return 'Comprobante duplicado (mismo archivo utilizado previamente)';
+        return 'Comprobante duplicado (mismo archivo subido previamente)';
+      case 'SAME_OPERATION_CODE':
+        return 'Mismo código de operación registrado previamente';
+      case 'SAME_AMOUNT':
+        return 'Mismo importe cobrado';
+      case 'SAME_METHOD':
+        return 'Mismo medio o canal de cobro';
+      case 'SAME_CURRENCY':
+        return 'Misma moneda registrada';
+      case 'NEAR_OCCURRED_AT':
+        return 'Horario de transacción cercano';
+      case 'SAME_RECIPIENT':
+        return 'Mismo destinatario / titular';
       case 'SAME_CODE_AND_AMOUNT':
       case 'MATCHING_AMOUNT_AND_CODE':
         return 'Mismo código de operación y monto registrado previamente';
@@ -115,15 +176,24 @@ export class PaymentDetailPageComponent implements OnInit {
 
   formatDuplicateStatus(status: string): string {
     switch (status) {
-      case 'SUSPECTED_DUPLICATE':
-      case 'POTENTIAL_DUPLICATE':
-        return 'En revisión por sospecha de duplicado';
+      case 'ACTIVE':
+        return 'Alerta activa';
+      case 'SUPERSEDED':
+        return 'Superada por versión posterior';
+      default:
+        return 'Alerta de duplicado';
+    }
+  }
+
+  formatPaymentDuplicateStatus(status: string): string {
+    switch (status) {
+      case 'POSSIBLE_DUPLICATE':
+        return 'Posible duplicado';
       case 'CONFIRMED_DUPLICATE':
         return 'Duplicado confirmado';
-      case 'RESOLVED_VALID':
-        return 'Aclarado como válido';
-      case 'DISMISSED':
-        return 'Descartado';
+      case 'RESOLVED_NOT_DUPLICATE':
+        return 'Aclarado (no es duplicado)';
+      case 'NONE':
       default:
         return 'Sin alertas';
     }

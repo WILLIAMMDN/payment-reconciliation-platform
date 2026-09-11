@@ -4,6 +4,8 @@ import { firstValueFrom } from 'rxjs';
 import { SalesRepository } from './sales.repository';
 import { CreateSaleDto, Sale } from '../domain/sale.model';
 import { SalesApiService } from './sales-api.service';
+import { PaymentsApiService } from '../../payments/data-access/payments-api.service';
+import { PaymentMethod, PaymentRead } from '../../payments/data-access/payments-http.models';
 import { ShiftContextService } from '../../../core/shifts/shift-context.service';
 import { InMemorySessionStore } from '../../../core/session/in-memory-session.store';
 import { generateIdempotencyKey } from '../../../core/idempotency/idempotency';
@@ -14,6 +16,7 @@ import { isValidMoneyString } from '../../../shared/domain/money';
 })
 export class HttpSalesRepository extends SalesRepository {
   private readonly salesApi = inject(SalesApiService);
+  private readonly paymentsApi = inject(PaymentsApiService);
   private readonly shiftContext = inject(ShiftContextService);
   private readonly store = inject(InMemorySessionStore);
 
@@ -22,28 +25,23 @@ export class HttpSalesRepository extends SalesRepository {
   }
 
   override async loadSales(): Promise<readonly Sale[]> {
-    const list = await firstValueFrom(this.salesApi.listSales());
-    const sales: Sale[] = list.map((read) => ({
-      id: read.id,
-      saleNumber: read.sale_number,
-      totalAmount: read.total_amount,
-      currency: read.currency,
-      status: (read.status as 'RECORDED') ?? 'RECORDED',
-      createdAt: read.created_at,
-      occurredAt: read.occurred_at,
-      branchId: read.branch_id,
-      registerId: read.register_id,
-      shiftId: read.shift_id,
-      createdByUserId: read.created_by_user_id,
-    }));
-    this.store.sales.set(sales);
-    return sales;
-  }
+    const [salesList, paymentsList] = await Promise.all([
+      firstValueFrom(this.salesApi.listSales()),
+      firstValueFrom(this.paymentsApi.listPayments()).catch(() => [] as readonly PaymentRead[]),
+    ]);
 
-  override async getSaleById(saleId: string): Promise<Sale> {
-    const existing = this.store.sales().find((s) => s.id === saleId);
-    try {
-      const read = await firstValueFrom(this.salesApi.getSale(saleId));
+    const paymentsBySale = new Map<string, PaymentRead[]>();
+    for (const payment of paymentsList) {
+      const saleId = payment.allocation?.sale_id;
+      if (saleId) {
+        const existing = paymentsBySale.get(saleId) ?? [];
+        existing.push(payment);
+        paymentsBySale.set(saleId, existing);
+      }
+    }
+
+    const sales: Sale[] = salesList.map((read) => {
+      const related = paymentsBySale.get(read.id) ?? [];
       return {
         id: read.id,
         saleNumber: read.sale_number,
@@ -56,17 +54,34 @@ export class HttpSalesRepository extends SalesRepository {
         registerId: read.register_id,
         shiftId: read.shift_id,
         createdByUserId: read.created_by_user_id,
-        customerNote: existing?.customerNote,
-        primaryPaymentMethod: existing?.primaryPaymentMethod ?? null,
-        cashierName: existing?.cashierName ?? null,
-        paymentIds: existing?.paymentIds ?? [],
+        primaryPaymentMethod: related.length > 0 ? (related[0].method as PaymentMethod) : null,
+        paymentIds: related.map((p) => p.id),
       };
-    } catch (err: unknown) {
-      if (existing) {
-        return existing;
-      }
-      throw err;
-    }
+    });
+    this.store.sales.set(sales);
+    return sales;
+  }
+
+  override async getSaleById(saleId: string): Promise<Sale> {
+    const existing = this.store.sales().find((s) => s.id === saleId);
+    const read = await firstValueFrom(this.salesApi.getSale(saleId));
+    return {
+      id: read.id,
+      saleNumber: read.sale_number,
+      totalAmount: read.total_amount,
+      currency: read.currency,
+      status: (read.status as 'RECORDED') ?? 'RECORDED',
+      createdAt: read.created_at,
+      occurredAt: read.occurred_at,
+      branchId: read.branch_id,
+      registerId: read.register_id,
+      shiftId: read.shift_id,
+      createdByUserId: read.created_by_user_id,
+      customerNote: existing?.customerNote,
+      primaryPaymentMethod: existing?.primaryPaymentMethod ?? null,
+      cashierName: existing?.cashierName ?? null,
+      paymentIds: existing?.paymentIds ?? [],
+    };
   }
 
   override async createSale(dto: CreateSaleDto, idempotencyKey?: string): Promise<Sale> {

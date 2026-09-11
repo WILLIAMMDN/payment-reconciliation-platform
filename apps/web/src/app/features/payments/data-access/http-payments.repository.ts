@@ -17,6 +17,8 @@ import {
   PaymentRead,
 } from './payments-http.models';
 import { PaymentsApiService } from './payments-api.service';
+import { SalesApiService } from '../../sales/data-access/sales-api.service';
+import { SaleRead } from '../../sales/data-access/sales-http.models';
 import { InMemorySessionStore } from '../../../core/session/in-memory-session.store';
 import { generateIdempotencyKey } from '../../../core/idempotency/idempotency';
 import { CashRepository } from '../../cash/data-access/cash.repository';
@@ -26,6 +28,7 @@ import { CashRepository } from '../../cash/data-access/cash.repository';
 })
 export class HttpPaymentsRepository extends PaymentsRepository {
   private readonly paymentsApi = inject(PaymentsApiService);
+  private readonly salesApi = inject(SalesApiService);
   private readonly store = inject(InMemorySessionStore);
   private readonly cashRepo = inject(CashRepository);
 
@@ -34,8 +37,17 @@ export class HttpPaymentsRepository extends PaymentsRepository {
   }
 
   override async loadPayments(): Promise<readonly Payment[]> {
-    const list = await firstValueFrom(this.paymentsApi.listPayments());
-    const payments: Payment[] = list.map((read) => ({
+    const [paymentsList, salesList] = await Promise.all([
+      firstValueFrom(this.paymentsApi.listPayments()),
+      firstValueFrom(this.salesApi.listSales()).catch(() => [] as readonly SaleRead[]),
+    ]);
+    const salesMap = new Map<string, string>();
+    for (const s of salesList) {
+      if (s.id && s.sale_number) {
+        salesMap.set(s.id, s.sale_number);
+      }
+    }
+    const payments: Payment[] = paymentsList.map((read) => ({
       id: read.id,
       amount: read.amount,
       amountString: read.amount,
@@ -48,6 +60,7 @@ export class HttpPaymentsRepository extends PaymentsRepository {
       createdByUserId: read.created_by_user_id,
       duplicateStatus: read.duplicate_status,
       saleId: read.allocation?.sale_id,
+      saleNumber: read.allocation?.sale_id ? salesMap.get(read.allocation.sale_id) : undefined,
     }));
     this.store.payments.set(payments);
     return payments;

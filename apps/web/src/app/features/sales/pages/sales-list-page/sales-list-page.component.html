@@ -158,7 +158,7 @@
             <td>
               <app-payment-status-badge status="REGISTERED"></app-payment-status-badge>
             </td>
-            <td class="col-cashier">{{ sale.cashierName || (sale.createdByUserId ? 'Usuario ' + sale.createdByUserId.slice(0, 8) : '—') }}</td>
+            <td class="col-cashier">{{ sale.cashierName || '—' }}</td>
             <td class="col-note">{{ sale.customerNote || '—' }}</td>
             <td class="col-action">
               <a [routerLink]="['/sales', sale.id]" class="btn-table-action" aria-label="Ver detalle de venta">
@@ -199,7 +199,7 @@
           </div>
         </div>
         <div class="card-row card-footer-row">
-          <span class="col-cashier">{{ sale.cashierName || (sale.createdByUserId ? 'Usuario ' + sale.createdByUserId.slice(0, 8) : '—') }}</span>
+          <span class="col-cashier">{{ sale.cashierName || '—' }}</span>
           @if (sale.customerNote) {
             <span class="col-note">{{ sale.customerNote }}</span>
           }

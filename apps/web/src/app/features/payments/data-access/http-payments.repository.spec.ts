@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { HttpPaymentsRepository } from './http-payments.repository';
 import { PaymentsApiService } from './payments-api.service';
+import { SalesApiService } from '../../sales/data-access/sales-api.service';
 import { CashRepository } from '../../cash/data-access/cash.repository';
 import { CashPaymentRead } from './payments-http.models';
 
@@ -20,9 +21,15 @@ describe('HttpPaymentsRepository', () => {
     createEvidenceViewIntent: ReturnType<typeof vi.fn>;
     listEvidenceReviews: ReturnType<typeof vi.fn>;
     submitEvidenceReview: ReturnType<typeof vi.fn>;
+    listPayments: ReturnType<typeof vi.fn>;
+    listDuplicateCandidates: ReturnType<typeof vi.fn>;
+    getPayment: ReturnType<typeof vi.fn>;
   };
   let cashRepoMock: {
     refreshCashPosition: ReturnType<typeof vi.fn>;
+  };
+  let salesApiMock: {
+    listSales: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
@@ -36,6 +43,13 @@ describe('HttpPaymentsRepository', () => {
       createEvidenceViewIntent: vi.fn(),
       listEvidenceReviews: vi.fn(),
       submitEvidenceReview: vi.fn(),
+      listPayments: vi.fn(),
+      listDuplicateCandidates: vi.fn(),
+      getPayment: vi.fn(),
+    };
+
+    salesApiMock = {
+      listSales: vi.fn().mockReturnValue(of([])),
     };
 
     cashRepoMock = {
@@ -46,6 +60,7 @@ describe('HttpPaymentsRepository', () => {
       providers: [
         HttpPaymentsRepository,
         { provide: PaymentsApiService, useValue: paymentsApiMock },
+        { provide: SalesApiService, useValue: salesApiMock },
         { provide: CashRepository, useValue: cashRepoMock },
       ],
     });
@@ -311,5 +326,55 @@ describe('HttpPaymentsRepository', () => {
       payload,
       'key-rev-1'
     );
+  });
+
+  it('should load payments and resolve saleNumber authoritatively from sales list', async () => {
+    const mockPayments = [
+      {
+        id: 'pay-1',
+        business_id: 'biz-1',
+        shift_id: 'shift-1',
+        created_by_user_id: 'user-1',
+        method: 'YAPE',
+        amount: '25.00',
+        currency: 'PEN',
+        verification_status: 'RECORDED',
+        occurred_at: '2026-09-09T10:00:00Z',
+        created_at: '2026-09-09T10:00:00Z',
+        duplicate_status: 'NONE',
+        allocation: {
+          payment_id: 'pay-1',
+          sale_id: 'sale-999',
+          allocated_amount: '25.00',
+          currency: 'PEN',
+        },
+      },
+    ];
+
+    const mockSales = [
+      {
+        id: 'sale-999',
+        business_id: 'biz-1',
+        branch_id: 'b-1',
+        register_id: 'r-1',
+        shift_id: 'shift-1',
+        sale_number: 'VTA-9999',
+        total_amount: '25.00',
+        currency: 'PEN',
+        status: 'RECORDED',
+        created_by_user_id: 'user-1',
+        occurred_at: '2026-09-09T10:00:00Z',
+        created_at: '2026-09-09T10:00:00Z',
+      },
+    ];
+
+    paymentsApiMock.listPayments.mockReturnValue(of(mockPayments));
+    salesApiMock.listSales.mockReturnValue(of(mockSales));
+
+    const payments = await repository.loadPayments();
+    expect(payments.length).toBe(1);
+    expect(payments[0].id).toBe('pay-1');
+    expect(payments[0].saleId).toBe('sale-999');
+    expect(payments[0].saleNumber).toBe('VTA-9999');
   });
 });

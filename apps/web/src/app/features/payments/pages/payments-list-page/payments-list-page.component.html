@@ -118,7 +118,7 @@
             <td>
               @if (payment.saleId) {
                 <a [routerLink]="['/sales', payment.saleId]" class="sale-link">
-                  #{{ payment.saleNumber || payment.saleId.slice(0, 8) }}
+                  {{ payment.saleNumber ? '#' + payment.saleNumber : 'Ver venta' }}
                 </a>
               } @else {
                 <span class="text-subtle">—</span>
@@ -156,7 +156,7 @@
               <td colspan="7" class="expanded-ocr-cell">
                 <div class="inline-ocr-panel">
                   <div class="inline-ocr-header">
-                    <span class="panel-title">Análisis OCR — Venta #{{ payment.saleNumber }}</span>
+                    <span class="panel-title">Análisis OCR {{ payment.saleNumber ? '— Venta #' + payment.saleNumber : '— Comprobante de pago' }}</span>
                     <button type="button" class="btn-close-panel" (click)="toggleOcrView(payment.id)">
                       <span nz-icon nzType="close" aria-hidden="true"></span>
                       <span>Cerrar</span>
@@ -196,7 +196,7 @@
           </div>
         </div>
         <div class="card-row card-footer-row">
-          <span class="label-sub">Venta: #{{ payment.saleNumber || (payment.saleId ? payment.saleId.slice(0, 8) : '—') }}</span>
+          <span class="label-sub">Venta: {{ payment.saleNumber ? '#' + payment.saleNumber : (payment.saleId ? 'Ver venta' : '—') }}</span>
           @if (payment.reference) {
             <span class="label-ref">{{ payment.reference }}</span>
           }
@@ -208,7 +208,7 @@
           </a>
           @if (payment.saleId) {
             <a [routerLink]="['/sales', payment.saleId]" class="mobile-card-sublink">
-              <span>Venta #{{ payment.saleNumber || payment.saleId.slice(0, 8) }}</span>
+              <span>{{ payment.saleNumber ? 'Venta #' + payment.saleNumber : 'Ver venta' }}</span>
             </a>
           }
         </div>

@@ -64,4 +64,27 @@ describe('SalesListPageComponent', () => {
       expect(sale.primaryPaymentMethod).toBe('YAPE');
     }
   });
+
+  it('renders "—" for unknown cashier and never "Usuario <uuid>"', () => {
+    const salesRepo = TestBed.inject(SalesRepository) as InMemorySalesRepository;
+    salesRepo['store'].sales.set([
+      {
+        id: 'sale-no-cashier',
+        saleNumber: 'VTA-999',
+        totalAmount: '45.00',
+        currency: 'PEN',
+        status: 'RECORDED',
+        createdAt: '2026-09-09T10:00:00Z',
+        createdByUserId: '018f01b5-a2db-7cb6-9d62-a6bed3b2d425',
+        cashierName: null,
+      },
+    ]);
+    component.selectedFilter.set('ALL');
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).not.toContain('Usuario 018f01b5');
+    const cashierCell = el.querySelector('.desktop-only .col-cashier');
+    expect(cashierCell?.textContent?.trim()).toBe('—');
+  });
 });

@@ -127,4 +127,22 @@ describe('ShiftContextService & ShiftsApiService', () => {
     });
     req.flush(mockShift, { status: 201, statusText: 'Created' });
   });
+
+  it('initShiftForBusiness(false) for WORKER issues 0 POST calls and sets noRegisterAssigned when no registers exist', () => {
+    service.activeRegister.set(null);
+    service.activeBranch.set(null);
+
+    service.initShiftForBusiness(false).subscribe((shift) => {
+      expect(shift).toBeNull();
+      expect(service.noRegisterAssigned()).toBe(true);
+      expect(service.error()).toContain('No hay cajas configuradas en este negocio');
+    });
+
+    // Expect GET /branches
+    const branchReq = httpMock.expectOne('/api/v1/branches');
+    expect(branchReq.request.method).toBe('GET');
+    branchReq.flush([]);
+
+    // Verify no further requests (0 POST /branches, 0 POST /registers)
+  });
 });
