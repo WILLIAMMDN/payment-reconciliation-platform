@@ -42,7 +42,8 @@ paths:
       tags:
       - businesses
       summary: Create a business and OWNER membership
-      description: Bootstrap a business without requiring an active X-Business-Id header.
+      description: Bootstrap a business without requiring an active X-Business-Id
+        header.
       operationId: create_business_api_v1_businesses_post
       parameters:
       - name: Idempotency-Key
@@ -477,6 +478,53 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - sales
+      summary: List Sales
+      description: List a bounded newest-first Sale history in the active Business.
+      operationId: list_sales_api_v1_sales_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SaleRead'
+                title: Response List Sales Api V1 Sales Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/sales/{sale_id}:
     get:
       tags:
@@ -506,6 +554,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SaleRead'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/sales/{sale_id}/payments:
+    get:
+      tags:
+      - sales
+      summary: List Sale Payments
+      description: List Payments allocated to one tenant-scoped Sale.
+      operationId: list_sale_payments_api_v1_sales__sale_id__payments_get
+      parameters:
+      - name: sale_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Sale Id
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PaymentRead'
+                title: Response List Sale Payments Api V1 Sales  Sale Id  Payments
+                  Get
         '422':
           description: Validation Error
           content:
@@ -553,6 +640,53 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - payments
+      summary: List Payments
+      description: List a bounded newest-first Payment history in the active Business.
+      operationId: list_payments_api_v1_payments_get
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 50
+          title: Limit
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+          title: Offset
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PaymentRead'
+                title: Response List Payments Api V1 Payments Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/payments/{payment_id}:
     get:
       tags:
@@ -593,7 +727,8 @@ paths:
       tags:
       - payments
       summary: List Duplicate Candidates
-      description: List durable duplicate explanations inside the active Business boundary.
+      description: List durable duplicate explanations inside the active Business
+        boundary.
       operationId: list_duplicate_candidates_api_v1_payments__payment_id__duplicate_candidates_get
       parameters:
       - name: payment_id
@@ -1326,6 +1461,89 @@ components:
       - INACTIVE
       title: BranchStatus
       description: Operational status of a branch.
+    BusinessCreateRequest:
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Name
+        operating_mode:
+          $ref: '#/components/schemas/BusinessOperatingMode'
+        currency:
+          type: string
+          const: PEN
+          title: Currency
+        timezone:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Timezone
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - operating_mode
+      - currency
+      - timezone
+      title: BusinessCreateRequest
+      description: Validated onboarding payload for a new business.
+    BusinessCreateResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        name:
+          type: string
+          title: Name
+        currency:
+          type: string
+          title: Currency
+        timezone:
+          type: string
+          title: Timezone
+        operating_mode:
+          $ref: '#/components/schemas/BusinessOperatingMode'
+        role:
+          $ref: '#/components/schemas/BusinessRole'
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - name
+      - currency
+      - timezone
+      - operating_mode
+      - role
+      - created_at
+      - updated_at
+      title: BusinessCreateResponse
+      description: Created business plus the authenticated owner's membership role.
+    BusinessOperatingMode:
+      type: string
+      enum:
+      - SOLO
+      - TEAM
+      title: BusinessOperatingMode
+      description: Product operating context, intentionally separate from authorization
+        roles.
+    BusinessRole:
+      type: string
+      enum:
+      - OWNER
+      - ADMIN
+      - WORKER
+      title: BusinessRole
+      description: Initial product roles without an enterprise RBAC hierarchy.
     CaptureSource:
       type: string
       enum:
@@ -1724,89 +1942,6 @@ components:
       - calculated_at
       title: CashPositionRead
       description: Derived, recalculable position for an open Shift.
-    BusinessCreateRequest:
-      properties:
-        name:
-          type: string
-          maxLength: 200
-          minLength: 1
-          title: Name
-        operating_mode:
-          $ref: '#/components/schemas/BusinessOperatingMode'
-        currency:
-          type: string
-          const: PEN
-          title: Currency
-        timezone:
-          type: string
-          maxLength: 64
-          minLength: 1
-          title: Timezone
-      additionalProperties: false
-      type: object
-      required:
-      - name
-      - operating_mode
-      - currency
-      - timezone
-      title: BusinessCreateRequest
-      description: Validated onboarding payload for a new business.
-    BusinessCreateResponse:
-      properties:
-        id:
-          type: string
-          format: uuid
-          title: Id
-        name:
-          type: string
-          title: Name
-        currency:
-          type: string
-          title: Currency
-        timezone:
-          type: string
-          title: Timezone
-        operating_mode:
-          $ref: '#/components/schemas/BusinessOperatingMode'
-        role:
-          $ref: '#/components/schemas/BusinessRole'
-        created_at:
-          type: string
-          format: date-time
-          title: Created At
-        updated_at:
-          type: string
-          format: date-time
-          title: Updated At
-      additionalProperties: false
-      type: object
-      required:
-      - id
-      - name
-      - currency
-      - timezone
-      - operating_mode
-      - role
-      - created_at
-      - updated_at
-      title: BusinessCreateResponse
-      description: Created business plus the authenticated owner's membership role.
-    BusinessOperatingMode:
-      type: string
-      enum:
-      - SOLO
-      - TEAM
-      title: BusinessOperatingMode
-      description: Product operating context, intentionally separate from authorization
-        roles.
-    BusinessRole:
-      type: string
-      enum:
-      - OWNER
-      - ADMIN
-      - WORKER
-      title: BusinessRole
-      description: Initial product roles without an enterprise RBAC hierarchy.
     CurrentBusinessResponse:
       properties:
         id:
@@ -2531,6 +2666,8 @@ components:
       - view_register
       - open_shift
       - view_shift
+      - view_sale
+      - view_payment
       - create_sale
       - create_cash_payment
       - create_digital_payment

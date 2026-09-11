@@ -3,7 +3,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recon_api.core.database.dependencies import get_database_session
@@ -12,7 +12,9 @@ from recon_api.modules.businesses.domain.entities import BusinessContext
 from recon_api.modules.businesses.domain.permissions import Permission
 from recon_api.modules.businesses.presentation.dependencies import require_permission
 from recon_api.modules.financial_controls.presentation.dependencies import require_idempotency_key
-from recon_api.modules.sales.application.use_cases import CreateSale, GetSale
+from recon_api.modules.payments.application.queries import PaymentQueries
+from recon_api.modules.payments.presentation.schemas import PaymentRead
+from recon_api.modules.sales.application.use_cases import CreateSale, GetSale, ListSales
 from recon_api.modules.sales.presentation.schemas import SaleCreate, SaleRead
 
 router = APIRouter(prefix="/sales", tags=["sales"])
@@ -41,12 +43,28 @@ async def create_sale(
     )
 
 
+@router.get("", response_model=list[SaleRead], status_code=status.HTTP_200_OK)
+async def list_sales(
+    context: Annotated[BusinessContext, Depends(require_permission(Permission.VIEW_SALE))],
+    session: Annotated[AsyncSession, Depends(get_database_session)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[SaleRead]:
+    """List a bounded newest-first Sale history in the active Business."""
+    sales = await ListSales(session).execute(
+        business_id=context.current_business.id,
+        limit=limit,
+        offset=offset,
+    )
+    return [SaleRead.from_domain(sale) for sale in sales]
+
+
 @router.get("/{sale_id}", response_model=SaleRead, status_code=status.HTTP_200_OK)
 async def get_sale(
     sale_id: UUID,
     context: Annotated[
         BusinessContext,
-        Depends(require_permission(Permission.VIEW_FINANCIAL_AUDIT)),
+        Depends(require_permission(Permission.VIEW_SALE)),
     ],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> SaleRead:
@@ -56,3 +74,24 @@ async def get_sale(
         sale_id=sale_id,
     )
     return SaleRead.from_domain(sale)
+
+
+@router.get(
+    "/{sale_id}/payments",
+    response_model=list[PaymentRead],
+    status_code=status.HTTP_200_OK,
+)
+async def list_sale_payments(
+    sale_id: UUID,
+    context: Annotated[BusinessContext, Depends(require_permission(Permission.VIEW_PAYMENT))],
+    session: Annotated[AsyncSession, Depends(get_database_session)],
+) -> list[dict[str, object]]:
+    """List Payments allocated to one tenant-scoped Sale."""
+    await GetSale(session).execute(
+        business_id=context.current_business.id,
+        sale_id=sale_id,
+    )
+    return await PaymentQueries(session).list_for_sale(
+        business_id=context.current_business.id,
+        sale_id=sale_id,
+    )

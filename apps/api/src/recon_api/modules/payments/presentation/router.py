@@ -4,7 +4,7 @@ from functools import lru_cache
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recon_api.core.config.settings import Settings, get_settings
@@ -117,10 +117,25 @@ async def record_payment(
     )
 
 
+@router.get("", response_model=list[PaymentRead])
+async def list_payments(
+    context: Annotated[BusinessContext, Depends(require_permission(Permission.VIEW_PAYMENT))],
+    session: Annotated[AsyncSession, Depends(get_database_session)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[dict[str, object]]:
+    """List a bounded newest-first Payment history in the active Business."""
+    return await PaymentQueries(session).list_payments(
+        business_id=context.current_business.id,
+        limit=limit,
+        offset=offset,
+    )
+
+
 @router.get("/{payment_id}", response_model=PaymentRead)
 async def get_payment(
     payment_id: UUID,
-    context: Annotated[BusinessContext, Depends(get_business_context)],
+    context: Annotated[BusinessContext, Depends(require_permission(Permission.VIEW_PAYMENT))],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> dict[str, object]:
     """Read one Payment, including its current duplicate status, tenant-safely."""
@@ -136,7 +151,7 @@ async def get_payment(
 )
 async def list_duplicate_candidates(
     payment_id: UUID,
-    context: Annotated[BusinessContext, Depends(get_business_context)],
+    context: Annotated[BusinessContext, Depends(require_permission(Permission.VIEW_PAYMENT))],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> list[dict[str, object]]:
     """List durable duplicate explanations inside the active Business boundary."""
@@ -214,7 +229,7 @@ async def finalize_evidence(
 )
 async def list_evidence(
     payment_id: UUID,
-    context: Annotated[BusinessContext, Depends(get_business_context)],
+    context: Annotated[BusinessContext, Depends(require_permission(Permission.VIEW_PAYMENT))],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> list[dict[str, object]]:
     """List PaymentEvidence records inside the active Business boundary."""
@@ -231,7 +246,7 @@ async def list_evidence(
 async def get_evidence_extraction(
     payment_id: UUID,
     evidence_id: UUID,
-    context: Annotated[BusinessContext, Depends(get_business_context)],
+    context: Annotated[BusinessContext, Depends(require_permission(Permission.VIEW_PAYMENT))],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> dict[str, object]:
     """Return one normalized OCR result without raw text or storage credentials."""
