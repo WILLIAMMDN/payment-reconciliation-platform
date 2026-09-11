@@ -13,10 +13,11 @@
     "test:web": "pnpm --filter web test",
     "typecheck:web": "pnpm --filter web typecheck",
     "lint:web": "pnpm --filter web lint",
+    "check:visual": "pnpm --filter web check:visual",
     "lint": "pnpm run lint:web",
     "typecheck": "pnpm run typecheck:web",
     "test": "pnpm run test:web",
     "build": "pnpm run build:web",
-    "check": "pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build"
+    "check": "pnpm run check:visual && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build"
   }
 }

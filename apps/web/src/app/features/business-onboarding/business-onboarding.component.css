@@ -12,9 +12,8 @@
   max-width: 460px;
   background-color: var(--recon-color-surface, #ffffff);
   border: 1px solid var(--recon-color-border, #d6dde8);
-  border-radius: var(--recon-radius-lg, 8px);
+  border-radius: var(--recon-radius-sm, 4px);
   padding: var(--recon-space-4, 24px);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .onboarding-header {
@@ -26,13 +25,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   background-color: var(--recon-color-primary, #255dff);
   color: #ffffff;
   font-weight: 700;
-  font-size: 16px;
-  border-radius: var(--recon-radius-md, 6px);
+  font-size: 15px;
+  border-radius: var(--recon-radius-xs, 2px);
   margin-bottom: var(--recon-space-2, 12px);
 }
 
@@ -109,15 +108,16 @@
   color: var(--recon-color-ink, #111827);
   background-color: #ffffff;
   border: 1px solid var(--recon-color-border, #d6dde8);
-  border-radius: var(--recon-radius-md, 6px);
+  border-radius: var(--recon-radius-sm, 4px);
   outline: none;
   box-sizing: border-box;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease;
 }
 
 .text-input:focus {
   border-color: var(--recon-color-primary, #255dff);
-  box-shadow: 0 0 0 3px rgba(37, 93, 255, 0.15);
+  outline: 2px solid var(--recon-color-primary, #255dff);
+  outline-offset: 1px;
 }
 
 .text-input:disabled {
@@ -144,11 +144,11 @@
   min-height: 56px;
   padding: 12px 16px;
   border: 1.5px solid var(--recon-color-border, #d6dde8);
-  border-radius: var(--recon-radius-md, 6px);
+  border-radius: var(--recon-radius-sm, 4px);
   background-color: #ffffff;
   cursor: pointer;
   user-select: none;
-  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .mode-card:hover {
@@ -218,7 +218,7 @@
   gap: 6px;
   padding: 8px 12px;
   background-color: #f8fafc;
-  border-radius: var(--recon-radius-sm, 4px);
+  border-radius: var(--recon-radius-xs, 2px);
   border: 1px dashed var(--recon-color-border, #d6dde8);
   font-size: 12px;
 }
@@ -228,11 +228,11 @@
   font-weight: 500;
 }
 
-.defaults-pill {
+.defaults-item {
   padding: 2px 6px;
   background-color: #e2e8f0;
   color: #334155;
-  border-radius: 3px;
+  border-radius: var(--recon-radius-xs, 2px);
   font-weight: 600;
 }
 

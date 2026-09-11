@@ -20,33 +20,30 @@ import {
     .status-badge {
       display: inline-flex;
       align-items: center;
-      gap: var(--recon-space-0-5);
-      padding: 2px 8px;
-      border-radius: var(--recon-radius-sm);
+      gap: var(--recon-space-0-5, 4px);
+      padding: 2px 6px;
+      border-radius: var(--recon-radius-sm, 4px);
       font-size: 12px;
       font-weight: 600;
       line-height: 1.4;
-      border: 1px solid var(--recon-color-border);
-      background-color: var(--recon-color-canvas);
-      color: var(--recon-color-slate);
+      border: 1px solid var(--recon-color-border, #d6dde8);
+      background-color: var(--recon-color-surface, #ffffff);
+      color: var(--recon-color-ink, #111827);
       white-space: nowrap;
     }
 
     .badge-icon {
       font-size: 12px;
+      color: var(--recon-color-slate, #526078);
     }
 
-    .status-registered,
-    .status-recorded {
-      background-color: #f0f5ff;
-      border-color: #adc6ff;
-      color: #1d39c4;
+    .status-registered .badge-icon,
+    .status-recorded .badge-icon {
+      color: var(--recon-color-info, #1769d2);
     }
 
-    .status-pending {
-      background-color: #fffbe6;
-      border-color: #ffe58f;
-      color: #d48806;
+    .status-pending .badge-icon {
+      color: var(--recon-color-warning, #b76a00);
     }
   `,
 })

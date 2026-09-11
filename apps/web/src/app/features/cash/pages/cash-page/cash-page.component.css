@@ -73,7 +73,6 @@
   border-radius: var(--recon-radius-md);
   text-decoration: none;
   border: 1px solid #9ee000;
-  box-shadow: var(--recon-shadow-sm);
   transition: transform 0.1s ease, background-color 0.15s ease;
   cursor: pointer;
 }
@@ -89,7 +88,6 @@
   border: 1px solid var(--recon-color-border);
   border-radius: var(--recon-radius-md);
   padding: var(--recon-space-3);
-  box-shadow: var(--recon-shadow-sm);
   display: flex;
   flex-direction: column;
   gap: var(--recon-space-2-5);
@@ -450,7 +448,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(0, 0, 0, 0.45);
+  background-color: rgba(0, 0, 0, 0.45); /* allowed-elevation: modal overlay backdrop */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -460,13 +458,66 @@
 
 .modal-dialog {
   background-color: var(--recon-color-surface);
+  border: 1px solid var(--recon-color-border, #d6dde8);
   border-radius: var(--recon-radius-md);
-  box-shadow: var(--recon-shadow-lg);
+  box-shadow: 0 4px 12px rgba(17, 24, 39, 0.12); /* allowed-elevation: modal dialog */
   width: 100%;
   max-width: 520px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.closed-status-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: var(--recon-radius-sm, 4px);
+  font-size: 12px;
+  font-weight: 600;
+  background-color: var(--recon-color-surface, #ffffff);
+  border: 1px solid var(--recon-color-border, #d6dde8);
+  border-left: 3px solid var(--recon-color-slate, #526078);
+  color: var(--recon-color-slate, #526078);
+}
+
+.movement-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--recon-color-ink, #111827);
+  padding: 2px 6px;
+  border-radius: var(--recon-radius-sm, 4px);
+  border: 1px solid var(--recon-color-border, #d6dde8);
+  background-color: var(--recon-color-surface, #ffffff);
+  white-space: nowrap;
+}
+
+.movement-label.type-opening {
+  border-left: 3px solid var(--recon-color-info, #1769d2);
+}
+
+.movement-label.type-sale {
+  border-left: 3px solid var(--recon-color-success, #16803a);
+}
+
+.movement-label.type-inflow {
+  border-left: 3px solid var(--recon-color-primary, #255dff);
+}
+
+.movement-label.type-outflow {
+  border-left: 3px solid var(--recon-color-warning, #b76a00);
+}
+
+.movement-label.type-drop {
+  border-left: 3px solid var(--recon-color-slate, #526078);
+}
+
+.movement-label.type-reversal {
+  border-left: 3px solid var(--recon-color-danger, #c93636);
 }
 
 .modal-header {

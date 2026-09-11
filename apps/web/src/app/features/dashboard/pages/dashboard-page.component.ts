@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
-import { NzTagComponent } from 'ng-zorro-antd/tag';
 import { NzIconDirective } from 'ng-zorro-antd/icon';
 import { NzTableModule } from 'ng-zorro-antd/table';
 
@@ -21,7 +20,6 @@ import { formatBigIntToExactMoney, parseExactMoneyToBigInt } from '../../../shar
   imports: [
     RouterLink,
     DatePipe,
-    NzTagComponent,
     NzIconDirective,
     NzTableModule,
     MoneyDisplayComponent,

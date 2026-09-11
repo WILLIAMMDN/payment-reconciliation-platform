@@ -45,17 +45,15 @@
   padding: 0 var(--recon-space-2-5);
   height: 42px;
   min-height: var(--recon-touch-target-min);
-  border-radius: var(--recon-radius-md);
+  border-radius: var(--recon-radius-sm);
   text-decoration: none;
   border: 1px solid #9ee000;
-  box-shadow: var(--recon-shadow-sm);
-  transition: transform 0.1s ease, background-color 0.15s ease;
+  transition: background-color 0.15s ease;
   cursor: pointer;
 }
 
 .cta-btn-action:hover {
   background-color: #a8f000;
-  transform: translateY(-1px);
 }
 
 .cta-btn-action:focus-visible {
@@ -70,18 +68,18 @@
   flex-wrap: wrap;
 }
 
-.stat-pill {
+.stat-item {
   display: inline-flex;
   align-items: center;
   gap: var(--recon-space-1);
   padding: 6px 14px;
   background-color: var(--recon-color-surface);
   border: 1px solid var(--recon-color-border);
-  border-radius: var(--recon-radius-md);
+  border-radius: var(--recon-radius-sm);
   font-size: 13px;
 }
 
-.stat-pill.highlight {
+.stat-item.highlight {
   background-color: #f0f4ff;
   border-color: #c9d8ff;
 }
@@ -146,9 +144,8 @@
 .table-container {
   background-color: var(--recon-color-surface);
   border: 1px solid var(--recon-color-border);
-  border-radius: var(--recon-radius-md);
+  border-radius: var(--recon-radius-sm);
   overflow: hidden;
-  box-shadow: var(--recon-shadow-sm);
 }
 
 .recon-table th {
@@ -206,12 +203,11 @@
 .mobile-sale-card {
   background-color: var(--recon-color-surface);
   border: 1px solid var(--recon-color-border);
-  border-radius: var(--recon-radius-md);
+  border-radius: var(--recon-radius-sm);
   padding: var(--recon-space-2);
   display: flex;
   flex-direction: column;
   gap: var(--recon-space-1);
-  box-shadow: var(--recon-shadow-sm);
 }
 
 .card-row {

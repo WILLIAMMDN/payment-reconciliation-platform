@@ -6,11 +6,11 @@
       <p class="page-subtitle">Transacciones recibidas y clasificadas por medio de cobro</p>
     </div>
     <div class="stats-bar">
-      <div class="stat-pill">
+      <div class="stat-item">
         <span class="stat-label">Movimientos:</span>
         <span class="stat-value">{{ totalCount() }}</span>
       </div>
-      <div class="stat-pill highlight">
+      <div class="stat-item highlight">
         <span class="stat-label">Total cobrado:</span>
         <app-money-display [amountString]="totalAmount()" size="md"></app-money-display>
       </div>

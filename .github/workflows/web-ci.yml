@@ -35,6 +35,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Check visual compliance
+        run: pnpm run check:visual
+
       - name: Lint web
         run: pnpm run lint:web
 

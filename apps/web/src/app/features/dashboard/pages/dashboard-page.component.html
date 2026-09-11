@@ -4,11 +4,10 @@
     <div class="header-titles">
       <div class="title-row">
         <h2 class="page-title">Panel de Operaciones</h2>
-        @if (activeClose()) {
-          <nz-tag nzColor="default" class="shift-badge">Turno Cerrado</nz-tag>
-        } @else {
-          <nz-tag nzColor="success" class="shift-badge">Turno Activo</nz-tag>
-        }
+        <span class="shift-status-indicator" [class.is-closed]="activeClose()">
+          <span class="status-dot" [class.dot-closed]="activeClose()" aria-hidden="true"></span>
+          <span>{{ activeClose() ? 'Turno Cerrado' : 'Turno Activo' }}</span>
+        </span>
       </div>
       <p class="page-subtitle">Monitoreo en tiempo real de ventas, cobranzas y estado de caja física</p>
     </div>
@@ -33,87 +32,85 @@
     </div>
   </div>
 
-  <!-- Primary 5 KPI Metrics Grid -->
-  <div class="kpi-grid">
-    <!-- 1. Ventas de Hoy -->
-    <div class="kpi-card">
-      <div class="kpi-header">
-        <span class="kpi-title">Ventas de hoy</span>
-        <span nz-icon nzType="shopping-cart" class="kpi-icon" aria-hidden="true"></span>
+  <!-- Primary Operational Metrics Overview -->
+  <div class="operational-overview-panel">
+    <!-- Highlight: Efectivo en Caja -->
+    <div class="primary-cash-block">
+      <div class="metric-heading-row">
+        <span class="metric-caption">Efectivo en caja</span>
+        <span nz-icon nzType="dollar" class="metric-symbol cash-symbol" aria-hidden="true"></span>
       </div>
-      <div class="kpi-body">
-        <app-money-display [amountString]="todaySalesTotal()" size="xl"></app-money-display>
-        <span class="kpi-sub">{{ todaySalesCount() }} transacciones realizadas</span>
-      </div>
-    </div>
-
-    <!-- 2. Cobrado en efectivo -->
-    <div class="kpi-card">
-      <div class="kpi-header">
-        <span class="kpi-title">Cobrado en efectivo</span>
-        <span nz-icon nzType="credit-card" class="kpi-icon" aria-hidden="true"></span>
-      </div>
-      <div class="kpi-body">
-        <app-money-display
-          [amountString]="cashCollectedString()"
-          [currency]="cashPosition()?.currency ?? 'PEN'"
-          size="xl"
-        ></app-money-display>
-        <span class="kpi-sub">Ventas en efectivo registradas en turno</span>
-      </div>
-    </div>
-
-    <!-- 3. Efectivo en Caja -->
-    <div class="kpi-card highlight-cash">
-      <div class="kpi-header">
-        <span class="kpi-title">Efectivo en caja</span>
-        <span nz-icon nzType="dollar" class="kpi-icon cash-icon" aria-hidden="true"></span>
-      </div>
-      <div class="kpi-body">
+      <div class="primary-cash-value">
         <app-money-display
           [amountString]="cashPosition()?.expected_cash ?? '0.00'"
           [currency]="cashPosition()?.currency ?? 'PEN'"
           size="xl"
           class="cash-display"
         ></app-money-display>
-        <span class="kpi-sub">Saldo esperado en gaveta física</span>
       </div>
+      <span class="metric-footnote">Saldo esperado en gaveta física</span>
     </div>
 
-    <!-- 4. Pagos Digitales -->
-    <div class="kpi-card">
-      <div class="kpi-header">
-        <span class="kpi-title">Pagos digitales</span>
-        <span nz-icon nzType="mobile" class="kpi-icon digital-icon" aria-hidden="true"></span>
+    <!-- Secondary Operational Grid -->
+    <div class="operational-metrics-row">
+      <!-- 1. Ventas de Hoy -->
+      <div class="metric-cell">
+        <div class="metric-heading-row">
+          <span class="metric-caption">Ventas de hoy</span>
+          <span nz-icon nzType="shopping-cart" class="metric-symbol" aria-hidden="true"></span>
+        </div>
+        <div class="metric-value-row">
+          <app-money-display [amountString]="todaySalesTotal()" size="lg"></app-money-display>
+        </div>
+        <span class="metric-footnote">{{ todaySalesCount() }} transacciones realizadas</span>
       </div>
-      <div class="kpi-body">
-        <span class="kpi-tag-pending" style="display: inline-block; padding: 4px 8px; background: #e0f2fe; color: #0369a1; border-radius: 4px; font-size: 13px; font-weight: 600; margin-bottom: 4px;">Pendiente de conciliación</span>
-        <span class="kpi-sub">Yape, Plin, Transferencia (VS02)</span>
-      </div>
-    </div>
 
-    <!-- 5. Diferencia Actual de Caja -->
-    <div class="kpi-card diff-kpi">
-      <div class="kpi-header">
-        <span class="kpi-title">Diferencia de caja</span>
-        <span nz-icon nzType="check-circle" class="kpi-icon" aria-hidden="true"></span>
+      <!-- 2. Cobrado en efectivo -->
+      <div class="metric-cell">
+        <div class="metric-heading-row">
+          <span class="metric-caption">Cobrado en efectivo</span>
+          <span nz-icon nzType="credit-card" class="metric-symbol" aria-hidden="true"></span>
+        </div>
+        <div class="metric-value-row">
+          <app-money-display
+            [amountString]="cashCollectedString()"
+            [currency]="cashPosition()?.currency ?? 'PEN'"
+            size="lg"
+          ></app-money-display>
+        </div>
+        <span class="metric-footnote">Ventas en efectivo registradas en turno</span>
       </div>
-      <div class="kpi-body">
-        @if (activeClose(); as close) {
-          <div class="diff-badge-container">
+
+      <!-- 3. Pagos Digitales -->
+      <div class="metric-cell">
+        <div class="metric-heading-row">
+          <span class="metric-caption">Pagos digitales</span>
+          <span nz-icon nzType="mobile" class="metric-symbol digital-symbol" aria-hidden="true"></span>
+        </div>
+        <div class="digital-status-box">
+          <span class="digital-pending-label">Pendiente de conciliación</span>
+        </div>
+        <span class="metric-footnote">Yape, Plin, Transferencia (VS02)</span>
+      </div>
+
+      <!-- 4. Diferencia de Caja -->
+      <div class="metric-cell diff-cell">
+        <div class="metric-heading-row">
+          <span class="metric-caption">Diferencia de caja</span>
+          <span nz-icon nzType="check-circle" class="metric-symbol" aria-hidden="true"></span>
+        </div>
+        <div class="metric-value-row">
+          @if (activeClose(); as close) {
             <app-cash-difference-badge
               [status]="close.status"
               [differenceAmount]="close.difference_amount"
               [currency]="close.currency"
             ></app-cash-difference-badge>
-          </div>
-          <span class="kpi-sub">Arqueo finalizado</span>
-        } @else {
-          <div class="open-status-box">
-            <span class="open-label">Turno en curso</span>
-          </div>
-          <span class="kpi-sub">Arqueo físico al cerrar caja</span>
-        }
+          } @else {
+            <span class="open-shift-text">Turno en curso</span>
+          }
+        </div>
+        <span class="metric-footnote">{{ activeClose() ? 'Arqueo finalizado' : 'Arqueo físico al cerrar caja' }}</span>
       </div>
     </div>
   </div>
@@ -180,19 +177,19 @@
       </nz-table>
     </div>
 
-    <!-- Mobile Cards View -->
-    <div class="mobile-cards-list mobile-only">
+    <!-- Mobile Rows View (No floating cards) -->
+    <div class="mobile-sales-list mobile-only">
       @for (sale of recentSales(); track sale.id) {
-        <div class="mobile-sale-card">
-          <div class="card-row">
+        <div class="mobile-sale-row">
+          <div class="sale-row-primary">
             <span class="sale-tag">#{{ sale.saleNumber }}</span>
             <span class="col-time">{{ sale.createdAt | date: 'HH:mm:ss' }}</span>
           </div>
-          <div class="card-row">
-            <app-money-display [amountString]="sale.totalAmount" [currency]="sale.currency" size="lg"></app-money-display>
+          <div class="sale-row-body">
+            <app-money-display [amountString]="sale.totalAmount" [currency]="sale.currency" size="md"></app-money-display>
             <app-payment-method-badge [method]="sale.primaryPaymentMethod"></app-payment-method-badge>
           </div>
-          <div class="card-row card-sub">
+          <div class="sale-row-meta">
             <span class="col-cashier">{{ sale.cashierName }}</span>
             <app-payment-status-badge status="REGISTERED"></app-payment-status-badge>
           </div>

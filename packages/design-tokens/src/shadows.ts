@@ -1,10 +1,12 @@
 /**
- * Discreet functional shadows.
- * No glowing neon, neumorphism or blurry decorative cards.
+ * Strict shadow policy: default NO shadow.
+ * Elevation is permitted only for actual modal/popover overlays.
  */
 export const shadows = {
   none: 'none',
-  sm: '0 1px 2px 0 rgba(17, 24, 39, 0.05)',
-  md: '0 2px 4px -1px rgba(17, 24, 39, 0.06), 0 4px 6px -1px rgba(17, 24, 39, 0.08)',
-  lg: '0 10px 15px -3px rgba(17, 24, 39, 0.08), 0 4px 6px -2px rgba(17, 24, 39, 0.04)',
+  sm: 'none',
+  md: 'none',
+  lg: 'none',
+  elevation: '0 4px 12px rgba(17, 24, 39, 0.12)', /* allowed-elevation: modals and floating overlays only */
 } as const;
+

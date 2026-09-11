@@ -4,7 +4,6 @@ import { DatePipe, SlicePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NzIconDirective } from 'ng-zorro-antd/icon';
 import { NzTableModule } from 'ng-zorro-antd/table';
-import { NzTagComponent } from 'ng-zorro-antd/tag';
 import { NzMessageService } from 'ng-zorro-antd/message';
 
 import { CashRepository } from '../../data-access/cash.repository';
@@ -34,7 +33,6 @@ import { TransactionTrackerService } from '../../../../core/transaction/transact
     FormsModule,
     NzIconDirective,
     NzTableModule,
-    NzTagComponent,
     MoneyDisplayComponent,
     CashDifferenceBadgeComponent,
   ],

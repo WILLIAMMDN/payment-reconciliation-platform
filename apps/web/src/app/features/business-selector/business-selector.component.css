@@ -12,9 +12,8 @@
   max-width: 480px;
   background-color: var(--recon-color-surface, #ffffff);
   border: 1px solid var(--recon-color-border, #d6dde8);
-  border-radius: var(--recon-radius-lg, 8px);
+  border-radius: var(--recon-radius-sm, 4px);
   padding: var(--recon-space-4, 24px);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .selector-header {
@@ -26,13 +25,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
   background-color: var(--recon-color-primary, #255dff);
   color: #ffffff;
   font-weight: 700;
-  font-size: 16px;
-  border-radius: var(--recon-radius-md, 6px);
+  font-size: 15px;
+  border-radius: var(--recon-radius-xs, 2px);
   margin-bottom: var(--recon-space-2, 12px);
 }
 
@@ -115,7 +114,7 @@
   padding: 14px 16px;
   background-color: #ffffff;
   border: 1.5px solid var(--recon-color-border, #d6dde8);
-  border-radius: var(--recon-radius-md, 6px);
+  border-radius: var(--recon-radius-sm, 4px);
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
@@ -153,37 +152,35 @@
   flex-wrap: wrap;
 }
 
-.badge-role {
+.badge-role,
+.badge-mode {
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
   padding: 2px 6px;
-  border-radius: 4px;
-  background-color: #e0e7ff;
-  color: #3730a3;
+  border-radius: var(--recon-radius-xs, 2px);
+  background-color: var(--recon-color-canvas);
+  border: 1px solid var(--recon-color-border);
+  color: var(--recon-color-ink);
 }
 
 .badge-role[data-role="OWNER"] {
-  background-color: #dbeafe;
-  color: #1e40af;
+  background-color: #f0f4ff;
+  border-color: #adc6ff;
+  color: var(--recon-color-primary);
 }
 
 .badge-role[data-role="ADMIN"] {
-  background-color: #fef3c7;
-  color: #92400e;
+  background-color: #fef8ed;
+  border-color: #fbd38d;
+  color: #b76a00;
 }
 
 .badge-role[data-role="WORKER"] {
-  background-color: #f1f5f9;
-  color: #475569;
-}
-
-.badge-mode {
-  font-size: 11px;
-  font-weight: 500;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background-color: #f1f5f9;
-  color: #475569;
+  background-color: var(--recon-color-canvas);
+  border-color: var(--recon-color-border);
+  color: var(--recon-color-slate);
 }
 
 .btn-select-business {
@@ -199,7 +196,7 @@
   background-color: var(--recon-color-primary, #255dff);
   color: #ffffff;
   border: 1px solid transparent;
-  border-radius: var(--recon-radius-md, 6px);
+  border-radius: var(--recon-radius-sm, 4px);
   cursor: pointer;
   flex-shrink: 0;
   transition: opacity 0.15s ease, background-color 0.15s ease;
@@ -244,7 +241,7 @@
   background-color: transparent;
   border: 1.5px dashed var(--recon-color-primary, #255dff);
   color: var(--recon-color-primary, #255dff);
-  border-radius: var(--recon-radius-md, 6px);
+  border-radius: var(--recon-radius-sm, 4px);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;

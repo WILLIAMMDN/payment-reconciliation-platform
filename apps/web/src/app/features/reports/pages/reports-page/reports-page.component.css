@@ -33,12 +33,25 @@
   color: var(--recon-color-slate);
 }
 
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 3px 8px;
+  background-color: #f0f5ff;
+  border: 1px solid #adc6ff;
+  border-radius: var(--recon-radius-xs);
+  color: var(--recon-color-primary);
+}
+
 .info-card {
   background-color: var(--recon-color-surface);
   border: 1px solid var(--recon-color-border);
-  border-radius: var(--recon-radius-md);
+  border-radius: var(--recon-radius-sm);
   padding: var(--recon-space-3);
-  box-shadow: var(--recon-shadow-sm);
   display: flex;
   flex-direction: column;
   gap: var(--recon-space-2);
@@ -82,9 +95,9 @@
   padding: var(--recon-space-2);
   background-color: var(--recon-color-canvas);
   border: 1px solid var(--recon-color-border);
-  border-radius: var(--recon-radius-md);
+  border-radius: var(--recon-radius-sm);
   text-decoration: none;
-  transition: all 0.15s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .quick-link-box:hover {
@@ -106,9 +119,8 @@
 .roadmap-card {
   background-color: var(--recon-color-surface);
   border: 1px solid var(--recon-color-border);
-  border-radius: var(--recon-radius-md);
+  border-radius: var(--recon-radius-sm);
   padding: var(--recon-space-3);
-  box-shadow: var(--recon-shadow-sm);
   display: flex;
   flex-direction: column;
   gap: var(--recon-space-2-5);
@@ -133,7 +145,7 @@
   padding: var(--recon-space-2);
   background-color: var(--recon-color-canvas);
   border: 1px solid var(--recon-color-border);
-  border-radius: var(--recon-radius-md);
+  border-radius: var(--recon-radius-sm);
 }
 
 .item-icon-wrapper {
@@ -160,8 +172,18 @@
   line-height: 1.4;
 }
 
-.item-tag {
+.item-badge {
+  display: inline-flex;
+  align-items: center;
   align-self: flex-start;
   margin-top: 4px;
   font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 2px 6px;
+  background-color: var(--recon-color-surface);
+  border: 1px solid var(--recon-color-border);
+  border-radius: var(--recon-radius-xs);
+  color: var(--recon-color-slate);
 }

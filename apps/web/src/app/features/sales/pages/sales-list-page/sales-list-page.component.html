@@ -19,11 +19,11 @@
 
   <!-- Summary Stats Bar -->
   <div class="stats-bar">
-    <div class="stat-pill">
+    <div class="stat-item">
       <span class="stat-label">Total ventas:</span>
       <span class="stat-value">{{ filteredSales().length }}</span>
     </div>
-    <div class="stat-pill highlight">
+    <div class="stat-item highlight">
       <span class="stat-label">Monto acumulado:</span>
       <app-money-display
         [amountString]="totalAmount()"
