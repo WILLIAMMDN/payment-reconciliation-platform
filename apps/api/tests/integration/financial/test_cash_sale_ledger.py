@@ -390,11 +390,11 @@ async def test_tenant_isolation_and_worker_authorization(
         assert hidden_read_for_other_business.status_code == 404
         assert hidden_read_for_other_business.json()["application_code"] == "sale_not_found"
 
-        hidden_read = await client.get(
+        worker_cross_tenant_read = await client.get(
             f"/api/v1/sales/{sale.json()['id']}", headers=_headers(worker)
         )
-        assert hidden_read.status_code == 403
-        assert hidden_read.json()["application_code"] == "permission_denied"
+        assert worker_cross_tenant_read.status_code == 404
+        assert worker_cross_tenant_read.json()["application_code"] == "sale_not_found"
 
         hidden_payment = await client.post(
             "/api/v1/payments",

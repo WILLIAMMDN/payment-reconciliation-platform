@@ -38,6 +38,61 @@ class PaymentQueries:
             raise PaymentNotFoundError(payment_id)
         return payment_response(payment.to_entity(), allocation.to_entity())
 
+    async def list_payments(
+        self,
+        *,
+        business_id: UUID,
+        limit: int,
+        offset: int,
+    ) -> list[dict[str, Any]]:
+        """Return a bounded newest-first Payment history for one Business."""
+        rows = (
+            await self._session.execute(
+                select(PaymentRecord, PaymentAllocationRecord)
+                .join(
+                    PaymentAllocationRecord,
+                    (PaymentAllocationRecord.business_id == PaymentRecord.business_id)
+                    & (PaymentAllocationRecord.payment_id == PaymentRecord.id),
+                )
+                .where(PaymentRecord.business_id == business_id)
+                .order_by(PaymentRecord.occurred_at.desc(), PaymentRecord.id.desc())
+                .limit(limit)
+                .offset(offset)
+            )
+        ).all()
+        return [
+            payment_response(payment.to_entity(), allocation.to_entity())
+            for payment, allocation in rows
+        ]
+
+    async def list_for_sale(
+        self,
+        *,
+        business_id: UUID,
+        sale_id: UUID,
+    ) -> list[dict[str, Any]]:
+        """Return Payments allocated to a tenant-scoped Sale."""
+        rows = (
+            await self._session.execute(
+                select(PaymentRecord, PaymentAllocationRecord)
+                .join(
+                    PaymentAllocationRecord,
+                    (PaymentAllocationRecord.business_id == PaymentRecord.business_id)
+                    & (PaymentAllocationRecord.payment_id == PaymentRecord.id),
+                )
+                .where(
+                    PaymentRecord.business_id == business_id,
+                    PaymentAllocationRecord.business_id == business_id,
+                    PaymentAllocationRecord.sale_id == sale_id,
+                )
+                .order_by(PaymentRecord.occurred_at.asc(), PaymentRecord.id.asc())
+            )
+        ).all()
+        return [
+            payment_response(payment.to_entity(), allocation.to_entity())
+            for payment, allocation in rows
+        ]
+
     async def list_duplicate_candidates(
         self, *, business_id: UUID, payment_id: UUID
     ) -> list[dict[str, Any]]:

@@ -32,6 +32,8 @@ def test_admin_has_all_operational_and_financial_permissions() -> None:
         Permission.VIEW_REGISTER,
         Permission.OPEN_SHIFT,
         Permission.VIEW_SHIFT,
+        Permission.VIEW_SALE,
+        Permission.VIEW_PAYMENT,
         Permission.CREATE_SALE,
         Permission.CREATE_CASH_PAYMENT,
         Permission.CREATE_DIGITAL_PAYMENT,

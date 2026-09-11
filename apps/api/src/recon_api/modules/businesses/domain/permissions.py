@@ -16,8 +16,10 @@ class Permission(StrEnum):
     VIEW_REGISTER = "view_register"
     OPEN_SHIFT = "open_shift"
     VIEW_SHIFT = "view_shift"
+    VIEW_SALE = "view_sale"
+    VIEW_PAYMENT = "view_payment"
 
-    # Future financial permissions (frozen for FIN-001 / FIN-002 / VS02-001)
+    # Financial permissions (enforced in FIN-001 / FIN-002 / VS02)
     CREATE_SALE = "create_sale"
     CREATE_CASH_PAYMENT = "create_cash_payment"
     CREATE_DIGITAL_PAYMENT = "create_digital_payment"
@@ -49,6 +51,8 @@ ROLE_PERMISSIONS: Final[dict[BusinessRole, frozenset[Permission]]] = {
             Permission.VIEW_REGISTER,
             Permission.OPEN_SHIFT,
             Permission.VIEW_SHIFT,
+            Permission.VIEW_SALE,
+            Permission.VIEW_PAYMENT,
             Permission.CREATE_SALE,
             Permission.CREATE_CASH_PAYMENT,
             Permission.CREATE_DIGITAL_PAYMENT,
@@ -69,6 +73,8 @@ ROLE_PERMISSIONS: Final[dict[BusinessRole, frozenset[Permission]]] = {
             Permission.VIEW_REGISTER,
             Permission.OPEN_SHIFT,
             Permission.VIEW_SHIFT,
+            Permission.VIEW_SALE,
+            Permission.VIEW_PAYMENT,
             Permission.CREATE_SALE,
             Permission.CREATE_CASH_PAYMENT,
             Permission.CREATE_DIGITAL_PAYMENT,
@@ -87,6 +93,8 @@ ROLE_PERMISSIONS: Final[dict[BusinessRole, frozenset[Permission]]] = {
             Permission.VIEW_REGISTER,
             Permission.OPEN_SHIFT,
             Permission.VIEW_SHIFT,
+            Permission.VIEW_SALE,
+            Permission.VIEW_PAYMENT,
             Permission.CREATE_SALE,
             Permission.CREATE_CASH_PAYMENT,
             Permission.CREATE_DIGITAL_PAYMENT,

@@ -1,5 +1,6 @@
 """Transactional Sale commands and tenant-scoped reads."""
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -178,3 +179,23 @@ class GetSale:
         if sale is None:
             raise SaleNotFoundError(sale_id)
         return sale
+
+
+class ListSales:
+    """Read a bounded operational Sale history inside one Business."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def execute(
+        self,
+        *,
+        business_id: UUID,
+        limit: int,
+        offset: int,
+    ) -> Sequence[Sale]:
+        return await SqlAlchemySaleRepository(self._session).list_by_business_id(
+            business_id,
+            limit=limit,
+            offset=offset,
+        )

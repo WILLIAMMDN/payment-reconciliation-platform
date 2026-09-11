@@ -126,7 +126,7 @@ async def _create_payment(
     *,
     method: str = "YAPE",
     amount: str = "50.00",
-) -> dict[str, str]:
+) -> dict[str, Any]:
     headers = {
         "X-Business-Id": str(env.business.id),
         "X-Development-User-Id": str(env.user.id),
@@ -290,6 +290,23 @@ async def test_full_evidence_presigned_upload_flow_with_minio(
         assert outbox.payload["payment_id"] == payment_id
         assert outbox.payload["business_id"] == str(env.business.id)
         assert outbox.payload["storage_key"] == final_key
+
+        # 7. Operational reads required by the Sale and Payment detail screens.
+        payment_read = await client.get(f"/api/v1/payments/{payment_id}", headers=headers)
+        sale_payments = await client.get(
+            f"/api/v1/sales/{payment['allocation']['sale_id']}/payments",
+            headers=headers,
+        )
+        evidence_read = await client.get(
+            f"/api/v1/payments/{payment_id}/evidence",
+            headers=headers,
+        )
+        assert payment_read.status_code == 200
+        assert payment_read.json() == payment
+        assert sale_payments.status_code == 200
+        assert sale_payments.json() == [payment]
+        assert evidence_read.status_code == 200
+        assert evidence_read.json() == [evidence]
 
 
 async def test_evidence_not_allowed_for_cash(

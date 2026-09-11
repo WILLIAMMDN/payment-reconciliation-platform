@@ -237,6 +237,7 @@ Angular (Web Client)              FastAPI (recon-api)                  MinIO / S
 
 - **Path**: `GET /api/v1/payments/{payment_id}/evidence`
 - **Headers**: `X-Business-Id` (validated membership context)
+- **Authorization**: `view_payment` (allowed for OWNER, ADMIN, WORKER)
 - Returns evidence belonging to the Payment and active Business, ordered by creation.
 - A missing or cross-Business Payment returns `404 payment_not_found` without an existence leak.
 - Evidence status follows `UPLOADED → PROCESSING → EXTRACTED | FAILED`; a valid human
@@ -246,6 +247,7 @@ Angular (Web Client)              FastAPI (recon-api)                  MinIO / S
 
 - **Path**: `GET /api/v1/payments/{payment_id}/evidence/{evidence_id}/extraction`
 - **Headers**: `X-Business-Id` (validated membership context)
+- **Authorization**: `view_payment` (allowed for OWNER, ADMIN, WORKER)
 - A missing/cross-Business Payment or evidence returns a tenant-safe `404`.
 - If no durable extraction exists yet, returns `404 extraction_not_found`.
 - Response fields are `evidence_id`, `status`, `engine`, `engine_version`, `fields`,
@@ -338,6 +340,7 @@ the same key replays the exact response. A changed payload with that key returns
 
 - **Path**: `GET /api/v1/payments/{payment_id}`
 - **Headers**: `X-Business-Id` (validated membership context)
+- **Authorization**: `view_payment` (allowed for OWNER, ADMIN, WORKER)
 - Returns the canonical `PaymentRead`, including current `duplicate_status`, without
   changing `verification_status`.
 - A missing or cross-Business Payment returns tenant-safe `404 payment_not_found`.
@@ -346,11 +349,22 @@ the same key replays the exact response. A changed payload with that key returns
 
 - **Path**: `GET /api/v1/payments/{payment_id}/duplicate-candidates`
 - **Headers**: `X-Business-Id` (validated membership context)
+- **Authorization**: `view_payment` (allowed for OWNER, ADMIN, WORKER)
 - Returns `candidate_id`, `related_payment_id`, explanatory `signals`, `detected_at`,
   and candidate `status` (`ACTIVE` or `SUPERSEDED`).
 - A missing or cross-Business Payment returns tenant-safe `404 payment_not_found`.
 - The response never includes raw OCR, full operation codes, recipients, images,
   storage credentials, or presigned URLs.
+
+### 3.11 List Payments
+
+- **Path**: `GET /api/v1/payments`
+- **Headers**: `X-Business-Id` (validated membership context)
+- **Authorization**: `view_payment` (allowed for OWNER, ADMIN, WORKER)
+- **Query**: `limit` defaults to `50` and is constrained to `1..100`; `offset`
+  defaults to `0` and must be non-negative.
+- Returns canonical `PaymentRead` objects newest first. Both Payment and allocation
+  are constrained by the active Business in the database query.
 
 ---
 

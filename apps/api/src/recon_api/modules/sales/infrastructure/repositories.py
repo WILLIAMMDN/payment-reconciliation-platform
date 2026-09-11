@@ -1,5 +1,6 @@
 """PostgreSQL operations owned by the Sale module."""
 
+from collections.abc import Sequence
 from uuid import UUID
 
 from sqlalchemy import select
@@ -36,3 +37,20 @@ class SqlAlchemySaleRepository:
             )
         )
         return record.to_entity() if record is not None else None
+
+    async def list_by_business_id(
+        self,
+        business_id: UUID,
+        *,
+        limit: int,
+        offset: int,
+    ) -> Sequence[Sale]:
+        """Return a bounded newest-first operational history for one Business."""
+        records = await self._session.scalars(
+            select(SaleRecord)
+            .where(SaleRecord.business_id == business_id)
+            .order_by(SaleRecord.occurred_at.desc(), SaleRecord.id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        return [record.to_entity() for record in records.all()]

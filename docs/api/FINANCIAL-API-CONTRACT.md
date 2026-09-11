@@ -1,7 +1,7 @@
 # Financial API Contract — Vertical Slice 01
 
-Status: Target contract frozen by API-CONTRACT-001 and PAYMENT-SPEC-002. No
-financial endpoint in this document is implemented at this baseline.
+Status: Implemented contract, corrected by FLOW-STABILIZATION-001-API for operational
+Sale and Payment reads.
 
 This document defines the HTTP boundary for FIN-001 and prepares the read and
 close boundary for FIN-002. The implemented API remains documented separately
@@ -15,8 +15,7 @@ example in this document.
 - `PROPOSED`: the resource is in scope, but an unresolved domain decision means
   the HTTP choice must be frozen by a follow-up contract before implementation.
 - `DEFERRED`: intentionally unavailable in VS01.
-- `IMPLEMENTED`: present in the FastAPI application. No financial endpoint has
-  this state at the API-CONTRACT-001 baseline.
+- `IMPLEMENTED`: present in the FastAPI application and represented by runtime OpenAPI.
 
 ## Sources reviewed
 
@@ -48,7 +47,7 @@ prove tenancy or authorization.
 
 Financial authorization requires the corresponding canonical permission frozen
 by **AUTHZ-001** and documented in [PERMISSIONS.md](../security/PERMISSIONS.md)
-(`create_sale`, `create_cash_payment`, `create_cash_movement`,
+(`create_sale`, `view_sale`, `create_cash_payment`, `view_payment`, `create_cash_movement`,
 `reverse_cash_movement`, `declare_observed_cash`, `close_shift`,
 `view_financial_audit`). This contract references the canonical matrix rather
 than duplicating role assignments.
@@ -110,22 +109,26 @@ outbox event commit atomically.
 
 | Endpoint | Method | State | Request | Response | Idempotency | Authorization | Implementation |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `/api/v1/sales` | POST | FROZEN | `SaleCreate` | `201 SaleRead` | REQUIRED | `create_sale` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | NOT IMPLEMENTED |
-| `/api/v1/sales` | GET | PROPOSED | Query contract not frozen | `200 SaleRead[]` shape only | N/A | `view_financial_audit` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | NOT IMPLEMENTED |
-| `/api/v1/sales/{sale_id}` | GET | FROZEN | `sale_id` path UUID | `200 SaleRead` | N/A | `view_financial_audit` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | NOT IMPLEMENTED |
-| `/api/v1/payments` | POST | FROZEN | `CashPaymentCreate` | `201 CashPaymentRead` | REQUIRED | `create_cash_payment` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | NOT IMPLEMENTED |
+| `/api/v1/sales` | POST | IMPLEMENTED | `SaleCreate` | `201 SaleRead` | REQUIRED | `create_sale` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | `CreateSale` |
+| `/api/v1/sales` | GET | IMPLEMENTED | `limit` (`1..100`, default `50`), `offset` (`>=0`, default `0`) | `200 SaleRead[]`, newest first | N/A | `view_sale` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | `ListSales` |
+| `/api/v1/sales/{sale_id}` | GET | IMPLEMENTED | `sale_id` path UUID | `200 SaleRead` | N/A | `view_sale` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | `GetSale` |
+| `/api/v1/sales/{sale_id}/payments` | GET | IMPLEMENTED | `sale_id` path UUID | `200 PaymentRead[]` | N/A | `view_payment` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | `PaymentQueries.list_for_sale` |
+| `/api/v1/payments` | POST | IMPLEMENTED | `PaymentCreate` | `201 PaymentRead` | REQUIRED | `create_cash_payment` or `create_digital_payment`, selected by method | `RecordPayment` |
+| `/api/v1/payments` | GET | IMPLEMENTED | `limit` (`1..100`, default `50`), `offset` (`>=0`, default `0`) | `200 PaymentRead[]`, newest first | N/A | `view_payment` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | `PaymentQueries.list_payments` |
+| `/api/v1/payments/{payment_id}` | GET | IMPLEMENTED | `payment_id` path UUID | `200 PaymentRead` | N/A | `view_payment` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | `PaymentQueries.get_payment` |
 | `/api/v1/payments/{payment_id}/allocations` | POST | DEFERRED | None in VS01 | None in VS01 | N/A | Not exposed | NOT IMPLEMENTED |
-| `/api/v1/cash-movements` | POST | FROZEN | `CashMovementCreate` | `201 CashMovementRead` | REQUIRED | `create_cash_movement` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | NOT IMPLEMENTED |
-| `/api/v1/cash-movements/{movement_id}/reverse` | POST | FROZEN | `CashMovementReversalCreate` | `201 CashMovementRead` | REQUIRED | `reverse_cash_movement` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | NOT IMPLEMENTED |
-| `/api/v1/shifts/{shift_id}/cash-position` | GET | FROZEN | `shift_id` path UUID | `200 CashPositionRead` | N/A | `view_shift` / `view_financial_audit` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | NOT IMPLEMENTED |
-| `/api/v1/shifts/{shift_id}/close` | POST | FROZEN | `CashCloseRequest` | `201 CashCloseRead` | REQUIRED | `declare_observed_cash` + `close_shift` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | NOT IMPLEMENTED |
-| `/api/v1/shifts/{shift_id}/cash-close` | GET | FROZEN | `shift_id` path UUID | `200 CashCloseRead` | N/A | `view_shift` / `view_financial_audit` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | NOT IMPLEMENTED |
+| `/api/v1/cash-movements` | POST | IMPLEMENTED | `CashMovementCreate` | `201 CashMovementRead` | REQUIRED | `create_cash_movement` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | `CreateCashMovement` |
+| `/api/v1/cash-movements/{movement_id}/reverse` | POST | IMPLEMENTED | `CashMovementReversalCreate` | `201 CashMovementRead` | REQUIRED | `reverse_cash_movement` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | `ReverseCashMovement` |
+| `/api/v1/shifts/{shift_id}/cash-position` | GET | IMPLEMENTED | `shift_id` path UUID | `200 CashPositionRead` | N/A | `view_shift` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | `GetCashPosition` |
+| `/api/v1/shifts/{shift_id}/close` | POST | IMPLEMENTED | `CashCloseRequest` | `201 CashCloseRead` | REQUIRED | `declare_observed_cash` + `close_shift` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | `CloseShift` |
+| `/api/v1/shifts/{shift_id}/cash-close` | GET | IMPLEMENTED | `shift_id` path UUID | `200 CashCloseRead` | N/A | `view_shift` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | `GetCashClose` |
 
-The Sale collection read remains `PROPOSED` because filtering, ordering,
-pagination, and bounded result behavior have no frozen source. A separate
-allocation command is `DEFERRED`: VS01 supports only a cash Payment and its one
-allocation created atomically. Exposing a later allocation write would invent
-an unallocated/partial lifecycle.
+The Sale and Payment collection reads are deliberately narrow operational history
+contracts: newest-first, offset-based, and capped at 100 rows per request. They return
+existing immutable read schemas and introduce no new financial state. A separate
+allocation command remains `DEFERRED`: VS01 supports only a Payment and its one
+allocation created atomically. Exposing a later allocation write would invent an
+unallocated/partial lifecycle.
 
 The cash Payment command is `FROZEN` by PAYMENT-SPEC-002. Its initial
 verification state is `RECORDED`, and `source` does not exist in the VS01 cash
@@ -485,8 +488,8 @@ change backend code:
 
 ## Still open and STOP conditions
 
-- Sale list filtering, ordering, and pagination are undefined; do not implement
-  the collection read from the provisional row in the endpoint matrix.
+- Additional Sale/Payment filtering and cursor pagination remain deferred. The implemented
+  operational lists expose only the frozen bounded `limit`/`offset` contract above.
 - Sale-number normalization and length, reason length/catalog, and the public
   resource-not-found code strategy require small implementation contracts.
 - No payment refund/reversal, digital method, evidence, allocation lifecycle,

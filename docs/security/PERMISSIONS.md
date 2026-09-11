@@ -1,6 +1,7 @@
 # Canonical Permission Matrix & Access Control Specification
 
-Status: Frozen by **AUTHZ-001** and extended by **VS02-004** for human evidence review.
+Status: Frozen by **AUTHZ-001**, extended by **VS02-004** for human evidence review,
+and corrected by **FLOW-STABILIZATION-001-API** for operational Sale and Payment reads.
 
 This document defines the formal authorization policy, role definitions, permission matrix, operational enforcement, and denial semantics for the platform.
 
@@ -44,7 +45,9 @@ Allowed values:
 | `view_register` | `ALLOW` | `ALLOW` | `ALLOW` | Cashiers and managers need to view registers to monitor operational state, select drawers, and open shifts. |
 | `open_shift` | `ALLOW` | `ALLOW` | `ALLOW` | Cashiers open shifts as part of daily operations. Owners and admins can also open shifts (*"Trabajo solo"* or shift coverage). |
 | `view_shift` | `ALLOW` | `ALLOW` | `ALLOW` | All roles need visibility into shift state (e.g., active shift on register) to operate and supervise. |
-| **Future Financial Actions (Frozen for FIN-001 / FIN-002)** | | | | |
+| `view_sale` | `ALLOW` | `ALLOW` | `ALLOW` | Sale history and Sale detail are operational views required by daily cashier work. They expose immutable Sale facts, not financial audit snapshots. |
+| `view_payment` | `ALLOW` | `ALLOW` | `ALLOW` | Payment history, Payment detail, allocation, evidence status, extraction, and duplicate-candidate reads are operational views. They do not expose audit before/after snapshots. |
+| **Financial Actions (Enforced in FIN-001 / FIN-002 / VS02)** | | | | |
 | `create_sale` | `ALLOW` | `ALLOW` | `ALLOW` | Recording commercial sales obligations is a core cashier activity, also executable by owners/admins. |
 | `create_cash_payment` | `ALLOW` | `ALLOW` | `ALLOW` | Receiving physical cash and recording payment tender is performed at the point of sale. |
 | `create_digital_payment` | `ALLOW` | `ALLOW` | `ALLOW` | Recording digital payment declarations (Yape, Plin, Bank Transfer) is a routine point-of-sale operation. |
@@ -71,6 +74,8 @@ Allowed values:
   - Views branch and register list.
   - Opens own shift with physical opening cash.
   - Records sales and cash payments.
+  - Views tenant-scoped Sale and Payment history/details, evidence status, OCR results,
+    and duplicate-candidate explanations required to complete daily operation.
   - Drops excess cash to the safe (`CASH_DROP`) or records urgent store supply payout (`PAYOUT`) with reason.
   - Counts cash and closes own shift at end of day.
   - Cannot create registers, reverse past movements, or inspect sensitive audit logs.
@@ -117,7 +122,9 @@ Request
 Authorization is centralized and decoupled from router handlers:
 
 1. **Domain Permission Enum** (`recon_api.modules.businesses.domain.permissions.Permission`):
-   Codifies the canonical operational and financial permissions.
+   Codifies the canonical operational and financial permissions. `view_sale` and
+   `view_payment` are separate from `view_financial_audit`; granting either operational
+   read never grants access to sensitive audit events.
 2. **Policy Evaluator** (`recon_api.modules.businesses.domain.permissions.AuthorizationPolicy`):
    Contains the canonical `ROLE_PERMISSIONS` dictionary and `has_permission(role, permission)` logic.
 3. **Reusable FastAPI Dependency** (`recon_api.modules.businesses.presentation.dependencies.RequirePermission`):
