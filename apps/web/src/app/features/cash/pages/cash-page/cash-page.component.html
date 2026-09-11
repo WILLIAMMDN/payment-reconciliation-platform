@@ -66,10 +66,26 @@
         <h3 class="warning-title">Sin caja disponible</h3>
         <p class="warning-desc">
           No hay una caja configurada o asignada para operar en este negocio.
-          @if (!canProvision()) {
+          @if (canProvision()) {
+            Puedes inicializar la sede y caja operativa para habilitar las operaciones de efectivo y cobro.
+          } @else {
             Solicita a un administrador o propietario que configure la sede y caja operativa antes de abrir turno.
           }
         </p>
+        @if (canProvision()) {
+          <div class="warning-actions" style="margin-top: 8px;">
+            <button
+              type="button"
+              class="cta-btn-action"
+              [disabled]="isProvisioning()"
+              (click)="provisionBranchAndRegister()"
+              data-testid="btn-provision-register"
+            >
+              <span nz-icon [nzType]="isProvisioning() ? 'sync' : 'wallet'" [nzSpin]="isProvisioning()" aria-hidden="true"></span>
+              <span>{{ isProvisioning() ? 'Configurando...' : 'Configurar sede y caja operativa' }}</span>
+            </button>
+          </div>
+        }
       </div>
     </div>
   } @else if (!isShiftOpen()) {
@@ -189,7 +205,7 @@
       </button>
     </div>
 
-    <div class="table-container">
+    <div class="table-container desktop-only">
       <nz-table
         #movementsTable
         [nzData]="movements()"
@@ -275,6 +291,61 @@
         </tbody>
       </nz-table>
     </div>
+
+    <!-- Mobile Card View -->
+    <div class="mobile-movements-list mobile-only" data-testid="mobile-movements-list">
+      @if (movements().length === 0) {
+        <div class="mobile-empty-movements">
+          <span>No hay movimientos registrados en este turno.</span>
+        </div>
+      }
+      @for (mov of movements(); track mov.id) {
+        <div class="mobile-movement-card" [attr.data-testid]="'mobile-mov-' + mov.id">
+          <div class="mobile-card-header">
+            <span class="mobile-card-time">{{ mov.createdAt | date: 'HH:mm:ss' }}</span>
+            <div class="mobile-card-badge">
+              @switch (mov.type) {
+                @case ('INITIAL') { <span class="movement-label type-opening">Apertura</span> }
+                @case ('SALE') { <span class="movement-label type-sale">Venta Efectivo</span> }
+                @case ('INFLOW') { <span class="movement-label type-inflow">Ingreso Extra</span> }
+                @case ('CASH_IN') { <span class="movement-label type-inflow">Ingreso Extra</span> }
+                @case ('OUTFLOW') { <span class="movement-label type-outflow">Egreso Extra</span> }
+                @case ('PAYOUT') { <span class="movement-label type-outflow">Egreso / Gasto</span> }
+                @case ('CASH_DROP') { <span class="movement-label type-drop">Retiro / Blindaje</span> }
+                @case ('REVERSAL') { <span class="movement-label type-reversal">Reversión</span> }
+              }
+            </div>
+          </div>
+          <div class="mobile-card-desc">
+            <span>{{ mov.description }}</span>
+            @if (mov.reverses_cash_movement_id) {
+              <span class="linked-reversal-ref"> (Revierte #{{ mov.reverses_cash_movement_id | slice: 0: 8 }})</span>
+            }
+          </div>
+          <div class="mobile-card-footer">
+            <app-money-display
+              [amountString]="mov.amountString || mov.amount"
+              [currency]="mov.currency || 'PEN'"
+              [variant]="(mov.type === 'OUTFLOW' || mov.type === 'PAYOUT' || mov.type === 'CASH_DROP') ? 'danger' : 'default'"
+              size="md"
+            ></app-money-display>
+            @if (isMovementReversible(mov)) {
+              <button
+                type="button"
+                class="btn-action-revert"
+                (click)="openReversalForm(mov)"
+                title="Revertir este movimiento"
+              >
+                <span nz-icon nzType="rollback" aria-hidden="true"></span>
+                <span>Revertir</span>
+              </button>
+            } @else if (mov.type === 'REVERSAL') {
+              <span class="tag-compensation">Contra-asiento</span>
+            }
+          </div>
+        </div>
+      }
+    </div>
   </div>
 </div>
 
@@ -353,6 +424,7 @@
             <input
               id="mov-amount"
               type="text"
+              inputmode="decimal"
               class="modal-input"
               [ngModel]="movementAmount()"
               (ngModelChange)="movementAmount.set($event)"
@@ -513,6 +585,7 @@
             <input
               id="open-cash-amount"
               type="text"
+              inputmode="decimal"
               class="modal-input"
               [ngModel]="openingCashInput()"
               (ngModelChange)="openingCashInput.set($event)"

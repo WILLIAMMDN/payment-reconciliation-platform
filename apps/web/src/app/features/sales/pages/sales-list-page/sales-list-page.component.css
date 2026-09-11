@@ -288,6 +288,8 @@
 
   .mobile-cards-list {
     display: flex;
+    margin: 0 calc(var(--recon-space-2) * -1);
+    padding: 0 var(--recon-space-2);
   }
 
   .sales-page-container {
@@ -315,6 +317,7 @@
     align-items: flex-start;
     flex-direction: column;
     gap: var(--recon-space-1);
+    width: 100%;
   }
 
   .filter-btn-group {
@@ -329,8 +332,9 @@
     white-space: nowrap;
   }
 
-  .mobile-cards-list {
-    margin: 0 calc(var(--recon-space-2) * -1);
-    padding: 0 var(--recon-space-2);
+  .mobile-card-action {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
   }
 }

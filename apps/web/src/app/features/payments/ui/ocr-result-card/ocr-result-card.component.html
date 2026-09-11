@@ -27,6 +27,11 @@
           }
           <span>{{ getStatusBadgeText(evi.status) }}</span>
         </span>
+      } @else if (cardState() === 'no-evidence') {
+        <span class="ocr-status-indicator status-no-evidence" role="status" data-testid="pill-no-evidence">
+          <span nz-icon nzType="camera" class="status-icon" aria-hidden="true"></span>
+          <span>Sin comprobante</span>
+        </span>
       } @else if (cardState() === 'offline') {
         <span class="ocr-status-indicator status-offline" role="status">
           <span nz-icon nzType="wifi" class="status-icon" aria-hidden="true"></span>
@@ -337,6 +342,24 @@
           <span nz-icon nzType="sync" aria-hidden="true"></span>
           <span>Volver a intentar</span>
         </button>
+      </div>
+    </div>
+  }
+
+  <!-- State 8: No Evidence -->
+  @if (cardState() === 'no-evidence') {
+    <div class="ocr-state-box state-no-evidence" role="status" data-testid="ocr-no-evidence-box">
+      <div class="state-icon-col">
+        <span nz-icon nzType="camera" class="box-icon text-muted" aria-hidden="true"></span>
+      </div>
+      <div class="state-body-col">
+        <h4 class="state-title">Sin comprobante adjunto</h4>
+        <p class="state-desc">
+          Este cobro digital no cuenta con una imagen o comprobante adjunto para su análisis OCR.
+        </p>
+        <span class="no-evidence-note">
+          El análisis OCR se habilitará automáticamente al adjuntar una foto o comprobante.
+        </span>
       </div>
     </div>
   }

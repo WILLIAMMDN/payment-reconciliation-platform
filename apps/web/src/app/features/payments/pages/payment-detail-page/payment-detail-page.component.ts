@@ -12,16 +12,30 @@ import { NzIconDirective } from 'ng-zorro-antd/icon';
 
 import { PaymentsRepository } from '../../data-access/payments.repository';
 import {
+  EvidenceCaptureSource,
+  EvidenceFinalizeRequest,
   PaymentDuplicateCandidateRead,
   PaymentEvidenceRead,
   PaymentRead,
 } from '../../data-access/payments-http.models';
 import { BusinessContextService } from '../../../../core/business/business-context.service';
+import { ConnectivityService } from '../../../../core/connectivity/connectivity.service';
+import { TransactionTrackerService } from '../../../../core/transaction/transaction-tracker.service';
+import { IdempotencyTracker } from '../../../../core/idempotency/idempotency';
+import { NzMessageService } from 'ng-zorro-antd/message';
 import { MoneyDisplayComponent } from '../../../../shared/ui/money-display/money-display.component';
 import { PaymentMethodBadgeComponent } from '../../../../shared/ui/payment-method-badge/payment-method-badge.component';
 import { PaymentStatusBadgeComponent } from '../../../../shared/ui/payment-status-badge/payment-status-badge.component';
 import { OcrResultCardComponent } from '../../ui/ocr-result-card/ocr-result-card.component';
 import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
+
+export type EvidenceUploadState =
+  | 'idle'
+  | 'preparing'
+  | 'uploading'
+  | 'finalizing'
+  | 'uploaded'
+  | 'error';
 
 @Component({
   selector: 'app-payment-detail-page',
@@ -44,6 +58,12 @@ export class PaymentDetailPageComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly paymentsRepo = inject(PaymentsRepository);
   private readonly businessContext = inject(BusinessContextService);
+  private readonly connectivity = inject(ConnectivityService);
+  private readonly message = inject(NzMessageService);
+  private readonly transactionTracker = inject(TransactionTrackerService);
+  private readonly finalizeTracker = new IdempotencyTracker();
+
+  readonly isOnline = this.connectivity.isOnline;
 
   readonly paymentId = signal<string>('');
   readonly payment = signal<PaymentRead | null>(null);
@@ -57,6 +77,16 @@ export class PaymentDetailPageComponent implements OnInit {
 
   readonly evidenceState = signal<'loading' | 'loaded' | 'error'>('loading');
   readonly evidenceErrorMessage = signal<string | null>(null);
+
+  // Upload state
+  readonly uploadState = signal<EvidenceUploadState>('idle');
+  readonly uploadErrorMessage = signal<string | null>(null);
+  readonly isUploading = computed(() =>
+    ['preparing', 'uploading', 'finalizing'].includes(this.uploadState())
+  );
+
+  private selectedEvidenceFile: File | null = null;
+  private selectedCaptureSource: EvidenceCaptureSource | null = null;
 
   readonly canReviewEvidence = computed(() =>
     this.businessContext.hasPermission('review_payment_evidence')
@@ -146,6 +176,116 @@ export class PaymentDetailPageComponent implements OnInit {
     if (id) {
       void this.loadEvidenceOnly(id);
     }
+  }
+
+  async onFileSelected(event: Event, source: EvidenceCaptureSource): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+
+    await this.processEvidenceUpload(file, source);
+  }
+
+  async processEvidenceUpload(file: File, source: EvidenceCaptureSource): Promise<void> {
+    const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    let mimeType = file.type;
+    if (mimeType === 'image/jpg') {
+      mimeType = 'image/jpeg';
+    }
+    if (!allowedMimeTypes.includes(mimeType)) {
+      this.uploadErrorMessage.set('Formato no permitido. Solo se aceptan imágenes JPG, PNG o WebP.');
+      this.uploadState.set('error');
+      this.message.error('Formato no permitido. Solo se aceptan imágenes JPG, PNG o WebP.');
+      return;
+    }
+
+    const maxBytes = 10 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      this.uploadErrorMessage.set('El archivo excede el tamaño máximo permitido de 10 MiB.');
+      this.uploadState.set('error');
+      this.message.error('El archivo excede el tamaño máximo permitido de 10 MiB.');
+      return;
+    }
+
+    if (!this.connectivity.isOnline()) {
+      this.uploadErrorMessage.set('Sin conexión. Vuelve a conectarte para subir comprobantes.');
+      this.uploadState.set('error');
+      this.message.warning('Sin conexión. Vuelve a conectarte para subir comprobantes.');
+      return;
+    }
+
+    this.selectedEvidenceFile = file;
+    this.selectedCaptureSource = source;
+    this.uploadErrorMessage.set(null);
+
+    const endOp = this.transactionTracker.startOperation();
+
+    try {
+      // 1. Preparing (hash calculation)
+      this.uploadState.set('preparing');
+      const sha256 = await this.computeSha256(file);
+
+      // 2. Uploading (intent + upload)
+      this.uploadState.set('uploading');
+      const intent = await this.paymentsRepo.requestUploadIntent(
+        this.paymentId(),
+        mimeType,
+        file.size,
+        source
+      );
+
+      await this.paymentsRepo.uploadToPresignedUrl(
+        intent.upload_url,
+        file,
+        mimeType,
+        intent.upload_fields,
+        intent.required_headers
+      );
+
+      // 3. Finalizing
+      this.uploadState.set('finalizing');
+      const idempotencyKey = this.finalizeTracker.refreshKey();
+      const finalizePayload: EvidenceFinalizeRequest = {
+        storage_key: intent.storage_key,
+        sha256,
+        mime_type: mimeType,
+        size_bytes: file.size,
+        evidence_type: 'PAYMENT_RECEIPT',
+        capture_source: source,
+        captured_at: new Date().toISOString(),
+      };
+
+      await this.paymentsRepo.finalizeEvidence(
+        this.paymentId(),
+        finalizePayload,
+        idempotencyKey
+      );
+
+      this.uploadState.set('uploaded');
+      this.message.success('Comprobante adjuntado con éxito.');
+      // Refresh evidence list
+      await this.loadEvidenceOnly(this.paymentId());
+    } catch (err: unknown) {
+      this.uploadState.set('error');
+      const msg = getApiErrorMessage(err, 'Error al subir el comprobante de pago.');
+      this.uploadErrorMessage.set(msg);
+      this.message.error(msg);
+    } finally {
+      endOp();
+    }
+  }
+
+  async retryUpload(): Promise<void> {
+    if (!this.selectedEvidenceFile || !this.selectedCaptureSource) return;
+    await this.processEvidenceUpload(this.selectedEvidenceFile, this.selectedCaptureSource);
+  }
+
+  private async computeSha256(file: File): Promise<string> {
+    const buffer = await file.arrayBuffer();
+    const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
   }
 
   formatDuplicateSignal(signal: string): string {

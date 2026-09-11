@@ -145,7 +145,7 @@
 
     <!-- Evidence & OCR Section for Digital Payments -->
     @if (isDigital()) {
-      <div class="evidence-section">
+      <div class="evidence-section" data-testid="digital-evidence-section">
         <div class="section-top-row">
           <h3 class="section-title">Comprobante y Análisis OCR</h3>
           @if (evidenceState() === 'loaded' && evidenceList().length > 0 && canReviewEvidence()) {
@@ -160,6 +160,25 @@
           }
         </div>
 
+        <!-- Hidden mobile inputs for Camera and File Picker -->
+        <input
+          #detailCameraInput
+          type="file"
+          accept="image/*"
+          capture="environment"
+          style="display: none;"
+          (change)="onFileSelected($event, 'CAMERA')"
+          data-testid="detail-camera-input"
+        />
+        <input
+          #detailFileInput
+          type="file"
+          accept="image/*"
+          style="display: none;"
+          (change)="onFileSelected($event, 'FILE')"
+          data-testid="detail-file-input"
+        />
+
         @if (evidenceState() === 'error') {
           <div class="error-banner" role="alert" data-testid="evidence-error-banner">
             <span>{{ evidenceErrorMessage() || 'No pudimos consultar el comprobante asociado a este cobro.' }}</span>
@@ -167,6 +186,145 @@
               <span nz-icon nzType="sync" aria-hidden="true"></span>
               <span>Reintentar comprobante</span>
             </button>
+          </div>
+        }
+
+        <!-- Upload Progress States -->
+        @if (uploadState() === 'preparing') {
+          <div class="state-progress-card" role="status" data-testid="detail-upload-preparing">
+            <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
+            <div class="progress-details">
+              <span class="progress-stage-title">Preparando comprobante...</span>
+              <span class="progress-stage-desc">Calculando huella SHA-256 en el dispositivo móvil</span>
+            </div>
+          </div>
+        }
+
+        @if (uploadState() === 'uploading') {
+          <div class="state-progress-card" role="status" data-testid="detail-upload-uploading">
+            <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
+            <div class="progress-details">
+              <span class="progress-stage-title">Subiendo comprobante...</span>
+              <span class="progress-stage-desc">Transfiriendo imagen al almacenamiento seguro</span>
+            </div>
+          </div>
+        }
+
+        @if (uploadState() === 'finalizing') {
+          <div class="state-progress-card" role="status" data-testid="detail-upload-finalizing">
+            <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
+            <div class="progress-details">
+              <span class="progress-stage-title">Finalizando registro...</span>
+              <span class="progress-stage-desc">Registrando comprobante de manera atómica</span>
+            </div>
+          </div>
+        }
+
+        @if (uploadState() === 'error') {
+          <div class="error-banner" role="alert" data-testid="detail-upload-error">
+            <div class="error-text-box">
+              <span nz-icon nzType="close-circle" class="error-icon" aria-hidden="true"></span>
+              <span>{{ uploadErrorMessage() }}</span>
+            </div>
+            <button type="button" class="btn-retry-action" (click)="retryUpload()" data-testid="btn-retry-upload">
+              <span nz-icon nzType="sync" aria-hidden="true"></span>
+              <span>Reintentar</span>
+            </button>
+          </div>
+        }
+
+        <!-- Case 1: No Evidence Attached Yet -->
+        @if (evidenceState() === 'loaded' && evidenceList().length === 0 && uploadState() === 'idle') {
+          <div class="no-evidence-capture-card" data-testid="no-evidence-capture-box">
+            <div class="no-evidence-content">
+              <div class="no-evidence-header">
+                <span nz-icon nzType="camera" class="no-evidence-icon" aria-hidden="true"></span>
+                <div>
+                  <h4 class="no-evidence-title">Sin comprobante adjunto</h4>
+                  <p class="no-evidence-subtitle">
+                    Adjunta la foto o captura del comprobante digital (Yape, Plin o Transferencia) para habilitar el análisis óptico y su posterior conciliación.
+                  </p>
+                </div>
+              </div>
+              <div class="evidence-action-buttons">
+                <button
+                  type="button"
+                  class="btn-evidence-camera"
+                  (click)="detailCameraInput.click()"
+                  [disabled]="!isOnline()"
+                  data-testid="btn-detail-camera"
+                >
+                  <span nz-icon nzType="camera" aria-hidden="true"></span>
+                  <span class="btn-text-main">Tomar foto</span>
+                  <span class="btn-text-sub">Cámara de dispositivo</span>
+                </button>
+                <button
+                  type="button"
+                  class="btn-evidence-file"
+                  (click)="detailFileInput.click()"
+                  [disabled]="!isOnline()"
+                  data-testid="btn-detail-file"
+                >
+                  <span nz-icon nzType="upload" aria-hidden="true"></span>
+                  <span class="btn-text-main">Subir imagen</span>
+                  <span class="btn-text-sub">Galería o archivos</span>
+                </button>
+              </div>
+              @if (!isOnline()) {
+                <div class="offline-evidence-hint">
+                  <span nz-icon nzType="wifi" aria-hidden="true"></span>
+                  <span>Sin conexión. Vuelve a conectarte para subir comprobantes.</span>
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- Case 2: Evidence Attached (Option to re-attach or review) -->
+        @if (evidenceState() === 'loaded' && evidenceList().length > 0) {
+          <div class="linked-evidence-banner" data-testid="linked-evidence-banner">
+            <div class="linked-evidence-info">
+              <span nz-icon nzType="check-circle" class="status-success-icon" aria-hidden="true"></span>
+              <div>
+                <strong class="linked-title">Comprobante vinculado</strong>
+                <span class="linked-meta">
+                  {{ evidenceList()[0].capture_source === 'CAMERA' ? 'Captura por cámara' : 'Archivo de imagen' }} ·
+                  {{ evidenceList()[0].size_bytes }} bytes
+                </span>
+              </div>
+            </div>
+            <div class="linked-actions">
+              @if (canReviewEvidence()) {
+                <a
+                  [routerLink]="['/payments', p.id, 'evidence', evidenceList()[0].id, 'review']"
+                  class="btn-review-action"
+                  data-testid="btn-review-evidence-strip"
+                >
+                  <span nz-icon nzType="audit" aria-hidden="true"></span>
+                  <span>Revisar evidencia</span>
+                </a>
+              }
+              <button
+                type="button"
+                class="btn-secondary-capture"
+                (click)="detailCameraInput.click()"
+                [disabled]="!isOnline() || isUploading()"
+                data-testid="btn-detail-replace-camera"
+              >
+                <span nz-icon nzType="camera" aria-hidden="true"></span>
+                <span>Tomar otra foto</span>
+              </button>
+              <button
+                type="button"
+                class="btn-secondary-capture"
+                (click)="detailFileInput.click()"
+                [disabled]="!isOnline() || isUploading()"
+                data-testid="btn-detail-replace-file"
+              >
+                <span nz-icon nzType="upload" aria-hidden="true"></span>
+                <span>Subir otra imagen</span>
+              </button>
+            </div>
           </div>
         }
 

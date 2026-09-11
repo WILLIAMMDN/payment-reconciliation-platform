@@ -173,15 +173,20 @@ export class OcrResultCardComponent implements OnInit {
       if (this.isDestroyed) return;
 
       if (!evidenceList || evidenceList.length === 0) {
-        // No evidence found yet
+        // No evidence found
         this.evidence.set(null);
         this.extraction.set(null);
-        this.pollCount++;
-        if (this.pollCount >= this.MAX_POLL_ATTEMPTS) {
-          this.stopPolling();
-          this.cardState.set('timeout');
+        if (this.initialEvidenceId) {
+          this.pollCount++;
+          if (this.pollCount >= this.MAX_POLL_ATTEMPTS) {
+            this.stopPolling();
+            this.cardState.set('timeout');
+          } else {
+            this.scheduleNextPoll();
+          }
         } else {
-          this.scheduleNextPoll();
+          this.stopPolling();
+          this.cardState.set('no-evidence');
         }
         return;
       }
