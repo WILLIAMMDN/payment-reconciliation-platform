@@ -75,9 +75,7 @@
   <!-- State: No Reconciliation Yet (404 reconciliation_not_found) -->
   @else if (runState() === 'not-found') {
     <div class="state-container empty-analysis-card">
-      <div class="empty-icon-wrapper">
-        <span nz-icon nzType="file-search" class="empty-icon" aria-hidden="true"></span>
-      </div>
+      <span nz-icon nzType="file-search" class="empty-icon" aria-hidden="true"></span>
       <h3 class="card-title">Aún no has analizado este turno</h3>
       <p class="card-desc">
         El análisis examina automáticamente las ventas registradas, pagos declarados y comprobantes digitales

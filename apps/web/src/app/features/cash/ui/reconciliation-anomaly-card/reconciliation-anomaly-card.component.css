@@ -1,7 +1,10 @@
 .anomaly-card {
   background: #ffffff;
-  border: 1px solid #d6dde8;
-  border-radius: 8px;
+  border-top: 1px solid #d6dde8;
+  border-bottom: 1px solid #d6dde8;
+  border-left: 3px solid #b76a00;
+  border-right: 1px solid #d6dde8;
+  border-radius: 0;
   padding: 16px;
   margin-bottom: 12px;
   display: flex;
@@ -11,41 +14,26 @@
   width: 100%;
 }
 
-.card-header {
+.anomaly-header {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
   gap: 8px;
-}
-
-.header-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
 }
 
 .anomaly-icon {
   color: #b76a00;
   font-size: 18px;
   flex-shrink: 0;
+  margin-top: 2px;
 }
 
 .anomaly-title {
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 700;
   color: #111827;
   margin: 0;
   line-height: 1.3;
   word-break: break-word;
-}
-
-.status-tag {
-  font-size: 11px;
-  font-weight: 500;
-  border-radius: 4px;
-  padding: 1px 6px;
-  flex-shrink: 0;
 }
 
 .anomaly-explanation {
@@ -55,35 +43,38 @@
   margin: 0;
 }
 
-.comparison-panel {
-  background: #f7f9fc;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
-  padding: 12px;
+.comparison-section {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid #d6dde8;
+  border-bottom: 1px solid #d6dde8;
 }
 
-.comparison-row {
+.comparison-grid {
   display: flex;
   align-items: center;
-  justify-content: space-around;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .comparison-col {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   flex: 1;
-  text-align: center;
+}
+
+.comparison-col:last-child {
+  align-items: flex-end;
 }
 
 .comparison-divider {
   width: 1px;
   height: 28px;
   background: #d6dde8;
+  flex-shrink: 0;
 }
 
 .single-amount-row {
@@ -96,13 +87,16 @@
 .col-label {
   font-size: 11px;
   color: #526078;
-  font-weight: 500;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
 }
 
 .col-value {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  margin-top: 2px;
 }
 
 .amount-expected {
@@ -119,7 +113,6 @@
   justify-content: space-between;
   gap: 8px;
   padding-top: 4px;
-  border-top: 1px dashed #d6dde8;
 }
 
 .method-col {
@@ -136,6 +129,7 @@
 .method-value {
   font-size: 13px;
   font-weight: 600;
+  margin-top: 2px;
 }
 
 .method-value.declared {
@@ -147,30 +141,37 @@
 }
 
 .arrow-separator {
-  color: #8c9ba5;
+  color: #526078;
   font-size: 14px;
   flex-shrink: 0;
 }
 
-.meta-pills-row {
+.anomaly-metadata {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.meta-pill {
-  display: inline-flex;
-  align-items: center;
+  flex-direction: column;
   gap: 4px;
-  font-size: 11px;
-  font-weight: 500;
-  padding: 4px 8px;
-  border-radius: 4px;
-  background: #f1f5f9;
-  color: #475569;
 }
 
-.card-actions {
+.meta-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #526078;
+  line-height: 1.4;
+}
+
+.meta-icon {
+  font-size: 14px;
+  color: #526078;
+  flex-shrink: 0;
+}
+
+.meta-text {
+  font-weight: 500;
+}
+
+.anomaly-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -187,7 +188,7 @@
   padding: 0 16px;
   font-size: 13px;
   font-weight: 600;
-  border-radius: 6px;
+  border-radius: 4px;
   text-decoration: none;
   box-sizing: border-box;
   flex: 1 1 auto;
@@ -202,7 +203,7 @@
 }
 
 .btn-action-primary:active {
-  background: #1e4fd9;
+  background: #1769d2;
 }
 
 .btn-action-secondary {

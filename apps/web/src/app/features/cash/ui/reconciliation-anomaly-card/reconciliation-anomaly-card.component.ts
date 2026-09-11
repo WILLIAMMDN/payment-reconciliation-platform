@@ -6,7 +6,6 @@ import {
   input,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { NzTagComponent } from 'ng-zorro-antd/tag';
 import { NzIconDirective } from 'ng-zorro-antd/icon';
 
 import { ReconciliationAnomalyRead } from '../../data-access/reconciliation-http.models';
@@ -19,7 +18,7 @@ import { ActiveBusinessState } from '../../../../core/business/active-business-s
 @Component({
   selector: 'app-reconciliation-anomaly-card',
   standalone: true,
-  imports: [RouterLink, NzTagComponent, NzIconDirective],
+  imports: [RouterLink, NzIconDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './reconciliation-anomaly-card.component.html',
   styleUrl: './reconciliation-anomaly-card.component.css',

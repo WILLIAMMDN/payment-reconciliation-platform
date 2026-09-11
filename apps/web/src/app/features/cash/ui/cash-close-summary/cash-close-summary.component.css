@@ -240,11 +240,10 @@
   justify-content: space-between;
   gap: var(--recon-space-2);
   background: #ffffff;
-  border: 1px solid #c9d8ff;
+  border: 1px solid #d6dde8;
   border-left: 4px solid #255dff;
-  border-radius: var(--recon-radius-md);
+  border-radius: 4px;
   padding: 16px;
-  box-shadow: var(--recon-shadow-sm);
   flex-wrap: wrap;
 }
 
@@ -289,7 +288,7 @@
   background: #255dff;
   color: #ffffff;
   border: 1px solid #255dff;
-  border-radius: 6px;
+  border-radius: 4px;
   min-height: 44px;
   padding: 0 16px;
   font-size: 13px;
@@ -301,7 +300,7 @@
 }
 
 .btn-reconciliation-cta:hover {
-  background: #1a4cd4;
+  background: #1769d2;
   color: #ffffff;
 }
 

@@ -1,22 +1,19 @@
 <article class="anomaly-card" [attr.data-testid]="'anomaly-card-' + anomaly().id">
-  <!-- Card Top: Title and Safe Status -->
-  <div class="card-header">
-    <div class="header-left">
-      <span nz-icon nzType="exclamation-circle" class="anomaly-icon" aria-hidden="true"></span>
-      <h4 class="anomaly-title">{{ parsed().title }}</h4>
-    </div>
-    <nz-tag nzColor="orange" class="status-tag">Para revisión</nz-tag>
+  <!-- Warning rail & Title (No capsule tags) -->
+  <div class="anomaly-header">
+    <span nz-icon nzType="exclamation-circle" class="anomaly-icon" aria-hidden="true"></span>
+    <h4 class="anomaly-title">{{ parsed().title }}</h4>
   </div>
 
   <!-- Safe Explanation Copy (Never Accusatory) -->
   <p class="anomaly-explanation">{{ parsed().explanation }}</p>
 
-  <!-- Key Comparisons Breakdown -->
+  <!-- Key Comparisons Breakdown (Flat Layout, No Nested Card) -->
   @if (parsed().expectedDisplay || parsed().observedDisplay || parsed().declaredMethod || parsed().detectedMethod) {
-    <div class="comparison-panel">
+    <div class="comparison-section">
       <!-- Expected vs Observed Amounts -->
       @if (parsed().expectedDisplay && parsed().observedDisplay) {
-        <div class="comparison-row">
+        <div class="comparison-grid">
           <div class="comparison-col">
             <span class="col-label">{{ parsed().expectedLabel ?? 'Esperado' }}</span>
             <span class="col-value amount-expected">{{ parsed().expectedDisplay }}</span>
@@ -51,26 +48,26 @@
     </div>
   }
 
-  <!-- Contextual Metadata Pills (Safe, No raw IDs or internals) -->
+  <!-- Contextual Metadata Line (Safe plain semantic text, no pills/capsules) -->
   @if (parsed().sourceLabel || parsed().signals.length > 0) {
-    <div class="meta-pills-row">
+    <div class="anomaly-metadata">
       @if (parsed().sourceLabel; as src) {
-        <span class="meta-pill source-pill">
-          <span nz-icon nzType="file-text" aria-hidden="true"></span>
-          <span>{{ src }}</span>
-        </span>
+        <div class="meta-line meta-source">
+          <span nz-icon nzType="file-text" class="meta-icon" aria-hidden="true"></span>
+          <span class="meta-text">Origen: {{ src }}</span>
+        </div>
       }
       @for (sig of parsed().signals; track sig) {
-        <span class="meta-pill signal-pill">
-          <span nz-icon nzType="info-circle" aria-hidden="true"></span>
-          <span>{{ sig }}</span>
-        </span>
+        <div class="meta-line meta-signal">
+          <span nz-icon nzType="info-circle" class="meta-icon" aria-hidden="true"></span>
+          <span class="meta-text">{{ sig }}</span>
+        </div>
       }
     </div>
   }
 
   <!-- Validated Navigation Actions (Only to Real Routes) -->
-  <div class="card-actions">
+  <div class="anomaly-actions">
     @if (hasEvidenceReviewLink()) {
       <a
         [routerLink]="['/payments', parsed().paymentId, 'evidence', parsed().evidenceId, 'review']"

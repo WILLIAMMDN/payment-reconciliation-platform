@@ -104,7 +104,7 @@ describe('ReconciliationAnomalyCardComponent', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('.anomaly-title')?.textContent).toContain('El monto del comprobante no coincide');
-    expect(compiled.querySelector('.source-pill')?.textContent).toContain('Revisión manual de comprobante');
+    expect(compiled.querySelector('.meta-source')?.textContent).toContain('Revisión manual de comprobante');
 
     // Review evidence link
     const reviewLink = compiled.querySelector('a[href="/payments/pay-uuid-1/evidence/evi-uuid-1/review"]');
