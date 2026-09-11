@@ -428,7 +428,7 @@ describe('EvidenceReviewPageComponent', () => {
     expect(paymentsRepoMock.submitEvidenceReview).toHaveBeenCalledTimes(1);
   });
 
-  it('retry reuses Idempotency-Key; changed payload generates a new key', async () => {
+  it('retry reuses Idempotency-Key; changed payload generates a new key without boolean retry flag', async () => {
     fixture.detectChanges();
     await vi.advanceTimersByTimeAsync(0);
     fixture.detectChanges();
@@ -438,15 +438,15 @@ describe('EvidenceReviewPageComponent', () => {
 
     paymentsRepoMock.submitEvidenceReview.mockRejectedValueOnce(new Error('Network error'));
 
-    // Attempt 1 fails
-    await component.submitReview(false);
+    // Attempt 1 fails (normal submit without flags)
+    await component.submitReview();
     expect(paymentsRepoMock.submitEvidenceReview).toHaveBeenCalledTimes(1);
     const key1 = paymentsRepoMock.submitEvidenceReview.mock.calls[0][3];
 
-    // Retry with same payload -> same key
+    // Retry with same payload -> same key (normal submit without flags)
     paymentsRepoMock.submitEvidenceReview.mockRejectedValueOnce(new Error('Second error'));
 
-    await component.submitReview(true);
+    await component.submitReview();
     expect(paymentsRepoMock.submitEvidenceReview).toHaveBeenCalledTimes(2);
     const key2 = paymentsRepoMock.submitEvidenceReview.mock.calls[1][3];
     expect(key2).toBe(key1);
@@ -468,10 +468,80 @@ describe('EvidenceReviewPageComponent', () => {
       created_at: '2026-09-10T16:00:00Z',
     });
 
-    await component.submitReview(true);
+    await component.submitReview();
     expect(paymentsRepoMock.submitEvidenceReview).toHaveBeenCalledTimes(3);
     const key3 = paymentsRepoMock.submitEvidenceReview.mock.calls[2][3];
     expect(key3).not.toBe(key1);
+  });
+
+  it('UI PATH TEST: normal form submit -> network error -> normal form submit again uses SAME key; changed payload uses NEW key', async () => {
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const form = el.querySelector('form.review-form') as HTMLFormElement;
+    expect(form).toBeTruthy();
+
+    // Fill form
+    component.onFieldValueChange('amount', '50.00');
+    component.reviewReason.set('Verificado en ventanilla');
+    fixture.detectChanges();
+    expect(component.isFormValid()).toBe(true);
+
+    // 1. First normal form submit fails with network/timeout error
+    paymentsRepoMock.submitEvidenceReview.mockRejectedValueOnce(new Error('Gateway Timeout 504'));
+
+    form.dispatchEvent(new Event('submit'));
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    expect(paymentsRepoMock.submitEvidenceReview).toHaveBeenCalledTimes(1);
+    const firstCallKey = paymentsRepoMock.submitEvidenceReview.mock.calls[0][3];
+    expect(firstCallKey).toBeTruthy();
+    expect(component.pageError()).toContain('Gateway Timeout 504');
+
+    // 2. Second normal form submit (user clicks button / submits form again WITHOUT special retry flag)
+    paymentsRepoMock.submitEvidenceReview.mockRejectedValueOnce(new Error('Connection reset'));
+
+    const saveBtn = el.querySelector('[data-testid="btn-save-review"]') as HTMLButtonElement;
+    expect(saveBtn.disabled).toBe(false);
+    saveBtn.click();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    expect(paymentsRepoMock.submitEvidenceReview).toHaveBeenCalledTimes(2);
+    const secondCallKey = paymentsRepoMock.submitEvidenceReview.mock.calls[1][3];
+    // Invariant: SAME Idempotency-Key
+    expect(secondCallKey).toBe(firstCallKey);
+
+    // 3. User changes payload (e.g. reason) after failure
+    component.reviewReason.set('Verificado y corregido en ventanilla');
+    fixture.detectChanges();
+
+    paymentsRepoMock.submitEvidenceReview.mockResolvedValueOnce({
+      review_id: 'rev-002',
+      evidence_id: mockEvidenceId,
+      extraction_id: 'ext-001',
+      revision: 1,
+      corrections: { amount: '50.00' },
+      effective_fields: {
+        ...mockDefaultEffectiveFields,
+        amount: { value: '50.00', source: 'HUMAN_REVIEW', ocr_confidence: 71 },
+      },
+      reason: 'Verificado y corregido en ventanilla',
+      reviewed_by_user_id: 'user-1',
+      created_at: '2026-09-10T16:00:00Z',
+    });
+
+    saveBtn.click();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    expect(paymentsRepoMock.submitEvidenceReview).toHaveBeenCalledTimes(3);
+    const thirdCallKey = paymentsRepoMock.submitEvidenceReview.mock.calls[2][3];
+    // Invariant: CHANGED payload generates NEW key
+    expect(thirdCallKey).not.toBe(firstCallKey);
   });
 
   it('review POST success refreshes backend state (evidence and reviews)', async () => {

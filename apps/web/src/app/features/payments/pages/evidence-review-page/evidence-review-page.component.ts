@@ -261,7 +261,6 @@ export class EvidenceReviewPageComponent implements OnInit {
 
   // Idempotency tracking
   private readonly idempotencyTracker = new IdempotencyTracker();
-  private lastSubmittedPayload: string | null = null;
 
   constructor() {
     // Discard all secure URLs and session state upon component destruction
@@ -503,7 +502,7 @@ export class EvidenceReviewPageComponent implements OnInit {
     return `${field.ocr_confidence}%`;
   }
 
-  async submitReview(isRetry: boolean = false): Promise<void> {
+  async submitReview(): Promise<void> {
     if (!this.connectivity.isOnline()) {
       this.message.warning(REVIEW_COPIES.OFFLINE_BLOCK_COPY);
       return;
@@ -541,14 +540,10 @@ export class EvidenceReviewPageComponent implements OnInit {
 
     const payloadFingerprint = JSON.stringify(requestPayload);
 
-    // Idempotency: reuse key on retry with identical payload; refresh if modified
-    let idempotencyKey: string;
-    if (isRetry && this.lastSubmittedPayload === payloadFingerprint) {
-      idempotencyKey = this.idempotencyTracker.getKeyForRetry();
-    } else {
-      idempotencyKey = this.idempotencyTracker.refreshKey();
-      this.lastSubmittedPayload = payloadFingerprint;
-    }
+    // Idempotency: automatic payload-aware key tracking (ADR-005)
+    // Same logical payload + unconfirmed mutation => reuses Idempotency-Key
+    // Changed payload or new mutation => generates fresh Idempotency-Key
+    const idempotencyKey = this.idempotencyTracker.getKeyForPayload(payloadFingerprint);
 
     // ============================================================
     // PHASE A: Mutation (POST review)
@@ -564,7 +559,6 @@ export class EvidenceReviewPageComponent implements OnInit {
       // Mutation completed on server. Record local success immediately.
       this.reviewMutationSucceeded.set(true);
       this.idempotencyTracker.reset();
-      this.lastSubmittedPayload = null;
 
       this.message.success(REVIEW_COPIES.REVIEW_SAVED);
       this.isSuccessNoticeVisible.set(true);

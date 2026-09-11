@@ -26,6 +26,7 @@ export function generateIdempotencyKey(): string {
  */
 export class IdempotencyTracker {
   private currentKey: string | null = null;
+  private lastPayloadFingerprint: string | null = null;
 
   /**
    * Get the current key or generate a new one if not yet established.
@@ -49,10 +50,26 @@ export class IdempotencyTracker {
   }
 
   /**
+   * Tracks command identity by payload fingerprint.
+   * If a pending or unconfirmed command with the identical payload fingerprint exists,
+   * reuses the existing Idempotency-Key.
+   * If the payload changes or no key is established, generates a fresh Idempotency-Key.
+   */
+  getKeyForPayload(payloadFingerprint: string): string {
+    if (this.currentKey && this.lastPayloadFingerprint === payloadFingerprint) {
+      return this.currentKey;
+    }
+    this.currentKey = generateIdempotencyKey();
+    this.lastPayloadFingerprint = payloadFingerprint;
+    return this.currentKey;
+  }
+
+  /**
    * Refresh and generate a brand-new key for an intentional new action.
    */
   refreshKey(): string {
     this.currentKey = generateIdempotencyKey();
+    this.lastPayloadFingerprint = null;
     return this.currentKey;
   }
 
@@ -61,5 +78,6 @@ export class IdempotencyTracker {
    */
   reset(): void {
     this.currentKey = null;
+    this.lastPayloadFingerprint = null;
   }
 }
