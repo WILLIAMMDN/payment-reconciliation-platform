@@ -18,6 +18,7 @@ import {
   CheckOutline,
   InfoCircleOutline,
   UnlockOutline,
+  WarningOutline,
 } from '@ant-design/icons-angular/icons';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { of } from 'rxjs';
@@ -59,6 +60,7 @@ describe('CashPageComponent', () => {
           CheckOutline,
           InfoCircleOutline,
           UnlockOutline,
+          WarningOutline,
         ]),
         { provide: CashRepository, useClass: InMemoryCashRepository },
         {
@@ -228,6 +230,48 @@ describe('CashPageComponent', () => {
     expect(latest.reverses_cash_movement_id).toBe(target.id);
     // Target movement is now no longer reversible
     expect(component.isMovementReversible(target)).toBe(false);
+  });
+
+  it('should display provision button when noRegisterAssigned is true and canProvision is true', () => {
+    shiftContext.noRegisterAssigned.set(true);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const btnProvision = el.querySelector('[data-testid="btn-provision-register"]');
+    expect(btnProvision).not.toBeNull();
+    expect(btnProvision?.textContent).toContain('Configurar sede y caja operativa');
+
+    const initSpy = vi.spyOn(shiftContext, 'initShiftForBusiness').mockReturnValue(of(null));
+    component.provisionBranchAndRegister();
+    expect(initSpy).toHaveBeenCalledWith(true);
+  });
+
+  it('should render mobile movements flat list with reversible actions and neutral reversal copy', async () => {
+    await cashRepo.createMovement('CASH_IN', '100.00', 'Aporte inicial');
+    const target = component.movements()[0];
+    component.openReversalForm(target);
+    component.reversalReason.set('Error en monto');
+    await component.submitReversal(false);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const mobileList = el.querySelector('[data-testid="mobile-movements-list"]');
+    expect(mobileList).not.toBeNull();
+
+    const rows = mobileList?.querySelectorAll('.mobile-movement-row');
+    expect(rows?.length).toBeGreaterThan(0);
+
+    const rowsArray = Array.from(rows || []);
+    const originalRow = rowsArray.find((r) => r.textContent?.includes('Aporte inicial'));
+    const reversalRow = rowsArray.find((r) => r.textContent?.includes('Revierte un movimiento anterior'));
+
+    expect(originalRow).toBeDefined();
+    expect(reversalRow).toBeDefined();
+
+    // Ensure neutral copy without technical UUID slice
+    expect(reversalRow?.textContent).toContain('Revierte un movimiento anterior');
+    expect(reversalRow?.textContent).not.toContain(target.id.slice(0, 8));
+    expect(reversalRow?.textContent).not.toContain('#');
   });
 });
 

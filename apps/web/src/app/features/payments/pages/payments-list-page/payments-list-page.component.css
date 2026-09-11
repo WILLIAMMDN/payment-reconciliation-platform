@@ -417,6 +417,8 @@
 
   .mobile-cards-list {
     display: flex;
+    margin: 0 calc(var(--recon-space-2) * -1);
+    padding: 0 var(--recon-space-2);
   }
 
   .payments-page-container {
@@ -469,8 +471,10 @@
     grid-column: 1 / -1;
   }
 
-  .mobile-cards-list {
-    margin: 0 calc(var(--recon-space-2) * -1);
-    padding: 0 var(--recon-space-2);
+  .mobile-card-action,
+  .btn-mobile-ocr {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
   }
 }

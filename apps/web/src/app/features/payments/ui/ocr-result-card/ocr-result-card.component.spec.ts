@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { provideRouter, Router } from '@angular/router';
 import { provideNzIcons } from 'ng-zorro-antd/icon';
 import {
+  CameraOutline,
   CheckOutline,
   ClockCircleOutline,
   CloseCircleOutline,
@@ -111,6 +112,7 @@ describe('OcrResultCardComponent', () => {
       providers: [
         provideRouter([]),
         provideNzIcons([
+          CameraOutline,
           CheckOutline,
           ClockCircleOutline,
           CloseCircleOutline,
@@ -151,6 +153,9 @@ describe('OcrResultCardComponent', () => {
     fixture.detectChanges();
     await vi.advanceTimersByTimeAsync(0);
     expect(component).toBeTruthy();
+    expect(component.cardState()).toBe('no-evidence');
+    expect(component.isPollingActive()).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('Sin comprobante adjunto');
   });
 
   it('UPLOADED -> starts polling and displays "Comprobante recibido"', async () => {

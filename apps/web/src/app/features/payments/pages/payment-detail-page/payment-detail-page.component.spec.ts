@@ -16,6 +16,10 @@ import {
   MobileOutline,
   BankOutline,
   FileSearchOutline,
+  CameraOutline,
+  UploadOutline,
+  CheckCircleOutline,
+  CloseCircleOutline,
 } from '@ant-design/icons-angular/icons';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
@@ -35,6 +39,9 @@ describe('PaymentDetailPageComponent', () => {
     getPaymentById: ReturnType<typeof vi.fn>;
     listDuplicateCandidates: ReturnType<typeof vi.fn>;
     listEvidence: ReturnType<typeof vi.fn>;
+    requestUploadIntent: ReturnType<typeof vi.fn>;
+    uploadToPresignedUrl: ReturnType<typeof vi.fn>;
+    finalizeEvidence: ReturnType<typeof vi.fn>;
   };
   let businessContextMock: {
     hasPermission: ReturnType<typeof vi.fn>;
@@ -96,6 +103,26 @@ describe('PaymentDetailPageComponent', () => {
       getPaymentById: vi.fn().mockResolvedValue(mockPayment),
       listDuplicateCandidates: vi.fn().mockResolvedValue([mockCandidate]),
       listEvidence: vi.fn().mockResolvedValue([mockEvidence]),
+      requestUploadIntent: vi.fn().mockResolvedValue({
+        storage_key: 'uploads/new-evi.jpg',
+        upload_url: 'https://storage.local/upload',
+        expires_at: '2026-09-09T15:00:00Z',
+      }),
+      uploadToPresignedUrl: vi.fn().mockResolvedValue(undefined),
+      finalizeEvidence: vi.fn().mockResolvedValue({
+        id: 'evi-2',
+        business_id: 'biz-1',
+        payment_id: 'pay-uuid-777',
+        storage_key: 'uploads/new-evi.jpg',
+        sha256: 'xyz987',
+        mime_type: 'image/jpeg',
+        size_bytes: 18,
+        evidence_type: 'PAYMENT_RECEIPT',
+        capture_source: 'CAMERA',
+        captured_at: '2026-09-09T14:35:00Z',
+        status: 'UPLOADED',
+        created_at: '2026-09-09T14:35:00Z',
+      }),
     };
 
     businessContextMock = {
@@ -120,6 +147,10 @@ describe('PaymentDetailPageComponent', () => {
           MobileOutline,
           BankOutline,
           FileSearchOutline,
+          CameraOutline,
+          UploadOutline,
+          CheckCircleOutline,
+          CloseCircleOutline,
         ]),
         {
           provide: ActivatedRoute,
@@ -244,5 +275,163 @@ describe('PaymentDetailPageComponent', () => {
     expect(el.textContent).not.toContain('pay-uuid-777');
     expect(el.textContent).not.toContain('shift-uuid-888');
     expect(el.textContent).not.toContain('user-uuid-999');
+  });
+
+  it('displays "Sin comprobante adjunto" and separate camera/file CTAs when digital payment has no evidence', async () => {
+    paymentsRepoMock.listEvidence.mockResolvedValue([]);
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const noEvidenceCard = el.querySelector('[data-testid="no-evidence-capture-box"]');
+    expect(noEvidenceCard).toBeTruthy();
+    expect(noEvidenceCard?.textContent).toContain('Sin comprobante adjunto');
+
+    const btnCamera = el.querySelector('[data-testid="btn-detail-camera"]');
+    expect(btnCamera).toBeTruthy();
+    expect(btnCamera?.textContent).toContain('Tomar foto');
+
+    const btnFile = el.querySelector('[data-testid="btn-detail-file"]');
+    expect(btnFile).toBeTruthy();
+    expect(btnFile?.textContent).toContain('Subir imagen');
+  });
+
+  it('uploads evidence cleanly with 3-stage pipeline (hash -> upload -> finalize)', async () => {
+    paymentsRepoMock.listEvidence.mockResolvedValue([]);
+
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const file = new File(['test-image-content'], 'voucher.jpg', { type: 'image/jpeg' });
+    await component.processEvidenceUpload(file, 'CAMERA');
+
+    expect(paymentsRepoMock.requestUploadIntent).toHaveBeenCalledWith(
+      'pay-uuid-777',
+      'image/jpeg',
+      file.size,
+      'CAMERA'
+    );
+    expect(paymentsRepoMock.uploadToPresignedUrl).toHaveBeenCalled();
+    expect(paymentsRepoMock.finalizeEvidence).toHaveBeenCalledWith(
+      'pay-uuid-777',
+      expect.objectContaining({
+        evidence_type: 'PAYMENT_RECEIPT',
+        capture_source: 'CAMERA',
+      }),
+      expect.any(String)
+    );
+    expect(component.uploadState()).toBe('uploaded');
+  });
+
+  it('rejects unsupported file formats without calling backend upload API', async () => {
+    const file = new File(['pdf-content'], 'receipt.pdf', { type: 'application/pdf' });
+    await component.processEvidenceUpload(file, 'FILE');
+
+    expect(component.uploadState()).toBe('error');
+    expect(component.uploadErrorMessage()).toContain('Formato no permitido');
+    expect(paymentsRepoMock.requestUploadIntent).not.toHaveBeenCalled();
+  });
+
+  it('normalizes image/jpg to image/jpeg when uploading', async () => {
+    paymentsRepoMock.listEvidence.mockResolvedValue([]);
+    const file = new File(['image-content'], 'voucher.jpg', { type: 'image/jpg' });
+    await component.processEvidenceUpload(file, 'CAMERA');
+
+    expect(paymentsRepoMock.requestUploadIntent).toHaveBeenCalledWith(
+      'pay-uuid-777',
+      'image/jpeg',
+      file.size,
+      'CAMERA'
+    );
+    expect(component.uploadState()).toBe('uploaded');
+  });
+
+  it('idempotent retry: when finalize fails, retry uses the EXACT SAME payload and key without a second upload intent or PUT', async () => {
+    paymentsRepoMock.listEvidence.mockResolvedValue([]);
+    paymentsRepoMock.finalizeEvidence.mockRejectedValueOnce(new Error('Network timeout on finalize'));
+
+    const file = new File(['test-image-content'], 'voucher.jpg', { type: 'image/jpeg' });
+    await component.processEvidenceUpload(file, 'CAMERA');
+
+    expect(component.uploadState()).toBe('error');
+    expect(paymentsRepoMock.requestUploadIntent).toHaveBeenCalledTimes(1);
+    expect(paymentsRepoMock.uploadToPresignedUrl).toHaveBeenCalledTimes(1);
+    expect(paymentsRepoMock.finalizeEvidence).toHaveBeenCalledTimes(1);
+
+    const firstCallArgs = paymentsRepoMock.finalizeEvidence.mock.calls[0];
+    const initialPaymentId = firstCallArgs[0];
+    const initialPayload = firstCallArgs[1];
+    const initialIdempotencyKey = firstCallArgs[2];
+
+    // Clear call counts for subsequent verification
+    paymentsRepoMock.requestUploadIntent.mockClear();
+    paymentsRepoMock.uploadToPresignedUrl.mockClear();
+    paymentsRepoMock.finalizeEvidence.mockClear();
+    paymentsRepoMock.finalizeEvidence.mockResolvedValueOnce(mockEvidence);
+
+    // Trigger retry
+    await component.retryUpload();
+
+    // Verify NO second upload intent or PUT was executed
+    expect(paymentsRepoMock.requestUploadIntent).not.toHaveBeenCalled();
+    expect(paymentsRepoMock.uploadToPresignedUrl).not.toHaveBeenCalled();
+
+    // Verify finalizeEvidence was called with the SAME paymentId, SAME payload, and SAME key
+    expect(paymentsRepoMock.finalizeEvidence).toHaveBeenCalledTimes(1);
+    expect(paymentsRepoMock.finalizeEvidence).toHaveBeenCalledWith(
+      initialPaymentId,
+      initialPayload,
+      initialIdempotencyKey
+    );
+    expect(component.uploadState()).toBe('uploaded');
+  });
+
+  it('when PUT fails before finalize, retry requests a fresh upload intent', async () => {
+    paymentsRepoMock.listEvidence.mockResolvedValue([]);
+    paymentsRepoMock.uploadToPresignedUrl.mockRejectedValueOnce(new Error('S3 upload network error'));
+
+    const file = new File(['test-image-content'], 'voucher.jpg', { type: 'image/jpeg' });
+    await component.processEvidenceUpload(file, 'FILE');
+
+    expect(component.uploadState()).toBe('error');
+    expect(paymentsRepoMock.requestUploadIntent).toHaveBeenCalledTimes(1);
+    expect(paymentsRepoMock.uploadToPresignedUrl).toHaveBeenCalledTimes(1);
+    expect(paymentsRepoMock.finalizeEvidence).not.toHaveBeenCalled();
+
+    // Setup success for retry
+    paymentsRepoMock.requestUploadIntent.mockClear();
+    paymentsRepoMock.uploadToPresignedUrl.mockClear();
+    paymentsRepoMock.uploadToPresignedUrl.mockResolvedValueOnce(undefined);
+    paymentsRepoMock.finalizeEvidence.mockResolvedValueOnce(mockEvidence);
+
+    await component.retryUpload();
+
+    // A fresh upload intent was requested
+    expect(paymentsRepoMock.requestUploadIntent).toHaveBeenCalledTimes(1);
+    expect(paymentsRepoMock.uploadToPresignedUrl).toHaveBeenCalledTimes(1);
+    expect(paymentsRepoMock.finalizeEvidence).toHaveBeenCalledTimes(1);
+    expect(component.uploadState()).toBe('uploaded');
+  });
+
+  it('hidden inputs have explicit accept="image/jpeg,image/png,image/webp" and camera has capture="environment"', async () => {
+    paymentsRepoMock.listEvidence.mockResolvedValue([]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const cameraInput = el.querySelector<HTMLInputElement>('[data-testid="detail-camera-input"]');
+    const fileInput = el.querySelector<HTMLInputElement>('[data-testid="detail-file-input"]');
+
+    expect(cameraInput).toBeTruthy();
+    expect(cameraInput?.getAttribute('accept')).toBe('image/jpeg,image/png,image/webp');
+    expect(cameraInput?.getAttribute('capture')).toBe('environment');
+
+    expect(fileInput).toBeTruthy();
+    expect(fileInput?.getAttribute('accept')).toBe('image/jpeg,image/png,image/webp');
+    expect(fileInput?.getAttribute('capture')).toBeNull();
   });
 });

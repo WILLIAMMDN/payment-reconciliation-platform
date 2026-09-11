@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { DatePipe, SlicePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NzIconDirective } from 'ng-zorro-antd/icon';
 import { NzTableModule } from 'ng-zorro-antd/table';
@@ -32,7 +32,6 @@ import { firstValueFrom } from 'rxjs';
   imports: [
     RouterLink,
     DatePipe,
-    SlicePipe,
     FormsModule,
     NzIconDirective,
     NzTableModule,
@@ -107,6 +106,9 @@ export class CashPageComponent {
     return this.config.devContext.role !== 'WORKER';
   });
 
+  // Provisioning state
+  readonly isProvisioning = signal<boolean>(false);
+
   // Open shift modal state
   readonly showOpenShiftModal = signal<boolean>(false);
   readonly openingCashInput = signal<string>('');
@@ -162,6 +164,25 @@ export class CashPageComponent {
           this.cashRepo.loadCashClose(shift.id).subscribe();
         }
       }
+    });
+  }
+
+  provisionBranchAndRegister(): void {
+    if (!this.canProvision() || this.isProvisioning()) return;
+    this.isProvisioning.set(true);
+    this.shiftContext.initShiftForBusiness(true).subscribe({
+      next: (shift) => {
+        this.isProvisioning.set(false);
+        if (shift && shift.status === 'OPEN') {
+          this.cashRepo.loadCashPosition(shift.id).subscribe();
+        }
+        this.message.success('Sede y caja operativa inicializadas.');
+      },
+      error: (err: unknown) => {
+        this.isProvisioning.set(false);
+        const msg = getApiErrorMessage(err, 'Error al configurar la sede y caja.');
+        this.message.error(msg);
+      },
     });
   }
 

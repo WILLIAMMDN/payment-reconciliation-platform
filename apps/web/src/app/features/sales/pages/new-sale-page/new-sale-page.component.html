@@ -247,7 +247,7 @@
                 data-testid="btn-file"
               >
                 <span nz-icon nzType="upload" class="action-btn-icon" aria-hidden="true"></span>
-                <span class="action-btn-text">Elegir archivo</span>
+                <span class="action-btn-text">Subir imagen</span>
                 <span class="action-btn-sub">Galería o explorador de archivos</span>
               </button>
             </div>
@@ -408,6 +408,7 @@
             <input
               id="sale-amount"
               type="text"
+              inputmode="decimal"
               [ngModel]="amountInput()"
               (ngModelChange)="amountInput.set($event)"
               name="amount"
@@ -569,6 +570,7 @@
               <input
                 id="open-cash-amount-sale"
                 type="text"
+                inputmode="decimal"
                 class="modal-input"
                 [ngModel]="openingCashInput()"
                 (ngModelChange)="openingCashInput.set($event)"

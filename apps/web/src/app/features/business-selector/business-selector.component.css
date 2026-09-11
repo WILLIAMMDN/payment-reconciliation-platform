@@ -257,3 +257,16 @@
   color: #94a3b8;
   cursor: not-allowed;
 }
+
+@media (max-width: 480px) {
+  .business-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--recon-space-1-5, 10px);
+  }
+
+  .btn-select-business {
+    width: 100%;
+    min-height: 48px;
+  }
+}
