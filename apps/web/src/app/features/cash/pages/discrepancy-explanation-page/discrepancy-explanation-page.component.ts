@@ -51,6 +51,7 @@ export class DiscrepancyExplanationPageComponent implements OnInit {
   readonly isSubmitting = this.store.isSubmitting;
   readonly submitError = this.store.submitError;
   readonly loadError = this.store.loadError;
+  readonly anomaliesError = this.store.anomaliesError;
   readonly errorCode = this.store.errorCode;
   readonly hasCompletedRun = this.store.hasCompletedRun;
   readonly totalAnomaliesCount = this.store.totalAnomaliesCount;
@@ -59,6 +60,9 @@ export class DiscrepancyExplanationPageComponent implements OnInit {
 
   // Safe summary copy (strictly non-causal)
   readonly summaryCopy = computed(() => {
+    if (this.anomaliesState() === 'error') {
+      return 'No pudimos cargar las situaciones detectadas.';
+    }
     const count = this.totalAnomaliesCount();
     if (count === 0) {
       return 'Sin situaciones pendientes en este análisis.';
@@ -106,7 +110,7 @@ export class DiscrepancyExplanationPageComponent implements OnInit {
     await this.store.loadSnapshot(id);
   }
 
-  async runAnalysis(isRetry: boolean = false): Promise<void> {
+  async runAnalysis(): Promise<void> {
     const id = this.shiftId();
     if (!id) return;
 
@@ -116,7 +120,7 @@ export class DiscrepancyExplanationPageComponent implements OnInit {
     }
 
     try {
-      await this.store.executeReconciliation(id, isRetry);
+      await this.store.executeReconciliation(id);
       this.message.success('Análisis de operaciones completado.');
     } catch {
       // Error message is set in store.submitError()
@@ -127,6 +131,13 @@ export class DiscrepancyExplanationPageComponent implements OnInit {
     const id = this.shiftId();
     if (id) {
       void this.store.loadSnapshot(id);
+    }
+  }
+
+  async retryAnomaliesLoad(): Promise<void> {
+    const id = this.shiftId();
+    if (id) {
+      await this.store.loadAnomalies(id);
     }
   }
 }

@@ -144,4 +144,43 @@ describe('ReconciliationAnomalyCardComponent', () => {
     expect(paymentsLink).toBeTruthy();
     expect(paymentsLink?.textContent).toContain('Ver pagos');
   });
+
+  // Test K in component: real backend PAYMENT_AMOUNT_MISMATCH shape
+  it('renders real backend PAYMENT_AMOUNT_MISMATCH with Total de la venta and Total asignado', () => {
+    const anomaly: ReconciliationAnomalyRead = {
+      id: 'anom-backend-mismatch',
+      type: 'PAYMENT_AMOUNT_MISMATCH',
+      status: 'OPEN',
+      sale_id: 'sale-uuid-99',
+      payment_id: null,
+      related_payment_id: null,
+      expected_amount: '120.0000',
+      observed_amount: '100.0000',
+      currency: 'PEN',
+      details: {
+        reason_code: 'ALLOCATED_TOTAL_DIFFERS',
+      },
+      created_at: '2026-09-10T20:00:01Z',
+    };
+
+    fixture.componentRef.setInput('anomaly', anomaly);
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.anomaly-title')?.textContent).toContain('Diferencia en el monto de la venta');
+    expect(compiled.querySelector('.anomaly-explanation')?.textContent).toContain(
+      'El total asignado a la venta no coincide con el total de la venta.'
+    );
+    expect(compiled.textContent).toContain('Total de la venta');
+    expect(compiled.textContent).toContain('Total asignado');
+    expect(compiled.textContent).not.toContain('Comprobante revisado');
+
+    // Navigation link to /sales
+    const salesLink = compiled.querySelector('a[href="/sales"]');
+    expect(salesLink).toBeTruthy();
+    expect(salesLink?.textContent).toContain('Ver ventas');
+
+    // No evidence review link
+    expect(compiled.querySelector('a[aria-label="Revisar comprobante digital asociado"]')).toBeNull();
+  });
 });

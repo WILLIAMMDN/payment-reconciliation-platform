@@ -246,7 +246,8 @@ describe('DiscrepancyExplanationPageComponent', () => {
     expect(cards.length).toBe(2);
   });
 
-  it('displays empty state when run has 0 anomalies without claiming bank confirmation', async () => {
+  // Test H: anomalies GET success [] => only then show "Sin situaciones pendientes"
+  it('displays empty state ONLY when anomalies GET succeeds with [] (Test H)', async () => {
     const zeroRun: ReconciliationRunRead = {
       ...mockRun,
       summary: {
@@ -285,6 +286,41 @@ describe('DiscrepancyExplanationPageComponent', () => {
     expect(compiled.textContent).not.toContain('Todo el dinero está confirmado');
   });
 
+  // When GET anomalies fails: must NEVER show zero-anomalies empty state
+  it('renders explicit error state when GET anomalies fails after run exists and allows retry without POST', async () => {
+    mockApi.getLatestReconciliation.mockReturnValue(of(mockRun));
+    mockApi.getShiftAnomalies.mockReturnValueOnce(throwError(() => new Error('GET anomalies 500')));
+
+    fixture = TestBed.createComponent(DiscrepancyExplanationPageComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    // Must NOT show zero anomalies success card!
+    expect(compiled.querySelector('[data-testid="zero-anomalies-state"]')).toBeNull();
+
+    // Must show explicit anomalies error state
+    const errorState = compiled.querySelector('[data-testid="anomalies-error-state"]');
+    expect(errorState).toBeTruthy();
+    expect(errorState?.textContent).toContain('No pudimos cargar las situaciones detectadas');
+
+    // Clicking retry button calls GET only (retryAnomaliesLoad)
+    mockApi.getShiftAnomalies.mockReturnValueOnce(of(mockAnomaliesResponse));
+    const retryBtn = compiled.querySelector('[data-testid="btn-retry-anomalies"]') as HTMLButtonElement;
+    expect(retryBtn).toBeTruthy();
+
+    retryBtn.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(mockApi.runReconciliation).not.toHaveBeenCalled();
+    expect(mockApi.getShiftAnomalies).toHaveBeenCalledTimes(2);
+    expect(compiled.querySelectorAll('app-reconciliation-anomaly-card').length).toBe(2);
+  });
+
   it('shows cash close difference without asserting causal equality', async () => {
     mockApi.getLatestReconciliation.mockReturnValue(of(mockRun));
     mockApi.getShiftAnomalies.mockReturnValue(of(mockAnomaliesResponse));
@@ -315,7 +351,7 @@ describe('DiscrepancyExplanationPageComponent', () => {
     expect(compiled.textContent).toContain('Análisis realizado:');
   });
 
-  it('preserves same Idempotency-Key on retry after network failure', async () => {
+  it('preserves same Idempotency-Key on automatic retry after network failure', async () => {
     mockApi.getLatestReconciliation.mockReturnValue(
       throwError(() => ({
         status: 404,
@@ -330,17 +366,17 @@ describe('DiscrepancyExplanationPageComponent', () => {
     await fixture.whenStable();
 
     // First attempt fails
-    await component.runAnalysis(false);
+    await component.runAnalysis();
     fixture.detectChanges();
 
     const firstKey = store.getIdempotencyKeyForTest();
     expect(firstKey).toBeTruthy();
 
-    // Retry uses same key
+    // Normal retry without caller flag reuses same key automatically
     mockApi.runReconciliation.mockReturnValueOnce(of(mockRun));
     mockApi.getShiftAnomalies.mockReturnValue(of(mockAnomaliesResponse));
 
-    await component.runAnalysis(true);
+    await component.runAnalysis();
     fixture.detectChanges();
 
     expect(mockApi.runReconciliation).toHaveBeenLastCalledWith(shiftId, firstKey);

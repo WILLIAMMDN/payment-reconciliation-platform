@@ -172,25 +172,49 @@ describe('ReconciliationStore', () => {
     expect(store.getIdempotencyKeyForTest()).toBeNull(); // Cleared on success
   });
 
-  it('preserves same Idempotency-Key on failed logical retry', async () => {
-    const networkError = new Error('Network timeout');
-    mockApi.runReconciliation.mockReturnValue(throwError(() => networkError));
+  // Test A: POST timeout, user retries normal submit => SAME Idempotency-Key
+  it('preserves same Idempotency-Key on retry of failed command without caller flag (Test A)', async () => {
+    mockApi.runReconciliation.mockReturnValueOnce(throwError(() => new Error('Connection timeout')));
 
     await expect(store.executeReconciliation(shiftId)).rejects.toThrow();
 
-    const firstKey = store.getIdempotencyKeyForTest();
-    expect(firstKey).toBeTruthy();
+    const firstCallKey = mockApi.runReconciliation.mock.calls[0][1];
+    expect(firstCallKey).toBeTruthy();
+    expect(store.getIdempotencyKeyForTest()).toBe(firstCallKey);
 
-    // Retry with isRetry = true: must use SAME key
-    mockApi.runReconciliation.mockReturnValue(of(mockRun));
+    // Normal submit (no isRetry parameter!)
+    mockApi.runReconciliation.mockReturnValueOnce(of(mockRun));
     mockApi.getShiftAnomalies.mockReturnValue(of(mockAnomalies));
 
-    await store.executeReconciliation(shiftId, true);
+    await store.executeReconciliation(shiftId);
 
-    expect(mockApi.runReconciliation).toHaveBeenLastCalledWith(shiftId, firstKey);
+    const secondCallKey = mockApi.runReconciliation.mock.calls[1][1];
+    expect(secondCallKey).toBe(firstCallKey);
   });
 
-  it('generates a new key on rerun (Analizar nuevamente)', async () => {
+  // Test B: failed command Shift A, new Shift B => NEW key
+  it('binds command identity to shiftId and generates new key when switching shifts (Test B)', async () => {
+    const shiftA = 'shift-aaa';
+    const shiftB = 'shift-bbb';
+
+    mockApi.runReconciliation.mockReturnValueOnce(throwError(() => new Error('Timeout on shift A')));
+    await expect(store.executeReconciliation(shiftA)).rejects.toThrow();
+
+    const keyA = mockApi.runReconciliation.mock.calls[0][1];
+
+    // Switch to Shift B
+    const runB: ReconciliationRunRead = { ...mockRun, id: 'run-b', shift_id: shiftB };
+    mockApi.runReconciliation.mockReturnValueOnce(of(runB));
+    mockApi.getShiftAnomalies.mockReturnValueOnce(of({ ...mockAnomalies, shift_id: shiftB, reconciliation_run_id: 'run-b' }));
+
+    await store.executeReconciliation(shiftB);
+
+    const keyB = mockApi.runReconciliation.mock.calls[1][1];
+    expect(keyB).not.toBe(keyA);
+  });
+
+  // Test C: known successful run, "Analizar nuevamente" => NEW key
+  it('generates a new key on rerun after known successful run (Test C)', async () => {
     mockApi.runReconciliation.mockReturnValue(of(mockRun));
     mockApi.getShiftAnomalies.mockReturnValue(of(mockAnomalies));
 
@@ -199,10 +223,129 @@ describe('ReconciliationStore', () => {
     const firstCallKey = mockApi.runReconciliation.mock.calls[0][1];
 
     // Rerun (new command)
-    await store.executeReconciliation(shiftId, false);
+    await store.executeReconciliation(shiftId);
     const secondCallKey = mockApi.runReconciliation.mock.calls[1][1];
 
     expect(firstCallKey).not.toBe(secondCallKey);
+  });
+
+  // Test D: POST 201 succeeds, GET anomalies fails => reconciliation remains known successful, NO second POST
+  it('keeps reconciliation run as successful when GET anomalies fails after POST 201 (Test D)', async () => {
+    mockApi.runReconciliation.mockReturnValueOnce(of(mockRun));
+    mockApi.getShiftAnomalies.mockReturnValueOnce(throwError(() => new Error('GET anomalies network error')));
+
+    const run = await store.executeReconciliation(shiftId);
+
+    expect(run).toEqual(mockRun);
+    expect(store.hasCompletedRun()).toBe(true);
+    expect(store.latestRun()).toEqual(mockRun);
+    expect(store.runState()).toBe('success');
+    expect(store.anomaliesState()).toBe('error');
+    expect(store.anomalies()).toEqual([]);
+    expect(store.anomaliesError()).toContain('no pudimos cargar los resultados');
+    expect(store.submitError()).toBeNull();
+    expect(mockApi.runReconciliation).toHaveBeenCalledTimes(1);
+  });
+
+  // Test E: retry anomalies load => GET only => no runReconciliation call
+  it('retries anomalies load with GET only without re-running POST (Test E)', async () => {
+    mockApi.runReconciliation.mockReturnValueOnce(of(mockRun));
+    mockApi.getShiftAnomalies.mockReturnValueOnce(throwError(() => new Error('GET error')));
+
+    await store.executeReconciliation(shiftId);
+    expect(mockApi.runReconciliation).toHaveBeenCalledTimes(1);
+
+    // Retry loadAnomalies (GET only)
+    mockApi.getShiftAnomalies.mockReturnValueOnce(of(mockAnomalies));
+    await store.loadAnomalies(shiftId);
+
+    expect(store.anomaliesState()).toBe('success');
+    expect(store.anomalies().length).toBe(1);
+    expect(mockApi.runReconciliation).toHaveBeenCalledTimes(1); // Still 1 call!
+  });
+
+  // Test F: previous anomalies exist, new run POST succeeds, GET anomalies fails => previous anomalies NOT shown
+  it('clears previous anomalies and does not show them under new run if GET fails (Test F)', async () => {
+    // Run 1 succeeds with anomalies
+    mockApi.runReconciliation.mockReturnValueOnce(of(mockRun));
+    mockApi.getShiftAnomalies.mockReturnValueOnce(of(mockAnomalies));
+    await store.executeReconciliation(shiftId);
+    expect(store.anomalies().length).toBe(1);
+
+    // Run 2: POST succeeds, but GET anomalies fails
+    const run2: ReconciliationRunRead = { ...mockRun, id: 'run-2' };
+    mockApi.runReconciliation.mockReturnValueOnce(of(run2));
+    mockApi.getShiftAnomalies.mockReturnValueOnce(throwError(() => new Error('GET failed for run 2')));
+
+    await store.executeReconciliation(shiftId);
+
+    expect(store.latestRun()?.id).toBe('run-2');
+    expect(store.anomalies()).toEqual([]); // Must NOT show run 1 anomalies!
+    expect(store.anomaliesState()).toBe('error');
+  });
+
+  // Test G: GET anomalies returns reconciliation_run_id != latestRun.id => response rejected
+  it('rejects anomalies whose reconciliation_run_id does not match latestRun.id (Test G)', async () => {
+    mockApi.getLatestReconciliation.mockReturnValue(of(mockRun)); // mockRun.id === 'run-1'
+    mockApi.getShiftAnomalies.mockReturnValue(
+      of({
+        ...mockAnomalies,
+        reconciliation_run_id: 'mismatched-run-id-999',
+      })
+    );
+
+    await store.loadLatestReconciliation(shiftId);
+    await store.loadAnomalies(shiftId);
+
+    expect(store.anomaliesState()).toBe('error');
+    expect(store.anomalies()).toEqual([]);
+    expect(store.anomaliesError()).toContain('no corresponden al análisis actual');
+  });
+
+  // Test I: Business A delayed response, reset / business switch, response resolves => state remains cleared
+  it('ignores delayed response from Business A if store was reset (Test I)', async () => {
+    const { Subject } = await import('rxjs');
+    const delayed$ = new Subject<ReconciliationRunRead>();
+    mockApi.getLatestReconciliation.mockReturnValue(delayed$);
+
+    void store.loadLatestReconciliation(shiftId);
+
+    // Simulate business switch / tenant reset
+    store.reset();
+
+    // Delayed response from Business A resolves
+    delayed$.next(mockRun);
+    delayed$.complete();
+
+    expect(store.latestRun()).toBeNull();
+    expect(store.anomalies()).toEqual([]);
+    expect(store.runState()).toBe('idle');
+  });
+
+  // Test J: Shift A response arrives after Shift B request => Shift A ignored
+  it('ignores Shift A response arriving after Shift B request was issued (Test J)', async () => {
+    const { Subject } = await import('rxjs');
+    const shiftA = 'shift-aaa';
+    const shiftB = 'shift-bbb';
+
+    const delayedA$ = new Subject<ReconciliationRunRead>();
+    const runB: ReconciliationRunRead = { ...mockRun, id: 'run-b', shift_id: shiftB };
+
+    mockApi.getLatestReconciliation.mockImplementation((id: string) => {
+      if (id === shiftA) return delayedA$;
+      return of(runB);
+    });
+
+    void store.loadLatestReconciliation(shiftA);
+    await store.loadLatestReconciliation(shiftB);
+
+    expect(store.latestRun()?.shift_id).toBe(shiftB);
+
+    // Old Shift A resolves late
+    delayedA$.next({ ...mockRun, id: 'run-a', shift_id: shiftA });
+    delayedA$.complete();
+
+    expect(store.latestRun()?.shift_id).toBe(shiftB);
   });
 
   it('blocks POST execution when offline and does not call API', async () => {

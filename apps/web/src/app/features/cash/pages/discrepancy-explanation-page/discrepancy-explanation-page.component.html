@@ -95,7 +95,7 @@
           <button
             type="button"
             class="btn-retry-action"
-            (click)="runAnalysis(true)"
+            (click)="runAnalysis()"
             [disabled]="isSubmitting() || !isOnline()"
           >
             Reintentar
@@ -108,7 +108,7 @@
           type="button"
           class="btn-analyze-cta"
           [disabled]="isSubmitting() || !isOnline()"
-          (click)="runAnalysis(false)"
+          (click)="runAnalysis()"
           data-testid="btn-run-reconciliation"
         >
           <span nz-icon [nzType]="isSubmitting() ? 'sync' : 'search'" [nzSpin]="isSubmitting()" aria-hidden="true"></span>
@@ -131,7 +131,7 @@
         <button
           type="button"
           class="btn-retry-action"
-          (click)="runAnalysis(true)"
+          (click)="runAnalysis()"
           [disabled]="isSubmitting() || !isOnline()"
         >
           Reintentar
@@ -172,7 +172,7 @@
           type="button"
           class="btn-rerun"
           [disabled]="isSubmitting() || !isOnline()"
-          (click)="runAnalysis(false)"
+          (click)="runAnalysis()"
           data-testid="btn-rerun-reconciliation"
         >
           <span nz-icon [nzType]="isSubmitting() ? 'sync' : 'reload'" [nzSpin]="isSubmitting()" aria-hidden="true"></span>
@@ -181,9 +181,24 @@
       </div>
     </section>
 
-    <!-- Anomalies List or Empty State -->
+    <!-- Anomalies List or Explicit States -->
     <section class="anomalies-section" aria-label="Lista de situaciones para revisar">
-      @if (anomalies().length === 0) {
+      @if (anomaliesState() === 'loading') {
+        <div class="state-container loading-box" data-testid="anomalies-loading-state">
+          <span nz-icon nzType="sync" nzSpin="true" class="spin-icon" aria-hidden="true"></span>
+          <p class="loading-label">Cargando situaciones detectadas...</p>
+        </div>
+      } @else if (anomaliesState() === 'error') {
+        <div class="state-container error-card" role="alert" data-testid="anomalies-error-state">
+          <span nz-icon nzType="close-circle" class="error-icon" aria-hidden="true"></span>
+          <h3 class="card-title">No pudimos cargar las situaciones detectadas</h3>
+          <p class="card-desc">{{ anomaliesError() ?? 'El análisis se completó, pero no pudimos cargar los resultados.' }}</p>
+          <button type="button" class="btn-cta-primary" (click)="retryAnomaliesLoad()" data-testid="btn-retry-anomalies">
+            <span nz-icon nzType="reload" aria-hidden="true"></span>
+            <span>Volver a cargar resultados</span>
+          </button>
+        </div>
+      } @else if (anomaliesState() === 'success' && anomalies().length === 0) {
         <div class="empty-anomalies-card" data-testid="zero-anomalies-state">
           <span nz-icon nzType="check-circle" class="empty-success-icon" aria-hidden="true"></span>
           <h4 class="empty-success-title">Sin situaciones pendientes en este análisis</h4>
@@ -191,7 +206,7 @@
             No se identificaron inconsistencias o diferencias entre las ventas registradas, pagos y comprobantes analizados en este turno.
           </p>
         </div>
-      } @else {
+      } @else if (anomaliesState() === 'success' && anomalies().length > 0) {
         <div class="anomalies-list">
           @for (anomaly of anomalies(); track anomaly.id) {
             <app-reconciliation-anomaly-card [anomaly]="anomaly"></app-reconciliation-anomaly-card>

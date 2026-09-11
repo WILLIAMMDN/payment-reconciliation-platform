@@ -12,6 +12,11 @@ import { getApiErrorMessage } from '../../../core/errors/api-error-mapper';
 
 export type ReconciliationLoadState = 'idle' | 'loading' | 'success' | 'not-found' | 'error';
 
+interface ActiveShiftCommand {
+  readonly shiftId: string;
+  readonly idempotencyKey: string;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -29,13 +34,17 @@ export class ReconciliationStore {
   readonly isSubmitting = signal<boolean>(false);
   readonly submitError = signal<string | null>(null);
   readonly loadError = signal<string | null>(null);
+  readonly anomaliesError = signal<string | null>(null);
   readonly errorCode = signal<string | null>(null);
 
   // Active shift context tracking
   readonly currentShiftId = signal<string | null>(null);
 
-  // Idempotency tracking: stable key for retry of same logical command
-  private activeIdempotencyKey: string | null = null;
+  // Automatic idempotency tracking bound to shift
+  private activeCommand: ActiveShiftCommand | null = null;
+
+  // Request epoch / generation counter to prevent race conditions & tenant leakage
+  private requestEpoch = 0;
 
   // Computed views
   readonly hasCompletedRun = computed(() => {
@@ -56,14 +65,18 @@ export class ReconciliationStore {
   });
 
   getIdempotencyKeyForTest(): string | null {
-    return this.activeIdempotencyKey;
+    return this.activeCommand?.idempotencyKey ?? null;
   }
 
   /**
    * Resets all in-memory reconciliation state and keys.
    * INVARIANT: Clears cross-tenant data when switching businesses.
+   * Increments request epoch so any in-flight requests from previous business/shift are ignored.
    */
   reset(): void {
+    this.requestEpoch++;
+    this.activeCommand = null;
+    this.currentShiftId.set(null);
     this.runState.set('idle');
     this.anomaliesState.set('idle');
     this.latestRun.set(null);
@@ -71,9 +84,8 @@ export class ReconciliationStore {
     this.isSubmitting.set(false);
     this.submitError.set(null);
     this.loadError.set(null);
+    this.anomaliesError.set(null);
     this.errorCode.set(null);
-    this.currentShiftId.set(null);
-    this.activeIdempotencyKey = null;
   }
 
   /**
@@ -81,6 +93,7 @@ export class ReconciliationStore {
    * Treats 404 reconciliation_not_found as a normal 'not-found' empty state.
    */
   async loadLatestReconciliation(shiftId: string): Promise<void> {
+    const epoch = ++this.requestEpoch;
     this.currentShiftId.set(shiftId);
     this.runState.set('loading');
     this.loadError.set(null);
@@ -88,9 +101,15 @@ export class ReconciliationStore {
 
     try {
       const run = await firstValueFrom(this.api.getLatestReconciliation(shiftId));
+      if (this.requestEpoch !== epoch || this.currentShiftId() !== shiftId) {
+        return;
+      }
       this.latestRun.set(run);
       this.runState.set('success');
     } catch (err: unknown) {
+      if (this.requestEpoch !== epoch || this.currentShiftId() !== shiftId) {
+        return;
+      }
       const httpErr = err as { status?: number; error?: { detail?: string } };
       if (httpErr?.status === 404) {
         const detail = httpErr.error?.detail ?? '';
@@ -122,15 +141,35 @@ export class ReconciliationStore {
   /**
    * Load anomalies for the latest completed reconciliation run.
    * Treats 404 reconciliation_not_found as normal 'not-found'.
+   * INVARIANT: Never mixes anomalies with an outdated or mismatched reconciliation_run_id.
    */
   async loadAnomalies(shiftId: string): Promise<void> {
+    const epoch = ++this.requestEpoch;
+    this.currentShiftId.set(shiftId);
     this.anomaliesState.set('loading');
+    this.anomaliesError.set(null);
 
     try {
       const res = await firstValueFrom(this.api.getShiftAnomalies(shiftId));
+      if (this.requestEpoch !== epoch || this.currentShiftId() !== shiftId) {
+        return;
+      }
+
+      // Verify that anomalies belong to the authoritative current run
+      const currentRun = this.latestRun();
+      if (currentRun && res.reconciliation_run_id !== currentRun.id) {
+        this.anomalies.set([]);
+        this.anomaliesState.set('error');
+        this.anomaliesError.set('Los resultados recibidos no corresponden al análisis actual.');
+        return;
+      }
+
       this.anomalies.set(res.anomalies);
       this.anomaliesState.set('success');
     } catch (err: unknown) {
+      if (this.requestEpoch !== epoch || this.currentShiftId() !== shiftId) {
+        return;
+      }
       const httpErr = err as { status?: number; error?: { detail?: string } };
       if (httpErr?.status === 404) {
         const detail = httpErr.error?.detail ?? '';
@@ -140,7 +179,9 @@ export class ReconciliationStore {
           return;
         }
       }
+      this.anomalies.set([]);
       this.anomaliesState.set('error');
+      this.anomaliesError.set('No pudimos cargar las situaciones detectadas.');
     }
   }
 
@@ -148,7 +189,12 @@ export class ReconciliationStore {
    * Combined loader for shift reconciliation snapshot.
    */
   async loadSnapshot(shiftId: string): Promise<void> {
+    this.currentShiftId.set(shiftId);
     await this.loadLatestReconciliation(shiftId);
+    if (this.currentShiftId() !== shiftId) {
+      return;
+    }
+
     if (this.runState() === 'success') {
       await this.loadAnomalies(shiftId);
     } else if (this.runState() === 'not-found') {
@@ -160,44 +206,77 @@ export class ReconciliationStore {
   /**
    * Run atomic shift reconciliation snapshot.
    * Enforces offline block.
-   * Manages idempotency key:
-   * - Retrying the same failed attempt reuses activeIdempotencyKey.
-   * - A new run or rerun ("Analizar nuevamente") generates a new key.
+   * Automatic Command Identity:
+   * - If an active command for the SAME shift is pending/failed: reuse same Idempotency-Key.
+   * - If shift changes or previous run completed known 201: generate fresh key.
+   * Phase separation:
+   * - Phase A: POST /shifts/{id}/reconciliation
+   * - Phase B: GET /shifts/{id}/reconciliation/anomalies
+   * POST 201 success does NOT fail if GET anomalies fails later.
    */
-  async executeReconciliation(shiftId: string, isRetry: boolean = false): Promise<ReconciliationRunRead> {
+  async executeReconciliation(shiftId: string): Promise<ReconciliationRunRead> {
     if (!this.connectivity.isOnline()) {
       const offlineMsg = 'Sin conexión. Para analizar operaciones necesitas estar en línea.';
       this.submitError.set(offlineMsg);
       throw new Error(offlineMsg);
     }
 
+    this.currentShiftId.set(shiftId);
+
+    // Automatic command identity: reuse same key if pending/failed for SAME shift
     let key: string;
-    if (isRetry && this.activeIdempotencyKey) {
-      key = this.activeIdempotencyKey;
+    if (this.activeCommand && this.activeCommand.shiftId === shiftId) {
+      key = this.activeCommand.idempotencyKey;
     } else {
       key = generateIdempotencyKey();
-      this.activeIdempotencyKey = key;
+      this.activeCommand = { shiftId, idempotencyKey: key };
     }
 
+    const epoch = ++this.requestEpoch;
     this.isSubmitting.set(true);
     this.submitError.set(null);
 
+    let run: ReconciliationRunRead;
     try {
-      const run = await firstValueFrom(this.api.runReconciliation(shiftId, key));
-      this.latestRun.set(run);
-      this.runState.set('success');
-      this.activeIdempotencyKey = null; // Cleared on known successful response
-
-      // Load resulting anomalies snapshot
-      await this.loadAnomalies(shiftId);
-      return run;
+      run = await firstValueFrom(this.api.runReconciliation(shiftId, key));
     } catch (err: unknown) {
-      // On failure / timeout: keep activeIdempotencyKey intact for same logical retry
+      if (this.requestEpoch !== epoch || this.currentShiftId() !== shiftId) {
+        throw err;
+      }
       const msg = getApiErrorMessage(err, 'Error al ejecutar la conciliación del turno.');
       this.submitError.set(msg);
       throw err;
     } finally {
-      this.isSubmitting.set(false);
+      if (this.requestEpoch === epoch) {
+        this.isSubmitting.set(false);
+      }
     }
+
+    if (this.requestEpoch !== epoch || this.currentShiftId() !== shiftId) {
+      return run;
+    }
+
+    // Phase A Succeeded: Reconciliation run is known created!
+    this.activeCommand = null; // Command completed successfully
+    this.latestRun.set(run);
+    this.runState.set('success');
+
+    // INVARIANT: Clear Run N-1 anomalies before loading Run N
+    this.anomalies.set([]);
+    this.anomaliesState.set('loading');
+    this.anomaliesError.set(null);
+
+    // Phase B: Load resulting anomalies snapshot (failure in Phase B does NOT revert Phase A)
+    try {
+      await this.loadAnomalies(shiftId);
+      if (this.anomaliesState() === 'error') {
+        this.anomaliesError.set('El análisis se completó, pero no pudimos cargar los resultados.');
+      }
+    } catch {
+      this.anomaliesState.set('error');
+      this.anomaliesError.set('El análisis se completó, pero no pudimos cargar los resultados.');
+    }
+
+    return run;
   }
 }

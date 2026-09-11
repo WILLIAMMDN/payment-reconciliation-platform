@@ -12,7 +12,7 @@ export const ANOMALY_TITLE_MAP: Record<ReconciliationAnomalyType, string> = {
   PAYMENT_WITHOUT_SALE: 'Pago sin venta asociada',
   POSSIBLE_DUPLICATE_PAYMENT: 'Posible pago duplicado',
   CONFIRMED_DUPLICATE_PAYMENT: 'Pago marcado como duplicado',
-  PAYMENT_AMOUNT_MISMATCH: 'El monto del comprobante no coincide',
+  PAYMENT_AMOUNT_MISMATCH: 'Diferencia en el monto',
   DECLARED_METHOD_MISMATCH: 'El medio de pago no coincide',
 };
 
@@ -28,14 +28,16 @@ export const PAYMENT_METHOD_LABEL_MAP: Record<string, string> = {
 };
 
 /**
- * Friendly candidate duplicate signal translations.
+ * Friendly candidate duplicate signal translations matching backend VS02-005.
  */
 export const DUPLICATE_SIGNAL_LABEL_MAP: Record<string, string> = {
-  AMOUNT: 'Mismo monto',
-  METHOD: 'Mismo medio de pago',
-  APPROXIMATE_TIME: 'Hora cercana',
-  OPERATION_NUMBER: 'Mismo número de operación',
-  SENDER: 'Mismo remitente',
+  IDENTICAL_EVIDENCE_SHA: 'Mismo comprobante',
+  SAME_OPERATION_CODE: 'Mismo código de operación',
+  SAME_AMOUNT: 'Mismo monto',
+  SAME_METHOD: 'Mismo medio de pago',
+  SAME_CURRENCY: 'Misma moneda',
+  NEAR_OCCURRED_AT: 'Hora cercana',
+  SAME_RECIPIENT: 'Mismo destinatario',
 };
 
 /**
@@ -103,7 +105,7 @@ export interface AnomalyParsedDetails {
 export function parseAnomalyForDisplay(
   anomaly: ReconciliationAnomalyRead
 ): AnomalyParsedDetails {
-  const title = ANOMALY_TITLE_MAP[anomaly.type] ?? 'Situación para revisión';
+  let title = ANOMALY_TITLE_MAP[anomaly.type] ?? 'Situación para revisión';
   const currency = anomaly.currency ?? 'PEN';
   const details = anomaly.details ?? {};
   const reasonCode = typeof details['reason_code'] === 'string' ? details['reason_code'] : '';
@@ -125,22 +127,25 @@ export function parseAnomalyForDisplay(
   const paymentId = anomaly.payment_id;
   const relatedPaymentId = anomaly.related_payment_id;
 
-  // Extract source
+  // Extract source safely without leaking technical codes
   const rawSource =
     typeof details['source'] === 'string'
       ? details['source']
       : typeof details['detected_method_source'] === 'string'
         ? details['detected_method_source']
         : null;
-  if (rawSource) {
-    sourceLabel = SOURCE_LABEL_MAP[rawSource] ?? rawSource;
+  if (rawSource && SOURCE_LABEL_MAP[rawSource]) {
+    sourceLabel = SOURCE_LABEL_MAP[rawSource];
   }
 
-  // Extract duplicate signals
+  // Extract duplicate signals using real backend vocabulary (omit unknown codes)
   if (Array.isArray(details['signals'])) {
     for (const sig of details['signals']) {
       if (typeof sig === 'string') {
-        signals.push(DUPLICATE_SIGNAL_LABEL_MAP[sig] ?? sig);
+        const friendlySignal = DUPLICATE_SIGNAL_LABEL_MAP[sig];
+        if (friendlySignal) {
+          signals.push(friendlySignal);
+        }
       }
     }
   }
@@ -156,12 +161,29 @@ export function parseAnomalyForDisplay(
       break;
 
     case 'PAYMENT_AMOUNT_MISMATCH':
-      explanation =
-        'El monto registrado en caja difiere del monto verificado en el comprobante digital.';
-      observedLabel = 'Pago registrado';
-      observedDisplay = formatReconciliationMoneyDisplay(anomaly.observed_amount, currency);
-      expectedLabel = 'Comprobante revisado';
-      expectedDisplay = formatReconciliationMoneyDisplay(anomaly.expected_amount, currency);
+      if (reasonCode === 'ALLOCATED_TOTAL_DIFFERS') {
+        title = 'Diferencia en el monto de la venta';
+        explanation = 'El total asignado a la venta no coincide con el total de la venta.';
+        expectedLabel = 'Total de la venta';
+        expectedDisplay = formatReconciliationMoneyDisplay(anomaly.expected_amount, currency);
+        observedLabel = 'Total asignado';
+        observedDisplay = formatReconciliationMoneyDisplay(anomaly.observed_amount, currency);
+      } else if (evidenceId || details['source']) {
+        title = 'El monto del comprobante no coincide';
+        explanation =
+          'El monto registrado en caja difiere del monto verificado en el comprobante digital.';
+        observedLabel = 'Pago registrado';
+        observedDisplay = formatReconciliationMoneyDisplay(anomaly.observed_amount, currency);
+        expectedLabel = 'Comprobante revisado';
+        expectedDisplay = formatReconciliationMoneyDisplay(anomaly.expected_amount, currency);
+      } else {
+        title = 'Diferencia en el monto';
+        explanation = 'El monto registrado no coincide con el monto esperado.';
+        expectedLabel = 'Monto esperado';
+        expectedDisplay = formatReconciliationMoneyDisplay(anomaly.expected_amount, currency);
+        observedLabel = 'Monto registrado';
+        observedDisplay = formatReconciliationMoneyDisplay(anomaly.observed_amount, currency);
+      }
       break;
 
     case 'DECLARED_METHOD_MISMATCH': {
