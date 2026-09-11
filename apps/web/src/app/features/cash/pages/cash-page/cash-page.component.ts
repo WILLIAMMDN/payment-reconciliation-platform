@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { DatePipe, SlicePipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NzIconDirective } from 'ng-zorro-antd/icon';
 import { NzTableModule } from 'ng-zorro-antd/table';
@@ -32,7 +32,6 @@ import { firstValueFrom } from 'rxjs';
   imports: [
     RouterLink,
     DatePipe,
-    SlicePipe,
     FormsModule,
     NzIconDirective,
     NzTableModule,

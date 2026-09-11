@@ -246,17 +246,32 @@ describe('CashPageComponent', () => {
     expect(initSpy).toHaveBeenCalledWith(true);
   });
 
-  it('should render mobile movements cards list with reversible actions', async () => {
+  it('should render mobile movements flat list with reversible actions and neutral reversal copy', async () => {
     await cashRepo.createMovement('CASH_IN', '100.00', 'Aporte inicial');
+    const target = component.movements()[0];
+    component.openReversalForm(target);
+    component.reversalReason.set('Error en monto');
+    await component.submitReversal(false);
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
     const mobileList = el.querySelector('[data-testid="mobile-movements-list"]');
     expect(mobileList).not.toBeNull();
 
-    const cards = mobileList?.querySelectorAll('.mobile-movement-card');
-    expect(cards?.length).toBeGreaterThan(0);
-    expect(cards?.[0].textContent).toContain('Aporte inicial');
+    const rows = mobileList?.querySelectorAll('.mobile-movement-row');
+    expect(rows?.length).toBeGreaterThan(0);
+
+    const rowsArray = Array.from(rows || []);
+    const originalRow = rowsArray.find((r) => r.textContent?.includes('Aporte inicial'));
+    const reversalRow = rowsArray.find((r) => r.textContent?.includes('Revierte un movimiento anterior'));
+
+    expect(originalRow).toBeDefined();
+    expect(reversalRow).toBeDefined();
+
+    // Ensure neutral copy without technical UUID slice
+    expect(reversalRow?.textContent).toContain('Revierte un movimiento anterior');
+    expect(reversalRow?.textContent).not.toContain(target.id.slice(0, 8));
+    expect(reversalRow?.textContent).not.toContain('#');
   });
 });
 
