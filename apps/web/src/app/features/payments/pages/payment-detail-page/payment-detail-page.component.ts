@@ -87,6 +87,12 @@ export class PaymentDetailPageComponent implements OnInit {
 
   private selectedEvidenceFile: File | null = null;
   private selectedCaptureSource: EvidenceCaptureSource | null = null;
+  private failedStage: 'put' | 'finalize' | null = null;
+  private lastFinalizeCommand: {
+    paymentId: string;
+    idempotencyKey: string;
+    payload: EvidenceFinalizeRequest;
+  } | null = null;
 
   readonly canReviewEvidence = computed(() =>
     this.businessContext.hasPermission('review_payment_evidence')
@@ -218,6 +224,7 @@ export class PaymentDetailPageComponent implements OnInit {
     this.selectedEvidenceFile = file;
     this.selectedCaptureSource = source;
     this.uploadErrorMessage.set(null);
+    this.failedStage = null;
 
     const endOp = this.transactionTracker.startOperation();
 
@@ -235,13 +242,18 @@ export class PaymentDetailPageComponent implements OnInit {
         source
       );
 
-      await this.paymentsRepo.uploadToPresignedUrl(
-        intent.upload_url,
-        file,
-        mimeType,
-        intent.upload_fields,
-        intent.required_headers
-      );
+      try {
+        await this.paymentsRepo.uploadToPresignedUrl(
+          intent.upload_url,
+          file,
+          mimeType,
+          intent.upload_fields,
+          intent.required_headers
+        );
+      } catch (putErr) {
+        this.failedStage = 'put';
+        throw putErr;
+      }
 
       // 3. Finalizing
       this.uploadState.set('finalizing');
@@ -255,20 +267,35 @@ export class PaymentDetailPageComponent implements OnInit {
         capture_source: source,
         captured_at: new Date().toISOString(),
       };
+      this.lastFinalizeCommand = {
+        paymentId: this.paymentId(),
+        idempotencyKey,
+        payload: finalizePayload,
+      };
 
-      await this.paymentsRepo.finalizeEvidence(
-        this.paymentId(),
-        finalizePayload,
-        idempotencyKey
-      );
+      try {
+        await this.paymentsRepo.finalizeEvidence(
+          this.paymentId(),
+          finalizePayload,
+          idempotencyKey
+        );
 
-      this.uploadState.set('uploaded');
-      this.message.success('Comprobante adjuntado con éxito.');
-      // Refresh evidence list
-      await this.loadEvidenceOnly(this.paymentId());
+        this.uploadState.set('uploaded');
+        this.message.success('Comprobante adjuntado con éxito.');
+        // Refresh evidence list
+        await this.loadEvidenceOnly(this.paymentId());
+      } catch (finErr) {
+        this.failedStage = 'finalize';
+        throw finErr;
+      }
     } catch (err: unknown) {
       this.uploadState.set('error');
-      const msg = getApiErrorMessage(err, 'Error al subir el comprobante de pago.');
+      const msg = getApiErrorMessage(
+        err,
+        this.failedStage === 'finalize'
+          ? 'Error al guardar el comprobante.'
+          : 'Error al subir el comprobante de pago.'
+      );
       this.uploadErrorMessage.set(msg);
       this.message.error(msg);
     } finally {
@@ -278,7 +305,40 @@ export class PaymentDetailPageComponent implements OnInit {
 
   async retryUpload(): Promise<void> {
     if (!this.selectedEvidenceFile || !this.selectedCaptureSource) return;
-    await this.processEvidenceUpload(this.selectedEvidenceFile, this.selectedCaptureSource);
+
+    if (!this.connectivity.isOnline()) {
+      this.message.warning('Sin conexión. Vuelve a conectarte para subir comprobantes.');
+      return;
+    }
+
+    if (this.failedStage === 'finalize' && this.lastFinalizeCommand) {
+      // Reintentar finalize usando EXACTAMENTE el mismo body y la misma Idempotency-Key
+      const stored = this.lastFinalizeCommand;
+      const endOp = this.transactionTracker.startOperation();
+      this.uploadState.set('finalizing');
+      this.uploadErrorMessage.set(null);
+
+      try {
+        await this.paymentsRepo.finalizeEvidence(
+          stored.paymentId,
+          stored.payload,
+          stored.idempotencyKey
+        );
+
+        this.uploadState.set('uploaded');
+        this.message.success('Comprobante adjuntado con éxito.');
+        await this.loadEvidenceOnly(this.paymentId());
+      } catch (err: unknown) {
+        this.uploadState.set('error');
+        const msg = getApiErrorMessage(err, 'Error al guardar el comprobante.');
+        this.uploadErrorMessage.set(msg);
+        this.message.error(msg);
+      } finally {
+        endOp();
+      }
+    } else {
+      await this.processEvidenceUpload(this.selectedEvidenceFile, this.selectedCaptureSource);
+    }
   }
 
   private async computeSha256(file: File): Promise<string> {

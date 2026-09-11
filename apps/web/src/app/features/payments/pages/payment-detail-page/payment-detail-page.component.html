@@ -143,11 +143,11 @@
       }
     </div>
 
-    <!-- Evidence & OCR Section for Digital Payments -->
+    <!-- Evidence Section for Digital Payments -->
     @if (isDigital()) {
       <div class="evidence-section" data-testid="digital-evidence-section">
-        <div class="section-top-row">
-          <h3 class="section-title">Comprobante y Análisis OCR</h3>
+        <div class="evidence-section-header">
+          <h3 class="evidence-heading">Comprobante de pago</h3>
           @if (evidenceState() === 'loaded' && evidenceList().length > 0 && canReviewEvidence()) {
             <a
               [routerLink]="['/payments', p.id, 'evidence', evidenceList()[0].id, 'review']"
@@ -155,7 +155,7 @@
               data-testid="btn-review-evidence"
             >
               <span nz-icon nzType="audit" aria-hidden="true"></span>
-              <span>Revisar / Corregir Extracción</span>
+              <span>Revisar extracción</span>
             </a>
           }
         </div>
@@ -164,7 +164,7 @@
         <input
           #detailCameraInput
           type="file"
-          accept="image/*"
+          accept="image/jpeg,image/png,image/webp"
           capture="environment"
           style="display: none;"
           (change)="onFileSelected($event, 'CAMERA')"
@@ -173,15 +173,15 @@
         <input
           #detailFileInput
           type="file"
-          accept="image/*"
+          accept="image/jpeg,image/png,image/webp"
           style="display: none;"
           (change)="onFileSelected($event, 'FILE')"
           data-testid="detail-file-input"
         />
 
         @if (evidenceState() === 'error') {
-          <div class="error-banner" role="alert" data-testid="evidence-error-banner">
-            <span>{{ evidenceErrorMessage() || 'No pudimos consultar el comprobante asociado a este cobro.' }}</span>
+          <div class="evidence-notice error" role="alert" data-testid="evidence-error-banner">
+            <span>{{ evidenceErrorMessage() || 'No se pudo consultar el comprobante asociado a este cobro.' }}</span>
             <button type="button" class="btn-retry-action" (click)="retryEvidence()">
               <span nz-icon nzType="sync" aria-hidden="true"></span>
               <span>Reintentar comprobante</span>
@@ -189,42 +189,33 @@
           </div>
         }
 
-        <!-- Upload Progress States -->
+        <!-- Upload Progress States (Inline merchant copy) -->
         @if (uploadState() === 'preparing') {
-          <div class="state-progress-card" role="status" data-testid="detail-upload-preparing">
-            <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
-            <div class="progress-details">
-              <span class="progress-stage-title">Preparando comprobante...</span>
-              <span class="progress-stage-desc">Calculando huella SHA-256 en el dispositivo móvil</span>
-            </div>
+          <div class="upload-progress-row" role="status" data-testid="detail-upload-preparing">
+            <span nz-icon nzType="sync" [nzSpin]="true" class="progress-spin" aria-hidden="true"></span>
+            <span class="progress-text">Preparando imagen...</span>
           </div>
         }
 
         @if (uploadState() === 'uploading') {
-          <div class="state-progress-card" role="status" data-testid="detail-upload-uploading">
-            <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
-            <div class="progress-details">
-              <span class="progress-stage-title">Subiendo comprobante...</span>
-              <span class="progress-stage-desc">Transfiriendo imagen al almacenamiento seguro</span>
-            </div>
+          <div class="upload-progress-row" role="status" data-testid="detail-upload-uploading">
+            <span nz-icon nzType="sync" [nzSpin]="true" class="progress-spin" aria-hidden="true"></span>
+            <span class="progress-text">Subiendo comprobante...</span>
           </div>
         }
 
         @if (uploadState() === 'finalizing') {
-          <div class="state-progress-card" role="status" data-testid="detail-upload-finalizing">
-            <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
-            <div class="progress-details">
-              <span class="progress-stage-title">Finalizando registro...</span>
-              <span class="progress-stage-desc">Registrando comprobante de manera atómica</span>
-            </div>
+          <div class="upload-progress-row" role="status" data-testid="detail-upload-finalizing">
+            <span nz-icon nzType="sync" [nzSpin]="true" class="progress-spin" aria-hidden="true"></span>
+            <span class="progress-text">Guardando comprobante...</span>
           </div>
         }
 
         @if (uploadState() === 'error') {
-          <div class="error-banner" role="alert" data-testid="detail-upload-error">
-            <div class="error-text-box">
+          <div class="evidence-notice error" role="alert" data-testid="detail-upload-error">
+            <div class="notice-message">
               <span nz-icon nzType="close-circle" class="error-icon" aria-hidden="true"></span>
-              <span>{{ uploadErrorMessage() }}</span>
+              <span>{{ uploadErrorMessage() || 'Error al guardar el comprobante.' }}</span>
             </div>
             <button type="button" class="btn-retry-action" (click)="retryUpload()" data-testid="btn-retry-upload">
               <span nz-icon nzType="sync" aria-hidden="true"></span>
@@ -233,96 +224,85 @@
           </div>
         }
 
-        <!-- Case 1: No Evidence Attached Yet -->
+        <!-- Case 1: No Evidence Attached Yet (Flat capture panel) -->
         @if (evidenceState() === 'loaded' && evidenceList().length === 0 && uploadState() === 'idle') {
-          <div class="no-evidence-capture-card" data-testid="no-evidence-capture-box">
-            <div class="no-evidence-content">
-              <div class="no-evidence-header">
-                <span nz-icon nzType="camera" class="no-evidence-icon" aria-hidden="true"></span>
-                <div>
-                  <h4 class="no-evidence-title">Sin comprobante adjunto</h4>
-                  <p class="no-evidence-subtitle">
-                    Adjunta la foto o captura del comprobante digital (Yape, Plin o Transferencia) para habilitar el análisis óptico y su posterior conciliación.
-                  </p>
-                </div>
-              </div>
-              <div class="evidence-action-buttons">
-                <button
-                  type="button"
-                  class="btn-evidence-camera"
-                  (click)="detailCameraInput.click()"
-                  [disabled]="!isOnline()"
-                  data-testid="btn-detail-camera"
-                >
-                  <span nz-icon nzType="camera" aria-hidden="true"></span>
-                  <span class="btn-text-main">Tomar foto</span>
-                  <span class="btn-text-sub">Cámara de dispositivo</span>
-                </button>
-                <button
-                  type="button"
-                  class="btn-evidence-file"
-                  (click)="detailFileInput.click()"
-                  [disabled]="!isOnline()"
-                  data-testid="btn-detail-file"
-                >
-                  <span nz-icon nzType="upload" aria-hidden="true"></span>
-                  <span class="btn-text-main">Subir imagen</span>
-                  <span class="btn-text-sub">Galería o archivos</span>
-                </button>
-              </div>
-              @if (!isOnline()) {
-                <div class="offline-evidence-hint">
-                  <span nz-icon nzType="wifi" aria-hidden="true"></span>
-                  <span>Sin conexión. Vuelve a conectarte para subir comprobantes.</span>
-                </div>
-              }
+          <div class="capture-actions-panel" data-testid="no-evidence-capture-box">
+            <p class="capture-description">
+              Sin comprobante adjunto. Toma una foto del comprobante o sube una imagen para habilitar la extracción y conciliación.
+            </p>
+            <div class="capture-buttons-row">
+              <button
+                type="button"
+                class="btn-capture-primary"
+                (click)="detailCameraInput.click()"
+                [disabled]="!isOnline()"
+                data-testid="btn-detail-camera"
+              >
+                <span nz-icon nzType="camera" aria-hidden="true"></span>
+                <span>Tomar foto</span>
+              </button>
+              <button
+                type="button"
+                class="btn-capture-secondary"
+                (click)="detailFileInput.click()"
+                [disabled]="!isOnline()"
+                data-testid="btn-detail-file"
+              >
+                <span nz-icon nzType="upload" aria-hidden="true"></span>
+                <span>Subir imagen</span>
+              </button>
             </div>
+            @if (!isOnline()) {
+              <div class="offline-evidence-hint">
+                <span nz-icon nzType="wifi" aria-hidden="true"></span>
+                <span>Sin conexión. Vuelve a conectarte para subir comprobantes.</span>
+              </div>
+            }
           </div>
         }
 
-        <!-- Case 2: Evidence Attached (Option to re-attach or review) -->
+        <!-- Case 2: Evidence Attached (Flat evidence strip) -->
         @if (evidenceState() === 'loaded' && evidenceList().length > 0) {
-          <div class="linked-evidence-banner" data-testid="linked-evidence-banner">
-            <div class="linked-evidence-info">
+          <div class="attached-evidence-row" data-testid="linked-evidence-banner">
+            <div class="evidence-status-info">
               <span nz-icon nzType="check-circle" class="status-success-icon" aria-hidden="true"></span>
-              <div>
-                <strong class="linked-title">Comprobante vinculado</strong>
-                <span class="linked-meta">
-                  {{ evidenceList()[0].capture_source === 'CAMERA' ? 'Captura por cámara' : 'Archivo de imagen' }} ·
-                  {{ evidenceList()[0].size_bytes }} bytes
+              <div class="evidence-status-text">
+                <strong class="evidence-title-label">Comprobante vinculado</strong>
+                <span class="evidence-source-sub">
+                  {{ evidenceList()[0].capture_source === 'CAMERA' ? 'Captura con cámara' : 'Imagen subida' }}
                 </span>
               </div>
             </div>
-            <div class="linked-actions">
+            <div class="evidence-actions-group">
               @if (canReviewEvidence()) {
                 <a
                   [routerLink]="['/payments', p.id, 'evidence', evidenceList()[0].id, 'review']"
-                  class="btn-review-action"
+                  class="btn-action-outline btn-sm"
                   data-testid="btn-review-evidence-strip"
                 >
                   <span nz-icon nzType="audit" aria-hidden="true"></span>
-                  <span>Revisar evidencia</span>
+                  <span>Revisar</span>
                 </a>
               }
               <button
                 type="button"
-                class="btn-secondary-capture"
+                class="btn-action-subtle btn-sm"
                 (click)="detailCameraInput.click()"
                 [disabled]="!isOnline() || isUploading()"
                 data-testid="btn-detail-replace-camera"
               >
                 <span nz-icon nzType="camera" aria-hidden="true"></span>
-                <span>Tomar otra foto</span>
+                <span>Cambiar foto</span>
               </button>
               <button
                 type="button"
-                class="btn-secondary-capture"
+                class="btn-action-subtle btn-sm"
                 (click)="detailFileInput.click()"
                 [disabled]="!isOnline() || isUploading()"
                 data-testid="btn-detail-replace-file"
               >
                 <span nz-icon nzType="upload" aria-hidden="true"></span>
-                <span>Subir otra imagen</span>
+                <span>Cambiar imagen</span>
               </button>
             </div>
           </div>
