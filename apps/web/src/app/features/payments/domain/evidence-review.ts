@@ -161,4 +161,9 @@ export const REVIEW_COPIES = {
   REASON_PLACEHOLDER: 'Describe brevemente qué verificaste o corregiste.',
   CLEAR_FIELD_CTA: 'Quitar valor',
   RESTORE_FIELD_CTA: 'Restablecer valor',
+  REVIEWS_LOAD_ERROR: 'No pudimos cargar los datos revisados.',
+  EXTRACTION_LOAD_ERROR: 'No pudimos cargar la extracción original del comprobante.',
+  AUTHORITATIVE_LOAD_ERROR:
+    'No se puede guardar la revisión porque no se pudo cargar la información autoritativa.',
+  RETRY_CTA: 'Reintentar',
 } as const;

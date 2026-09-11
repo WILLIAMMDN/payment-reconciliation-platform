@@ -105,6 +105,41 @@ describe('Evidence Review Domain & Invariants', () => {
       const corrections = buildPartialCorrections(state);
       expect(corrections).toEqual({});
     });
+
+    it('should omit currency when effective currency was null and was not modified', () => {
+      const state = defaultFormState();
+      state.currency = { initialValue: null, currentValue: null, isExplicitlyCleared: false };
+      state.amount = { initialValue: '80.00', currentValue: '85.00', isExplicitlyCleared: false };
+
+      const corrections = buildPartialCorrections(state);
+      expect(corrections).toEqual({ amount: '85.00' });
+      expect(Object.keys(corrections)).not.toContain('currency');
+    });
+
+    it('should include currency="PEN" when user modifies null currency to PEN', () => {
+      const state = defaultFormState();
+      state.currency = { initialValue: null, currentValue: 'PEN', isExplicitlyCleared: false };
+
+      const corrections = buildPartialCorrections(state);
+      expect(corrections).toEqual({ currency: 'PEN' });
+    });
+
+    it('should include currency=null when user explicitly clears PEN currency', () => {
+      const state = defaultFormState();
+      state.currency = { initialValue: 'PEN', currentValue: null, isExplicitlyCleared: true };
+
+      const corrections = buildPartialCorrections(state);
+      expect(corrections).toEqual({ currency: null });
+      expect(corrections.currency).toBeNull();
+    });
+
+    it('should include currency=null when user selects null for an initial PEN currency', () => {
+      const state = defaultFormState();
+      state.currency = { initialValue: 'PEN', currentValue: null, isExplicitlyCleared: false };
+
+      const corrections = buildPartialCorrections(state);
+      expect(corrections).toEqual({ currency: null });
+    });
   });
 
   describe('validateExactAmount', () => {

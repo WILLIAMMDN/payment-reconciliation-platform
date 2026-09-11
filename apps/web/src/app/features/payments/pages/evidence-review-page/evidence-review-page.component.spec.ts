@@ -618,6 +618,286 @@ describe('EvidenceReviewPageComponent', () => {
     expect(el.textContent).toContain('No pudimos validar el archivo del comprobante.');
   });
 
+  it('effective currency null => UI shows No detectado, never PEN', async () => {
+    const mockNullCurrencyExtraction: EvidenceExtractionRead = {
+      ...mockExtraction,
+      fields: {
+        ...mockExtraction.fields,
+        currency: null,
+      },
+    };
+
+    paymentsRepoMock.getEvidenceExtraction.mockResolvedValueOnce(mockNullCurrencyExtraction);
+
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    const eff = component.effectiveFields();
+    expect(eff?.currency.value).toBeNull();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const currencySummary = el.querySelector('[data-testid="eff-currency"]');
+    expect(currencySummary).not.toBeNull();
+    expect(currencySummary?.textContent).toContain('No detectado');
+    expect(currencySummary?.textContent).not.toContain('PEN');
+
+    // In form, initial and current values are null
+    expect(component.formState().currency.initialValue).toBeNull();
+    expect(component.formState().currency.currentValue).toBeNull();
+    const currencySelect = el.querySelector('[data-testid="input-currency"]') as HTMLSelectElement;
+    expect(currencySelect).not.toBeNull();
+  });
+
+  it('effective currency null unchanged => corrections omits currency', async () => {
+    const mockNullCurrencyExtraction: EvidenceExtractionRead = {
+      ...mockExtraction,
+      fields: {
+        ...mockExtraction.fields,
+        currency: null,
+      },
+    };
+
+    paymentsRepoMock.getEvidenceExtraction.mockResolvedValueOnce(mockNullCurrencyExtraction);
+
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    // Modify ONLY amount, leave currency null untouched
+    component.onFieldValueChange('amount', '35.00');
+    component.reviewReason.set('Verificación de monto');
+
+    paymentsRepoMock.submitEvidenceReview.mockResolvedValueOnce({
+      review_id: 'rev-001',
+      evidence_id: mockEvidenceId,
+      extraction_id: 'ext-001',
+      revision: 1,
+      corrections: { amount: '35.00' },
+      effective_fields: {
+        ...mockDefaultEffectiveFields,
+        amount: { value: '35.00', source: 'HUMAN_REVIEW', ocr_confidence: 71 },
+        currency: { value: null, source: 'OCR', ocr_confidence: null },
+      },
+      reason: 'Verificación de monto',
+      reviewed_by_user_id: 'user-001',
+      created_at: '2026-09-10T16:00:00Z',
+    });
+
+    await component.submitReview();
+
+    expect(paymentsRepoMock.submitEvidenceReview).toHaveBeenCalled();
+    const payload = paymentsRepoMock.submitEvidenceReview.mock.calls[0][2];
+    expect(payload.corrections.amount).toBe('35.00');
+    expect(Object.keys(payload.corrections)).not.toContain('currency');
+  });
+
+  it('null -> PEN => corrections currency="PEN"', async () => {
+    const mockNullCurrencyExtraction: EvidenceExtractionRead = {
+      ...mockExtraction,
+      fields: {
+        ...mockExtraction.fields,
+        currency: null,
+      },
+    };
+
+    paymentsRepoMock.getEvidenceExtraction.mockResolvedValueOnce(mockNullCurrencyExtraction);
+
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    // User modifies null -> PEN
+    component.onFieldValueChange('currency', 'PEN');
+    component.reviewReason.set('Moneda confirmada como PEN');
+
+    paymentsRepoMock.submitEvidenceReview.mockResolvedValueOnce({
+      review_id: 'rev-001',
+      evidence_id: mockEvidenceId,
+      extraction_id: 'ext-001',
+      revision: 1,
+      corrections: { currency: 'PEN' },
+      effective_fields: {
+        ...mockDefaultEffectiveFields,
+        currency: { value: 'PEN', source: 'HUMAN_REVIEW', ocr_confidence: null },
+      },
+      reason: 'Moneda confirmada como PEN',
+      reviewed_by_user_id: 'user-001',
+      created_at: '2026-09-10T16:00:00Z',
+    });
+
+    await component.submitReview();
+
+    expect(paymentsRepoMock.submitEvidenceReview).toHaveBeenCalled();
+    const payload = paymentsRepoMock.submitEvidenceReview.mock.calls[0][2];
+    expect(payload.corrections.currency).toBe('PEN');
+  });
+
+  it('PEN explicit clear => corrections currency=null', async () => {
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    // Default extraction has currency PEN; explicitly clear it
+    component.onClearField('currency');
+    component.reviewReason.set('Moneda eliminada por ilegible');
+
+    paymentsRepoMock.submitEvidenceReview.mockResolvedValueOnce({
+      review_id: 'rev-001',
+      evidence_id: mockEvidenceId,
+      extraction_id: 'ext-001',
+      revision: 1,
+      corrections: { currency: null },
+      effective_fields: {
+        ...mockDefaultEffectiveFields,
+        currency: { value: null, source: 'HUMAN_REVIEW', ocr_confidence: 88 },
+      },
+      reason: 'Moneda eliminada por ilegible',
+      reviewed_by_user_id: 'user-001',
+      created_at: '2026-09-10T16:00:00Z',
+    });
+
+    await component.submitReview();
+
+    expect(paymentsRepoMock.submitEvidenceReview).toHaveBeenCalled();
+    const payload = paymentsRepoMock.submitEvidenceReview.mock.calls[0][2];
+    expect(payload.corrections.currency).toBeNull();
+    expect(Object.prototype.hasOwnProperty.call(payload.corrections, 'currency')).toBe(true);
+  });
+
+  it('REVIEWED + reviews GET fails => OCR is NOT treated as latest effective state => submit blocked', async () => {
+    const mockReviewedEvidence: PaymentEvidenceRead = {
+      ...mockExtractedEvidence,
+      status: 'REVIEWED',
+    };
+
+    paymentsRepoMock.listEvidence.mockResolvedValueOnce([mockReviewedEvidence]);
+    paymentsRepoMock.listEvidenceReviews.mockRejectedValueOnce(new Error('500 Internal Server Error'));
+
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    // 1. OCR is NOT treated as latest effective state
+    expect(component.effectiveFields()).toBeNull();
+    expect(component.hasAuthoritativeBaseline()).toBe(false);
+    expect(component.isReviewHistoryLoaded()).toBe(false);
+
+    const el = fixture.nativeElement as HTMLElement;
+    // Effective summary does NOT show OCR data
+    expect(el.querySelector('[data-testid="effective-fields-summary"]')).toBeNull();
+    // Shows authority error with retry
+    expect(el.querySelector('[data-testid="reviews-load-error-banner"]')).not.toBeNull();
+    expect(el.textContent).toContain('No pudimos cargar los datos revisados.');
+
+    // 2. Submit is blocked
+    expect(component.isFormValid()).toBe(false);
+    const saveBtn = el.querySelector('[data-testid="btn-save-review"]') as HTMLButtonElement;
+    expect(saveBtn.disabled).toBe(true);
+
+    // Explicit submit invocation is also blocked
+    component.reviewReason.set('Intento de guardar sin autoridad');
+    await component.submitReview();
+    expect(paymentsRepoMock.submitEvidenceReview).not.toHaveBeenCalled();
+  });
+
+  it('EXTRACTED + extraction GET fails => submit blocked', async () => {
+    paymentsRepoMock.getEvidenceExtraction.mockRejectedValueOnce(new Error('Network error'));
+
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    // Baseline is not complete
+    expect(component.extractionLoaded()).toBe(false);
+    expect(component.extractionLoadError()).not.toBeNull();
+    expect(component.hasAuthoritativeBaseline()).toBe(false);
+    expect(component.effectiveFields()).toBeNull();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="extraction-load-error-banner"]')).not.toBeNull();
+    expect(component.isFormValid()).toBe(false);
+
+    const saveBtn = el.querySelector('[data-testid="btn-save-review"]') as HTMLButtonElement;
+    expect(saveBtn.disabled).toBe(true);
+
+    component.reviewReason.set('Intento de guardar');
+    await component.submitReview();
+    expect(paymentsRepoMock.submitEvidenceReview).not.toHaveBeenCalled();
+  });
+
+  it('reviews GET success [] => valid empty history', async () => {
+    paymentsRepoMock.listEvidenceReviews.mockResolvedValueOnce([]);
+
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    expect(component.reviewsLoaded()).toBe(true);
+    expect(component.reviewsLoadError()).toBeNull();
+    expect(component.isReviewHistoryLoaded()).toBe(true);
+    expect(component.hasAuthoritativeBaseline()).toBe(true);
+    expect(component.effectiveFields()).not.toBeNull();
+
+    // Fill valid reason
+    component.reviewReason.set('Revisión inicial con historial vacío');
+    fixture.detectChanges();
+
+    expect(component.isFormValid()).toBe(true);
+    const el = fixture.nativeElement as HTMLElement;
+    const saveBtn = el.querySelector('[data-testid="btn-save-review"]') as HTMLButtonElement;
+    expect(saveBtn.disabled).toBe(false);
+  });
+
+  it('retry after load failure restores authoritative state', async () => {
+    const mockReviewedEvidence: PaymentEvidenceRead = {
+      ...mockExtractedEvidence,
+      status: 'REVIEWED',
+    };
+
+    const mockSavedReview: EvidenceReviewRead = {
+      review_id: 'rev-001',
+      evidence_id: mockEvidenceId,
+      extraction_id: 'ext-001',
+      revision: 1,
+      corrections: { amount: '75.00' },
+      effective_fields: {
+        ...mockDefaultEffectiveFields,
+        amount: { value: '75.00', source: 'HUMAN_REVIEW', ocr_confidence: 71 },
+      },
+      reason: 'Ajuste previo',
+      reviewed_by_user_id: 'user-001',
+      created_at: '2026-09-09T20:05:00Z',
+    };
+
+    // First attempt: reviews GET fails
+    paymentsRepoMock.listEvidence.mockResolvedValue([mockReviewedEvidence]);
+    paymentsRepoMock.listEvidenceReviews.mockRejectedValueOnce(new Error('Connection failed'));
+
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    expect(component.hasAuthoritativeBaseline()).toBe(false);
+    expect(component.isFormValid()).toBe(false);
+
+    // Second attempt: retry succeeds
+    paymentsRepoMock.listEvidenceReviews.mockResolvedValueOnce([mockSavedReview]);
+
+    await component.loadAll();
+    fixture.detectChanges();
+
+    expect(component.reviewsLoaded()).toBe(true);
+    expect(component.reviewsLoadError()).toBeNull();
+    expect(component.hasAuthoritativeBaseline()).toBe(true);
+    expect(component.effectiveFields()?.amount.value).toBe('75.00');
+    expect(component.effectiveFields()?.amount.source).toBe('HUMAN_REVIEW');
+
+    component.reviewReason.set('Revisión posterior tras reintento');
+    fixture.detectChanges();
+    expect(component.isFormValid()).toBe(true);
+  });
+
   it('copy regression test: does not contain any prohibited financial confirmation copy', async () => {
     fixture.detectChanges();
     await vi.advanceTimersByTimeAsync(0);

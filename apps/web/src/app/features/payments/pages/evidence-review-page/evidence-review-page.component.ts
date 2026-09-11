@@ -74,7 +74,11 @@ export class EvidenceReviewPageComponent implements OnInit {
   readonly isSubmitting = signal<boolean>(false);
   readonly evidence = signal<PaymentEvidenceRead | null>(null);
   readonly extraction = signal<EvidenceExtractionRead | null>(null);
+  readonly extractionLoaded = signal<boolean>(false);
+  readonly extractionLoadError = signal<string | null>(null);
   readonly reviews = signal<readonly EvidenceReviewRead[]>([]);
+  readonly reviewsLoaded = signal<boolean>(false);
+  readonly reviewsLoadError = signal<string | null>(null);
   readonly pageError = signal<string | null>(null);
   readonly isSuccessNoticeVisible = signal<boolean>(false);
 
@@ -99,12 +103,41 @@ export class EvidenceReviewPageComponent implements OnInit {
     return list.length > 0 ? list[list.length - 1] : null;
   });
 
+  // Review History State
+  readonly isReviewHistoryLoaded = computed<boolean>(() => {
+    return this.reviewsLoaded() && !this.reviewsLoadError();
+  });
+
   // Authoritative Effective Fields
   readonly effectiveFields = computed<EffectiveEvidenceFieldsRead | null>(() => {
+    const evi = this.evidence();
+    if (!evi) return null;
+
+    if (evi.status === 'REVIEWED') {
+      // Invariant: For REVIEWED evidence, latest review effective_fields is authoritative.
+      // NEVER fall back silently to OCR if reviews failed to load or history is missing!
+      if (this.reviewsLoadError() || !this.reviewsLoaded()) {
+        return null;
+      }
+      const review = this.latestReview();
+      if (review) {
+        return review.effective_fields;
+      }
+      return null;
+    }
+
+    // If review history exists, latest review is authoritative
     const review = this.latestReview();
     if (review) {
       return review.effective_fields;
     }
+
+    // For unreviewed evidence (EXTRACTED, FAILED), extraction baseline is required.
+    // If extraction failed to load, do NOT treat baseline as complete.
+    if (this.extractionLoadError() || !this.extractionLoaded()) {
+      return null;
+    }
+
     const ext = this.extraction();
     if (ext) {
       return {
@@ -143,6 +176,35 @@ export class EvidenceReviewPageComponent implements OnInit {
     return null;
   });
 
+  // Authoritative baseline loaded
+  readonly hasAuthoritativeBaseline = computed<boolean>(() => {
+    const evi = this.evidence();
+    if (!evi) return false;
+
+    if (evi.status === 'REVIEWED') {
+      return (
+        this.isReviewHistoryLoaded() &&
+        this.latestReview() !== null &&
+        this.effectiveFields() !== null
+      );
+    }
+
+    if (this.latestReview() !== null) {
+      return this.isReviewHistoryLoaded() && this.effectiveFields() !== null;
+    }
+
+    if (evi.status === 'EXTRACTED' || evi.status === 'FAILED') {
+      return (
+        this.extractionLoaded() &&
+        !this.extractionLoadError() &&
+        this.isReviewHistoryLoaded() &&
+        this.effectiveFields() !== null
+      );
+    }
+
+    return false;
+  });
+
   // Eligibility
   readonly isEligible = computed<boolean>(() => {
     const evi = this.evidence();
@@ -160,7 +222,7 @@ export class EvidenceReviewPageComponent implements OnInit {
   readonly formState = signal<Record<ReviewableFieldKey, FormFieldState>>({
     payment_method: { initialValue: null, currentValue: null, isExplicitlyCleared: false },
     amount: { initialValue: null, currentValue: null, isExplicitlyCleared: false },
-    currency: { initialValue: 'PEN', currentValue: 'PEN', isExplicitlyCleared: false },
+    currency: { initialValue: null, currentValue: null, isExplicitlyCleared: false },
     operation_code: { initialValue: null, currentValue: null, isExplicitlyCleared: false },
     recipient: { initialValue: null, currentValue: null, isExplicitlyCleared: false },
     occurred_at: { initialValue: null, currentValue: null, isExplicitlyCleared: false },
@@ -185,6 +247,8 @@ export class EvidenceReviewPageComponent implements OnInit {
   readonly isFormValid = computed<boolean>(() => {
     if (!this.canReview()) return false;
     if (!this.isEligible()) return false;
+    if (!this.hasAuthoritativeBaseline()) return false;
+    if (!this.isReviewHistoryLoaded()) return false;
     if (!this.reasonValidation().valid) return false;
     if (!this.isAmountValid()) return false;
     return true;
@@ -239,6 +303,10 @@ export class EvidenceReviewPageComponent implements OnInit {
   async loadAll(): Promise<void> {
     this.isLoading.set(true);
     this.pageError.set(null);
+    this.extractionLoaded.set(false);
+    this.extractionLoadError.set(null);
+    this.reviewsLoaded.set(false);
+    this.reviewsLoadError.set(null);
 
     try {
       const pId = this.paymentId();
@@ -254,20 +322,40 @@ export class EvidenceReviewPageComponent implements OnInit {
       }
       this.evidence.set(foundEvidence);
 
-      // 2. Extraction record (if exists)
+      // 2. Extraction record (if exists or expected)
       try {
         const ext = await this.paymentsRepo.getEvidenceExtraction(pId, eId);
         this.extraction.set(ext);
-      } catch {
+        this.extractionLoaded.set(true);
+        this.extractionLoadError.set(null);
+      } catch (err: unknown) {
         this.extraction.set(null);
+        this.extractionLoaded.set(false);
+        if (
+          foundEvidence.status === 'EXTRACTED' ||
+          foundEvidence.status === 'REVIEWED' ||
+          foundEvidence.status === 'FAILED'
+        ) {
+          this.extractionLoadError.set(
+            getApiErrorMessage(err, REVIEW_COPIES.EXTRACTION_LOAD_ERROR)
+          );
+        }
       }
 
       // 3. Reviews list
       try {
         const revList = await this.paymentsRepo.listEvidenceReviews(pId, eId);
         this.reviews.set(revList);
-      } catch {
+        this.reviewsLoaded.set(true);
+        this.reviewsLoadError.set(null);
+      } catch (err: unknown) {
         this.reviews.set([]);
+        this.reviewsLoaded.set(false);
+        this.reviewsLoadError.set(
+          foundEvidence.status === 'REVIEWED'
+            ? REVIEW_COPIES.REVIEWS_LOAD_ERROR
+            : getApiErrorMessage(err, 'No pudimos cargar el historial de revisiones.')
+        );
       }
 
       // Check integrity failure
@@ -278,7 +366,7 @@ export class EvidenceReviewPageComponent implements OnInit {
         return;
       }
 
-      // 4. Initialize form state from effective fields
+      // 4. Initialize form state from effective fields if available
       this.resetFormFromEffective();
 
       // 5. Load secure view intent
@@ -341,8 +429,8 @@ export class EvidenceReviewPageComponent implements OnInit {
         isExplicitlyCleared: false,
       },
       currency: {
-        initialValue: effective.currency.value || 'PEN',
-        currentValue: effective.currency.value || 'PEN',
+        initialValue: effective.currency.value ?? null,
+        currentValue: effective.currency.value ?? null,
         isExplicitlyCleared: false,
       },
       operation_code: {
@@ -419,6 +507,11 @@ export class EvidenceReviewPageComponent implements OnInit {
       return;
     }
 
+    if (!this.hasAuthoritativeBaseline() || !this.isReviewHistoryLoaded()) {
+      this.message.error(REVIEW_COPIES.AUTHORITATIVE_LOAD_ERROR);
+      return;
+    }
+
     if (!this.isFormValid() || this.isSubmitting()) {
       return;
     }
@@ -470,6 +563,8 @@ export class EvidenceReviewPageComponent implements OnInit {
         this.evidence.set(foundEvi);
       }
       this.reviews.set(updatedReviews);
+      this.reviewsLoaded.set(true);
+      this.reviewsLoadError.set(null);
 
       // Reset form to the new effective fields
       this.resetFormFromEffective();

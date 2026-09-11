@@ -64,6 +64,44 @@
         </div>
       }
 
+      <!-- Reviews Load Error Banner -->
+      @if (reviewsLoadError(); as revErr) {
+        <div class="review-error-banner" role="alert" data-testid="reviews-load-error-banner">
+          <span nz-icon nzType="exclamation-circle" class="error-icon" aria-hidden="true"></span>
+          <div class="error-banner-content">
+            <strong class="error-title">{{ copies.REVIEWS_LOAD_ERROR }}</strong>
+            <p class="error-text">{{ revErr }}</p>
+          </div>
+          <button
+            type="button"
+            class="btn-retry"
+            (click)="loadAll()"
+            data-testid="btn-retry-reviews"
+          >
+            {{ copies.RETRY_CTA }}
+          </button>
+        </div>
+      }
+
+      <!-- Extraction Load Error Banner -->
+      @if (extractionLoadError(); as extErr) {
+        <div class="review-error-banner" role="alert" data-testid="extraction-load-error-banner">
+          <span nz-icon nzType="exclamation-circle" class="error-icon" aria-hidden="true"></span>
+          <div class="error-banner-content">
+            <strong class="error-title">{{ copies.EXTRACTION_LOAD_ERROR }}</strong>
+            <p class="error-text">{{ extErr }}</p>
+          </div>
+          <button
+            type="button"
+            class="btn-retry"
+            (click)="loadAll()"
+            data-testid="btn-retry-extraction"
+          >
+            {{ copies.RETRY_CTA }}
+          </button>
+        </div>
+      }
+
       <!-- Integrity Blocked Notice -->
       @if (isIntegrityBlocked()) {
         <div class="review-warning-banner" role="alert" data-testid="integrity-blocked-banner">
@@ -173,7 +211,7 @@
             <div class="effective-field-row" data-testid="eff-currency">
               <span class="field-name">Moneda:</span>
               <div class="field-val-group">
-                <span class="field-val">{{ eff.currency.value || 'PEN' }}</span>
+                <span class="field-val">{{ eff.currency.value || 'No detectado' }}</span>
                 <span class="source-tag" [attr.data-source]="eff.currency.source || 'OCR'">
                   {{ eff.currency.source === 'HUMAN_REVIEW' ? 'Revisado' : 'OCR' }}
                 </span>
@@ -212,6 +250,26 @@
                 </span>
               </div>
             </div>
+          </div>
+        </section>
+      } @else if (evidence() && (!hasAuthoritativeBaseline() || !isReviewHistoryLoaded())) {
+        <section class="review-section authority-error-section" aria-labelledby="authority-error-title">
+          <div class="section-header-row">
+            <h2 id="authority-error-title" class="section-title">Datos vigentes del comprobante</h2>
+          </div>
+          <div class="authority-error-box" data-testid="authority-error-state">
+            <span nz-icon nzType="exclamation-circle" class="error-icon" aria-hidden="true"></span>
+            <p class="error-text">
+              {{ reviewsLoadError() || extractionLoadError() || copies.AUTHORITATIVE_LOAD_ERROR }}
+            </p>
+            <button
+              type="button"
+              class="btn-retry"
+              (click)="loadAll()"
+              data-testid="btn-retry-authority-summary"
+            >
+              {{ copies.RETRY_CTA }}
+            </button>
           </div>
         </section>
       }
@@ -322,18 +380,42 @@
             <div class="form-group" data-testid="form-group-currency">
               <div class="label-row">
                 <label for="input-currency" class="form-label">Moneda</label>
+                @if (formState().currency.isExplicitlyCleared) {
+                  <span class="cleared-indicator">Marcado como no detectado</span>
+                }
               </div>
               <div class="input-action-row">
-                <input
-                  type="text"
+                <select
                   id="input-currency"
                   name="currency"
-                  class="form-input"
-                  value="PEN"
-                  readonly
-                  disabled
+                  class="form-select"
+                  [ngModel]="formState().currency.currentValue"
+                  (ngModelChange)="onFieldValueChange('currency', $event)"
+                  [disabled]="formState().currency.isExplicitlyCleared"
                   data-testid="input-currency"
-                />
+                >
+                  <option [ngValue]="null">No detectado</option>
+                  <option value="PEN">PEN</option>
+                </select>
+                @if (formState().currency.isExplicitlyCleared) {
+                  <button
+                    type="button"
+                    class="btn-restore-field"
+                    (click)="onRestoreField('currency')"
+                    data-testid="btn-restore-currency"
+                  >
+                    Restablecer
+                  </button>
+                } @else {
+                  <button
+                    type="button"
+                    class="btn-clear-field"
+                    (click)="onClearField('currency')"
+                    data-testid="btn-clear-currency"
+                  >
+                    Quitar valor
+                  </button>
+                }
               </div>
             </div>
 
@@ -490,6 +572,26 @@
                 </span>
               }
             </div>
+
+            <!-- Authoritative Baseline Missing Warning -->
+            @if (!hasAuthoritativeBaseline() || !isReviewHistoryLoaded()) {
+              <div class="authority-warning-box" role="alert" data-testid="authority-missing-warning">
+                <span nz-icon nzType="warning" class="warning-icon" aria-hidden="true"></span>
+                <div class="warning-text-wrap">
+                  <p class="warning-text">
+                    {{ reviewsLoadError() || extractionLoadError() || copies.AUTHORITATIVE_LOAD_ERROR }}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="btn-retry"
+                  (click)="loadAll()"
+                  data-testid="btn-retry-authority"
+                >
+                  {{ copies.RETRY_CTA }}
+                </button>
+              </div>
+            }
 
             <!-- Submit Action -->
             <div class="form-submit-row">
