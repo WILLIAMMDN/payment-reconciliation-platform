@@ -462,7 +462,6 @@ describe('NewSalePageComponent', () => {
       component.selectedMethod.set('PLIN');
       component.reference.set('REF-98765');
       component.customerNote.set('Cliente frecuente');
-      component.cashierName.set('Cajero Turno Tarde');
 
       connectivity.setMockOnline(false);
       const createSaleSpy = vi.spyOn(salesRepo, 'createSale');
@@ -477,7 +476,6 @@ describe('NewSalePageComponent', () => {
       expect(component.selectedMethod()).toBe('PLIN');
       expect(component.reference()).toBe('REF-98765');
       expect(component.customerNote()).toBe('Cliente frecuente');
-      expect(component.cashierName()).toBe('Cajero Turno Tarde');
     });
 
     it('should prevent double submit regression when already submitting', async () => {

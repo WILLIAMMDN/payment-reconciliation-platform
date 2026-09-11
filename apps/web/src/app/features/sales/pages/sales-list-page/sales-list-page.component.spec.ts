@@ -10,6 +10,7 @@ import {
   ClockCircleOutline,
   ArrowRightOutline,
   EyeOutline,
+  SyncOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { SalesListPageComponent } from './sales-list-page.component';
@@ -34,6 +35,7 @@ describe('SalesListPageComponent', () => {
           ClockCircleOutline,
           ArrowRightOutline,
           EyeOutline,
+          SyncOutline,
         ]),
         { provide: SalesRepository, useClass: InMemorySalesRepository },
       ],

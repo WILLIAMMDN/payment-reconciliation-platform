@@ -79,6 +79,17 @@ export class CashPageComponent {
     }
   });
 
+  readonly canProvision = computed(() => {
+    if (this.businessContext.activeBusiness()) {
+      return (
+        this.businessContext.hasPermission('create_branch') &&
+        this.businessContext.hasPermission('create_register')
+      );
+    }
+    return this.config.devContext.role !== 'WORKER';
+  });
+  readonly noRegisterAssigned = this.shiftContext.noRegisterAssigned;
+
   // Authorization from backend permissions with devContext fallback
   readonly canReverse = computed(() => {
     if (this.businessContext.activeBusiness()) {
@@ -87,6 +98,9 @@ export class CashPageComponent {
     return this.config.devContext.role !== 'WORKER';
   });
   readonly canOpenShift = computed(() => {
+    if (this.shiftContext.noRegisterAssigned()) {
+      return false;
+    }
     if (this.businessContext.activeBusiness()) {
       return this.businessContext.hasPermission('open_shift');
     }
@@ -95,13 +109,15 @@ export class CashPageComponent {
 
   // Open shift modal state
   readonly showOpenShiftModal = signal<boolean>(false);
-  readonly openingCashInput = signal<string>('100.00');
+  readonly openingCashInput = signal<string>('');
   readonly isOpeningShift = signal<boolean>(false);
   readonly openShiftError = signal<string | null>(null);
   readonly normalizedOpeningCash = computed(() => normalizeMoneyInput(this.openingCashInput()));
   readonly isValidOpeningCash = computed(() => {
+    const raw = this.openingCashInput().trim();
+    if (!raw) return false;
     const norm = this.normalizedOpeningCash();
-    if (!norm) return false;
+    if (norm === null || norm === '') return false;
     try {
       return parseExactMoneyToBigInt(norm) >= 0n;
     } catch {
@@ -138,7 +154,7 @@ export class CashPageComponent {
   });
 
   constructor() {
-    this.shiftContext.loadCurrentShift().subscribe((shift) => {
+    this.shiftContext.initShiftForBusiness(this.canProvision()).subscribe((shift) => {
       if (shift) {
         if (shift.status === 'OPEN') {
           this.cashRepo.loadCashPosition(shift.id).subscribe();
@@ -150,11 +166,15 @@ export class CashPageComponent {
   }
 
   openShiftDialog(): void {
+    if (this.shiftContext.noRegisterAssigned() || !this.shiftContext.activeRegisterId()) {
+      this.message.warning('No hay una caja asignada o configurada para este negocio.');
+      return;
+    }
     if (!this.canOpenShift()) {
       this.message.warning('Tu rol no tiene permisos para abrir turno.');
       return;
     }
-    this.openingCashInput.set('100.00');
+    this.openingCashInput.set('');
     this.openShiftError.set(null);
     this.showOpenShiftModal.set(true);
   }

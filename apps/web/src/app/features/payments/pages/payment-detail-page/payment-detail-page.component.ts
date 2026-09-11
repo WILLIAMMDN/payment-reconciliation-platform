@@ -98,4 +98,34 @@ export class PaymentDetailPageComponent implements OnInit {
       void this.loadPaymentDetails(id);
     }
   }
+
+  formatDuplicateSignal(signal: string): string {
+    switch (signal) {
+      case 'IDENTICAL_EVIDENCE_SHA':
+        return 'Comprobante duplicado (mismo archivo utilizado previamente)';
+      case 'SAME_CODE_AND_AMOUNT':
+      case 'MATCHING_AMOUNT_AND_CODE':
+        return 'Mismo código de operación y monto registrado previamente';
+      case 'SUSPECTED_DUPLICATE':
+        return 'Posible pago duplicado detectado';
+      default:
+        return 'Coincidencia detectada con otra transacción';
+    }
+  }
+
+  formatDuplicateStatus(status: string): string {
+    switch (status) {
+      case 'SUSPECTED_DUPLICATE':
+      case 'POTENTIAL_DUPLICATE':
+        return 'En revisión por sospecha de duplicado';
+      case 'CONFIRMED_DUPLICATE':
+        return 'Duplicado confirmado';
+      case 'RESOLVED_VALID':
+        return 'Aclarado como válido';
+      case 'DISMISSED':
+        return 'Descartado';
+      default:
+        return 'Sin alertas';
+    }
+  }
 }

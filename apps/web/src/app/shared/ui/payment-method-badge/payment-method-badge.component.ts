@@ -11,10 +11,14 @@ import {
   imports: [NzIconDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <span class="method-badge" [class]="'method-' + method().toLowerCase()">
-      <span nz-icon [nzType]="iconName()" class="badge-icon" aria-hidden="true"></span>
-      <span class="badge-label">{{ label() }}</span>
-    </span>
+    @if (method()) {
+      <span class="method-badge" [class]="'method-' + (method() || '').toLowerCase()">
+        <span nz-icon [nzType]="iconName()" class="badge-icon" aria-hidden="true"></span>
+        <span class="badge-label">{{ label() }}</span>
+      </span>
+    } @else {
+      <span class="text-muted-dash">—</span>
+    }
   `,
   styles: `
     .method-badge {
@@ -30,6 +34,11 @@ import {
       background-color: var(--recon-color-surface, #ffffff);
       color: var(--recon-color-ink, #111827);
       white-space: nowrap;
+    }
+
+    .text-muted-dash {
+      color: var(--recon-color-slate, #64748b);
+      font-weight: 500;
     }
 
     .badge-icon {
@@ -53,9 +62,12 @@ import {
   `,
 })
 export class PaymentMethodBadgeComponent {
-  readonly method = input.required<PaymentMethod>();
+  readonly method = input<PaymentMethod | null | undefined>();
 
-  readonly label = computed(() => PAYMENT_METHOD_LABELS[this.method()]);
+  readonly label = computed(() => {
+    const m = this.method();
+    return m ? PAYMENT_METHOD_LABELS[m] : '—';
+  });
 
   readonly iconName = computed(() => {
     switch (this.method()) {
@@ -68,6 +80,8 @@ export class PaymentMethodBadgeComponent {
         return 'bank';
       case 'CARD':
         return 'credit-card';
+      default:
+        return 'question';
     }
   });
 }

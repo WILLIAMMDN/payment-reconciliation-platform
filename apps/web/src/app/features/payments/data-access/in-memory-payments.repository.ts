@@ -34,6 +34,10 @@ export class InMemoryPaymentsRepository extends PaymentsRepository {
     return this.store.payments;
   }
 
+  override async loadPayments(): Promise<readonly Payment[]> {
+    return this.store.payments();
+  }
+
   override async getPaymentById(paymentId: string): Promise<PaymentRead> {
     const p = this.store.payments().find((x) => x.id === paymentId);
     if (!p) throw new Error('Pago no encontrado');
@@ -51,7 +55,7 @@ export class InMemoryPaymentsRepository extends PaymentsRepository {
       created_at: p.createdAt,
       allocation: {
         payment_id: p.id,
-        sale_id: p.saleId,
+        sale_id: p.saleId || '',
         allocated_amount: p.amountString || p.amount,
         currency: p.currency,
       },

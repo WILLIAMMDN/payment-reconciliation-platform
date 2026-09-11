@@ -21,6 +21,25 @@ export class HttpSalesRepository extends SalesRepository {
     return this.store.sales;
   }
 
+  override async loadSales(): Promise<readonly Sale[]> {
+    const list = await firstValueFrom(this.salesApi.listSales());
+    const sales: Sale[] = list.map((read) => ({
+      id: read.id,
+      saleNumber: read.sale_number,
+      totalAmount: read.total_amount,
+      currency: read.currency,
+      status: (read.status as 'RECORDED') ?? 'RECORDED',
+      createdAt: read.created_at,
+      occurredAt: read.occurred_at,
+      branchId: read.branch_id,
+      registerId: read.register_id,
+      shiftId: read.shift_id,
+      createdByUserId: read.created_by_user_id,
+    }));
+    this.store.sales.set(sales);
+    return sales;
+  }
+
   override async getSaleById(saleId: string): Promise<Sale> {
     const existing = this.store.sales().find((s) => s.id === saleId);
     try {
@@ -30,12 +49,17 @@ export class HttpSalesRepository extends SalesRepository {
         saleNumber: read.sale_number,
         totalAmount: read.total_amount,
         currency: read.currency,
-        primaryPaymentMethod: existing?.primaryPaymentMethod ?? 'CASH',
-        paymentIds: existing?.paymentIds ?? [],
-        cashierName: existing?.cashierName ?? 'Cajero Principal',
         status: (read.status as 'RECORDED') ?? 'RECORDED',
         createdAt: read.created_at,
+        occurredAt: read.occurred_at,
+        branchId: read.branch_id,
+        registerId: read.register_id,
+        shiftId: read.shift_id,
+        createdByUserId: read.created_by_user_id,
         customerNote: existing?.customerNote,
+        primaryPaymentMethod: existing?.primaryPaymentMethod ?? null,
+        cashierName: existing?.cashierName ?? null,
+        paymentIds: existing?.paymentIds ?? [],
       };
     } catch (err: unknown) {
       if (existing) {
@@ -51,6 +75,11 @@ export class HttpSalesRepository extends SalesRepository {
       throw new Error('El turno de caja no está abierto. Debes abrir caja primero.');
     }
 
+    const branchId = this.shiftContext.activeBranchId() ?? this.shiftContext.activeRegister()?.branch_id;
+    if (!branchId) {
+      throw new Error('No hay una sede activa configurada para registrar la venta.');
+    }
+
     const key = idempotencyKey || generateIdempotencyKey();
     const saleNumber = dto.saleNumber || `VTA-${Date.now().toString().slice(-6)}`;
     const totalAmount = dto.totalAmount;
@@ -61,7 +90,7 @@ export class HttpSalesRepository extends SalesRepository {
     const saleRead = await firstValueFrom(
       this.salesApi.createSale(
         {
-          branch_id: this.shiftContext.activeBranchId(),
+          branch_id: branchId,
           register_id: shift.register_id,
           shift_id: shift.id,
           sale_number: saleNumber,
@@ -79,9 +108,14 @@ export class HttpSalesRepository extends SalesRepository {
       currency: saleRead.currency,
       primaryPaymentMethod: dto.paymentMethod,
       paymentIds: [],
-      cashierName: dto.cashierName || 'Cajero Principal',
+      cashierName: dto.cashierName ?? null,
       status: 'RECORDED',
       createdAt: saleRead.created_at,
+      occurredAt: saleRead.occurred_at,
+      branchId: saleRead.branch_id,
+      registerId: saleRead.register_id,
+      shiftId: saleRead.shift_id,
+      createdByUserId: saleRead.created_by_user_id,
       customerNote: dto.customerNote,
     };
 

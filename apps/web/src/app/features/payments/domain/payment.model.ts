@@ -10,14 +10,18 @@ export type PaymentStatus = 'RECORDED' | 'REGISTERED' | 'PENDING';
 
 export interface Payment {
   readonly id: string;
-  readonly saleId: string;
-  readonly saleNumber: string;
   readonly amount: string; // Canonical exact decimal string e.g. "150.50" (ADR-004)
   readonly amountString: string; // Compatibility alias
   readonly currency: string;
   readonly method: PaymentMethod;
   readonly status: PaymentStatus;
   readonly createdAt: string;
+  readonly occurredAt?: string;
+  readonly shiftId?: string;
+  readonly createdByUserId?: string;
+  readonly duplicateStatus?: string;
+  readonly saleId?: string;
+  readonly saleNumber?: string;
   readonly reference?: string;
   readonly note?: string;
   /** @deprecated Legacy mock helper only; never an authority for real financial paths */

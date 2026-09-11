@@ -19,6 +19,7 @@ import {
  */
 export abstract class PaymentsRepository {
   abstract getPayments(): Signal<readonly Payment[]>;
+  abstract loadPayments(): Promise<readonly Payment[]>;
 
   abstract getPaymentById(paymentId: string): Promise<PaymentRead>;
 

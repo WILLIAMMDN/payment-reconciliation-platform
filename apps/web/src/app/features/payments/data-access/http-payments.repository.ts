@@ -33,6 +33,26 @@ export class HttpPaymentsRepository extends PaymentsRepository {
     return this.store.payments;
   }
 
+  override async loadPayments(): Promise<readonly Payment[]> {
+    const list = await firstValueFrom(this.paymentsApi.listPayments());
+    const payments: Payment[] = list.map((read) => ({
+      id: read.id,
+      amount: read.amount,
+      amountString: read.amount,
+      currency: read.currency,
+      method: read.method as PaymentMethod,
+      status: 'RECORDED',
+      createdAt: read.created_at,
+      occurredAt: read.occurred_at,
+      shiftId: read.shift_id,
+      createdByUserId: read.created_by_user_id,
+      duplicateStatus: read.duplicate_status,
+      saleId: read.allocation?.sale_id,
+    }));
+    this.store.payments.set(payments);
+    return payments;
+  }
+
   override async getPaymentById(paymentId: string): Promise<PaymentRead> {
     return firstValueFrom(this.paymentsApi.getPayment(paymentId));
   }

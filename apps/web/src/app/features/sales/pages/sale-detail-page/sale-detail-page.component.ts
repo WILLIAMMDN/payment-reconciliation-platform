@@ -9,15 +9,15 @@ import {
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { NzIconDirective } from 'ng-zorro-antd/icon';
+import { firstValueFrom } from 'rxjs';
 
 import { SalesRepository } from '../../data-access/sales.repository';
 import { Sale } from '../../domain/sale.model';
-import { PaymentsRepository } from '../../../payments/data-access/payments.repository';
-import { Payment } from '../../../payments/domain/payment.model';
+import { SalesApiService } from '../../data-access/sales-api.service';
+import { PaymentRead } from '../../../payments/data-access/payments-http.models';
 import { MoneyDisplayComponent } from '../../../../shared/ui/money-display/money-display.component';
 import { PaymentMethodBadgeComponent } from '../../../../shared/ui/payment-method-badge/payment-method-badge.component';
 import { PaymentStatusBadgeComponent } from '../../../../shared/ui/payment-status-badge/payment-status-badge.component';
-import { BusinessContextService } from '../../../../core/business/business-context.service';
 import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
 
 @Component({
@@ -39,24 +39,21 @@ export class SaleDetailPageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly salesRepo = inject(SalesRepository);
-  private readonly paymentsRepo = inject(PaymentsRepository);
-  private readonly businessContext = inject(BusinessContextService);
+  private readonly salesApi = inject(SalesApiService);
 
   readonly saleId = signal<string>('');
   readonly sale = signal<Sale | null>(null);
+  readonly relatedPayments = signal<readonly PaymentRead[]>([]);
   readonly isLoading = signal<boolean>(true);
   readonly errorMessage = signal<string | null>(null);
   readonly isForbidden = signal<boolean>(false);
 
-  // Associated payments from local reactive payments store
-  readonly relatedPayments = computed<readonly Payment[]>(() => {
-    const s = this.sale();
-    if (!s) return [];
-    const id = s.id;
-    const num = s.saleNumber;
-    return this.paymentsRepo.getPayments()().filter(
-      (p) => p.saleId === id || p.saleNumber === num
-    );
+  readonly primaryMethod = computed(() => {
+    const list = this.relatedPayments();
+    if (list.length > 0) {
+      return list[0].method;
+    }
+    return this.sale()?.primaryPaymentMethod ?? null;
   });
 
   ngOnInit(): void {
@@ -75,15 +72,17 @@ export class SaleDetailPageComponent implements OnInit {
     this.isForbidden.set(false);
 
     try {
-      const result = await this.salesRepo.getSaleById(saleId);
-      this.sale.set(result);
+      const [saleResult, paymentsResult] = await Promise.all([
+        this.salesRepo.getSaleById(saleId),
+        firstValueFrom(this.salesApi.listSalePayments(saleId)).catch(() => []),
+      ]);
+      this.sale.set(saleResult);
+      this.relatedPayments.set(paymentsResult);
     } catch (err: unknown) {
       const status = (err as { status?: number })?.status;
       if (status === 403) {
         this.isForbidden.set(true);
-        this.errorMessage.set(
-          'Tu rol actual no tiene permisos para auditar el detalle financiero de esta venta (VIEW_FINANCIAL_AUDIT).'
-        );
+        this.errorMessage.set('No tienes permisos para consultar los detalles de esta venta.');
       } else {
         this.errorMessage.set(getApiErrorMessage(err, 'Error al cargar la venta solicitada.'));
       }

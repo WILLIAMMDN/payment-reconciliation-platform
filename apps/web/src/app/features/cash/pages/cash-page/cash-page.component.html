@@ -56,7 +56,22 @@
   </div>
 
   <!-- Shift Guard Alert Banner -->
-  @if (!isShiftOpen()) {
+  @if (noRegisterAssigned()) {
+    <div class="shift-warning-banner" role="alert" data-testid="no-register-banner">
+      <div class="warning-icon-col">
+        <span nz-icon nzType="warning" class="warning-icon" aria-hidden="true"></span>
+      </div>
+      <div class="warning-content">
+        <h3 class="warning-title">Sin caja disponible</h3>
+        <p class="warning-desc">
+          No hay una caja configurada o asignada para operar en este negocio.
+          @if (!canProvision()) {
+            Solicita a un administrador o propietario que configure la sede y caja operativa antes de abrir turno.
+          }
+        </p>
+      </div>
+    </div>
+  } @else if (!isShiftOpen()) {
     <div class="shift-warning-banner" role="alert">
       <div class="warning-icon-col">
         <span nz-icon nzType="exclamation-circle" class="warning-icon" aria-hidden="true"></span>

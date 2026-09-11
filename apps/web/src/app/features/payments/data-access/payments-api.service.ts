@@ -50,6 +50,11 @@ export class PaymentsApiService {
     return this.http.get<PaymentRead>(url);
   }
 
+  listPayments(limit = 100, offset = 0): Observable<readonly PaymentRead[]> {
+    const url = `${this.config.apiBaseUrl}/payments?limit=${limit}&offset=${offset}`;
+    return this.http.get<readonly PaymentRead[]>(url);
+  }
+
   listDuplicateCandidates(paymentId: string): Observable<PaymentDuplicateCandidateRead[]> {
     const url = `${this.config.apiBaseUrl}/payments/${paymentId}/duplicate-candidates`;
     return this.http.get<PaymentDuplicateCandidateRead[]>(url);

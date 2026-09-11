@@ -67,6 +67,23 @@
     </div>
   </div>
 
+  <!-- Loading & Error States -->
+  @if (isLoading()) {
+    <div class="loading-state-card" role="status">
+      <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
+      <span>Cargando pagos...</span>
+    </div>
+  }
+
+  @if (errorMessage()) {
+    <div class="error-banner" role="alert">
+      <span>{{ errorMessage() }}</span>
+      <button type="button" class="btn-retry-action" (click)="loadPayments()">
+        Reintentar
+      </button>
+    </div>
+  }
+
   <!-- Desktop Table -->
   <div class="table-container desktop-only">
     <nz-table
@@ -99,9 +116,13 @@
               <app-payment-method-badge [method]="payment.method"></app-payment-method-badge>
             </td>
             <td>
-              <a [routerLink]="['/sales', payment.saleId]" class="sale-link">
-                #{{ payment.saleNumber }}
-              </a>
+              @if (payment.saleId) {
+                <a [routerLink]="['/sales', payment.saleId]" class="sale-link">
+                  #{{ payment.saleNumber || payment.saleId.slice(0, 8) }}
+                </a>
+              } @else {
+                <span class="text-subtle">—</span>
+              }
             </td>
             <td>
               <app-payment-status-badge [status]="payment.status"></app-payment-status-badge>
@@ -175,7 +196,7 @@
           </div>
         </div>
         <div class="card-row card-footer-row">
-          <span class="label-sub">Venta: #{{ payment.saleNumber }}</span>
+          <span class="label-sub">Venta: #{{ payment.saleNumber || (payment.saleId ? payment.saleId.slice(0, 8) : '—') }}</span>
           @if (payment.reference) {
             <span class="label-ref">{{ payment.reference }}</span>
           }
@@ -185,9 +206,11 @@
             <span>Ver detalle de pago</span>
             <span nz-icon nzType="arrow-right" aria-hidden="true"></span>
           </a>
-          <a [routerLink]="['/sales', payment.saleId]" class="mobile-card-sublink">
-            <span>Venta #{{ payment.saleNumber }}</span>
-          </a>
+          @if (payment.saleId) {
+            <a [routerLink]="['/sales', payment.saleId]" class="mobile-card-sublink">
+              <span>Venta #{{ payment.saleNumber || payment.saleId.slice(0, 8) }}</span>
+            </a>
+          }
         </div>
         @if (isDigitalMethod(payment.method)) {
           <div class="card-row card-ocr-action">
