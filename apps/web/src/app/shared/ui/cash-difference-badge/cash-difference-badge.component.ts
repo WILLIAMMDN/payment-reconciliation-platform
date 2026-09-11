@@ -26,13 +26,14 @@ import { CashCloseStatus } from '../../../features/cash/data-access/cash-close-h
     .diff-badge {
       display: inline-flex;
       align-items: center;
-      gap: var(--recon-space-0-5);
-      padding: 4px 10px;
-      border-radius: var(--recon-radius-sm);
+      gap: var(--recon-space-0-5, 4px);
+      padding: 3px 8px;
+      border-radius: var(--recon-radius-sm, 4px);
       font-size: 13px;
       font-weight: 600;
       line-height: 1.4;
-      border: 1px solid var(--recon-color-border);
+      border: 1px solid var(--recon-color-border, #d6dde8);
+      background-color: var(--recon-color-surface, #ffffff);
       white-space: nowrap;
     }
 
@@ -47,25 +48,22 @@ import { CashCloseStatus } from '../../../features/cash/data-access/cash-close-h
 
     /* Balanced = Success token #16803A */
     .diff-balanced {
-      background-color: #edf8f0;
-      border-color: #a7dfb8;
-      color: var(--recon-color-success);
+      border-left: 3px solid var(--recon-color-success, #16803a);
+      color: var(--recon-color-success, #16803a);
     }
 
     /* Shortage / Deficit = Danger token #C93636 */
     .diff-deficit,
     .diff-difference-shortage {
-      background-color: #fdf2f2;
-      border-color: #f8b4b4;
-      color: var(--recon-color-danger);
+      border-left: 3px solid var(--recon-color-danger, #c93636);
+      color: var(--recon-color-danger, #c93636);
     }
 
     /* Overage / Surplus = Warning token #B76A00 */
     .diff-surplus,
     .diff-difference-overage {
-      background-color: #fef8ed;
-      border-color: #fbd38d;
-      color: var(--recon-color-warning);
+      border-left: 3px solid var(--recon-color-warning, #b76a00);
+      color: var(--recon-color-warning, #b76a00);
     }
   `,
 })

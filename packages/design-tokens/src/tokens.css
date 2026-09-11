@@ -34,10 +34,12 @@
   --recon-radius-md: 6px;
   --recon-radius-lg: 8px;
 
-  /* Subtle functional shadows */
-  --recon-shadow-sm: 0 1px 2px 0 rgba(17, 24, 39, 0.05);
-  --recon-shadow-md: 0 2px 4px -1px rgba(17, 24, 39, 0.06), 0 4px 6px -1px rgba(17, 24, 39, 0.08);
-  --recon-shadow-lg: 0 10px 15px -3px rgba(17, 24, 39, 0.08), 0 4px 6px -2px rgba(17, 24, 39, 0.04);
+  /* Strict shadow policy: default NO shadow */
+  --recon-shadow-none: none;
+  --recon-shadow-sm: none;
+  --recon-shadow-md: none;
+  --recon-shadow-lg: none;
+  --recon-shadow-elevation: 0 4px 12px rgba(17, 24, 39, 0.12); /* allowed-elevation: modals and floating overlays only */
 
   /* Typography */
   --recon-font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;

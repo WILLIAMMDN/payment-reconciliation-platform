@@ -89,7 +89,7 @@
           </div>
           <div class="banner-body-col">
             <div class="status-badge-row">
-              <span class="status-pill recorded">Pago digital registrado</span>
+              <span class="status-recorded-label">Pago digital registrado</span>
             </div>
             <p class="status-disclaimer">
               Los fondos aún no están confirmados ni acreditados en cuenta bancaria. Adjunta la foto o captura del comprobante de transferencia para su posterior verificación y conciliación.
@@ -98,17 +98,17 @@
         </div>
 
         <div class="payment-summary-strip">
-          <div class="summary-chip">
-            <span class="chip-label">Canal:</span>
-            <span class="chip-value highlight">{{ payment.method }}</span>
+          <div class="summary-item">
+            <span class="item-label">Canal:</span>
+            <span class="item-value highlight">{{ payment.method }}</span>
           </div>
-          <div class="summary-chip">
-            <span class="chip-label">Monto:</span>
-            <span class="chip-value bold">{{ formattedPreview() }}</span>
+          <div class="summary-item">
+            <span class="item-label">Monto:</span>
+            <span class="item-value bold">{{ formattedPreview() }}</span>
           </div>
-          <div class="summary-chip">
-            <span class="chip-label">Estado:</span>
-            <span class="chip-value text-primary">RECORDED</span>
+          <div class="summary-item">
+            <span class="item-label">Estado:</span>
+            <span class="item-value text-primary">RECORDED</span>
           </div>
         </div>
 
@@ -303,11 +303,11 @@
 
           <div class="quick-amounts-bar" aria-label="Montos rápidos">
             <span class="quick-label">Montos rápidos:</span>
-            <div class="chips-group">
+            <div class="quick-amounts-group">
               @for (val of quickAmounts; track val) {
                 <button
                   type="button"
-                  class="amount-chip"
+                  class="quick-amount-btn"
                   [class.active]="amountInput() === val.toFixed(2)"
                   [disabled]="!isShiftOpen() || isSubmitting()"
                   (click)="setQuickAmount(val)"

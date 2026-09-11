@@ -9,7 +9,6 @@ import {
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { NzIconDirective } from 'ng-zorro-antd/icon';
 import { NzDrawerComponent, NzDrawerContentDirective } from 'ng-zorro-antd/drawer';
-import { NzTagComponent } from 'ng-zorro-antd/tag';
 
 import { BusinessContextService } from '../../core/business/business-context.service';
 import { ConnectivityService } from '../../core/connectivity/connectivity.service';
@@ -33,7 +32,6 @@ export interface NavItem {
     NzIconDirective,
     NzDrawerComponent,
     NzDrawerContentDirective,
-    NzTagComponent,
     BusinessOnboardingComponent,
     BusinessSelectorComponent,
   ],

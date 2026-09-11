@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { DatePipe } from '@angular/common';
-import { NzTagComponent } from 'ng-zorro-antd/tag';
 import { NzIconDirective } from 'ng-zorro-antd/icon';
 
 import { CashCloseRead } from '../../domain/cash.model';
@@ -14,7 +13,6 @@ import { CashDifferenceBadgeComponent } from '../../../../shared/ui/cash-differe
   imports: [
     RouterLink,
     DatePipe,
-    NzTagComponent,
     NzIconDirective,
     MoneyDisplayComponent,
     CashDifferenceBadgeComponent,

@@ -9,7 +9,8 @@
     "watch": "ng build --watch --configuration development",
     "test": "ng test --watch=false",
     "typecheck": "tsc --noEmit",
-    "lint": "ng lint"
+    "lint": "ng lint",
+    "check:visual": "node scripts/check-visual-compliance.mjs"
   },
   "dependencies": {
     "@angular/animations": "^22.1.5",

@@ -20,50 +20,35 @@ import {
     .method-badge {
       display: inline-flex;
       align-items: center;
-      gap: var(--recon-space-0-5);
-      padding: 2px 8px;
-      border-radius: var(--recon-radius-sm);
+      gap: var(--recon-space-0-5, 4px);
+      padding: 2px 6px;
+      border-radius: var(--recon-radius-sm, 4px);
       font-size: 12px;
       font-weight: 600;
       line-height: 1.4;
-      border: 1px solid var(--recon-color-border);
-      background-color: var(--recon-color-surface);
-      color: var(--recon-color-ink);
+      border: 1px solid var(--recon-color-border, #d6dde8);
+      background-color: var(--recon-color-surface, #ffffff);
+      color: var(--recon-color-ink, #111827);
       white-space: nowrap;
     }
 
     .badge-icon {
       font-size: 13px;
+      color: var(--recon-color-slate, #526078);
     }
 
-    .method-cash {
-      background-color: #f6ffed;
-      border-color: #b7eb8f;
-      color: #389e0d;
+    .method-cash .badge-icon {
+      color: var(--recon-color-success, #16803a);
     }
 
-    .method-yape {
-      background-color: #f9f0ff;
-      border-color: #d3adf7;
-      color: #722ed1;
+    .method-yape .badge-icon,
+    .method-plin .badge-icon {
+      color: var(--recon-color-primary, #255dff);
     }
 
-    .method-plin {
-      background-color: #e6f7ff;
-      border-color: #91d5ff;
-      color: #096dd9;
-    }
-
-    .method-bank_transfer {
-      background-color: #f0f5ff;
-      border-color: #adc6ff;
-      color: #1d39c4;
-    }
-
-    .method-card {
-      background-color: #fff7e6;
-      border-color: #ffd591;
-      color: #d46b08;
+    .method-bank_transfer .badge-icon,
+    .method-card .badge-icon {
+      color: var(--recon-color-slate, #526078);
     }
   `,
 })

@@ -1,12 +1,11 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { NzTagComponent } from 'ng-zorro-antd/tag';
 import { NzIconDirective } from 'ng-zorro-antd/icon';
 
 @Component({
   selector: 'app-reports-page',
   standalone: true,
-  imports: [RouterLink, NzTagComponent, NzIconDirective],
+  imports: [RouterLink, NzIconDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './reports-page.component.html',
   styleUrl: './reports-page.component.css',

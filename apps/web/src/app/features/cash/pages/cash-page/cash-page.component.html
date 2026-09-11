@@ -20,7 +20,10 @@
 
       @if (activeClose(); as close) {
         <div class="closed-status-banner">
-          <nz-tag nzColor="default" class="badge-closed">Turno Cerrado</nz-tag>
+          <span class="closed-status-indicator">
+            <span class="status-dot dot-closed" aria-hidden="true"></span>
+            <span>Turno Cerrado</span>
+          </span>
           <app-cash-difference-badge
             [status]="close.status"
             [differenceAmount]="close.difference_amount"
@@ -184,28 +187,28 @@
               <td>
                 @switch (mov.type) {
                   @case ('INITIAL') {
-                    <nz-tag nzColor="blue">Apertura</nz-tag>
+                    <span class="movement-label type-opening">Apertura</span>
                   }
                   @case ('SALE') {
-                    <nz-tag nzColor="green">Venta Efectivo</nz-tag>
+                    <span class="movement-label type-sale">Venta Efectivo</span>
                   }
                   @case ('INFLOW') {
-                    <nz-tag nzColor="cyan">Ingreso Extra</nz-tag>
+                    <span class="movement-label type-inflow">Ingreso Extra</span>
                   }
                   @case ('CASH_IN') {
-                    <nz-tag nzColor="cyan">Ingreso Extra</nz-tag>
+                    <span class="movement-label type-inflow">Ingreso Extra</span>
                   }
                   @case ('OUTFLOW') {
-                    <nz-tag nzColor="red">Egreso Extra</nz-tag>
+                    <span class="movement-label type-outflow">Egreso Extra</span>
                   }
                   @case ('PAYOUT') {
-                    <nz-tag nzColor="orange">Egreso / Gasto</nz-tag>
+                    <span class="movement-label type-outflow">Egreso / Gasto</span>
                   }
                   @case ('CASH_DROP') {
-                    <nz-tag nzColor="purple">Retiro / Blindaje</nz-tag>
+                    <span class="movement-label type-drop">Retiro / Blindaje</span>
                   }
                   @case ('REVERSAL') {
-                    <nz-tag nzColor="volcano">Reversión</nz-tag>
+                    <span class="movement-label type-reversal">Reversión</span>
                   }
                 }
               </td>
