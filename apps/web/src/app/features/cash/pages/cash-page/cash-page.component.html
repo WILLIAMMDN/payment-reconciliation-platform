@@ -18,7 +18,18 @@
         <span>Registrar Movimiento</span>
       </button>
 
-      @if (activeClose(); as close) {
+      @if (!isShiftOpen()) {
+        <button
+          type="button"
+          class="cta-btn-action"
+          [disabled]="!canOpenShift()"
+          (click)="openShiftDialog()"
+          aria-label="Abrir turno de caja"
+        >
+          <span nz-icon nzType="unlock" aria-hidden="true"></span>
+          <span>Abrir Turno de Caja</span>
+        </button>
+      } @else if (activeClose(); as close) {
         <div class="closed-status-banner">
           <span class="closed-status-indicator">
             <span class="status-dot dot-closed" aria-hidden="true"></span>
@@ -45,7 +56,22 @@
   </div>
 
   <!-- Shift Guard Alert Banner -->
-  @if (!isShiftOpen()) {
+  @if (noRegisterAssigned()) {
+    <div class="shift-warning-banner" role="alert" data-testid="no-register-banner">
+      <div class="warning-icon-col">
+        <span nz-icon nzType="warning" class="warning-icon" aria-hidden="true"></span>
+      </div>
+      <div class="warning-content">
+        <h3 class="warning-title">Sin caja disponible</h3>
+        <p class="warning-desc">
+          No hay una caja configurada o asignada para operar en este negocio.
+          @if (!canProvision()) {
+            Solicita a un administrador o propietario que configure la sede y caja operativa antes de abrir turno.
+          }
+        </p>
+      </div>
+    </div>
+  } @else if (!isShiftOpen()) {
     <div class="shift-warning-banner" role="alert">
       <div class="warning-icon-col">
         <span nz-icon nzType="exclamation-circle" class="warning-icon" aria-hidden="true"></span>
@@ -53,8 +79,20 @@
       <div class="warning-content">
         <h3 class="warning-title">Abrir caja primero</h3>
         <p class="warning-desc">
-          No hay un turno de caja abierto en este punto de venta. Para registrar movimientos o arquear caja, primero debes abrir el turno de caja.
+          No hay un turno de caja abierto en este punto de venta. Para registrar cobros en efectivo, salidas o arquear caja, primero debes abrir el turno de caja indicando el saldo inicial.
         </p>
+      </div>
+      <div class="warning-actions">
+        <button
+          type="button"
+          class="cta-btn-action"
+          [disabled]="!canOpenShift()"
+          (click)="openShiftDialog()"
+          aria-label="Abrir turno de caja"
+        >
+          <span nz-icon nzType="unlock" aria-hidden="true"></span>
+          <span>Abrir Turno de Caja</span>
+        </button>
       </div>
     </div>
   }
@@ -447,6 +485,73 @@
         >
           <span nz-icon [nzType]="isSubmittingReversal() ? 'sync' : 'rollback'" [nzSpin]="isSubmittingReversal()" aria-hidden="true"></span>
           <span>{{ isSubmittingReversal() ? 'Revirtiendo...' : 'Confirmar Reversión' }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Modal: Abrir Turno de Caja -->
+@if (showOpenShiftModal()) {
+  <div class="modal-backdrop">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-open-shift-title">
+      <div class="modal-header">
+        <h3 id="modal-open-shift-title" class="modal-title">Apertura de Turno de Caja</h3>
+        <button type="button" class="btn-close" (click)="closeShiftDialog()" aria-label="Cerrar modal">
+          <span nz-icon nzType="close" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        @if (openShiftError()) {
+          <div class="modal-error-banner" role="alert">
+            <span nz-icon nzType="close-circle" class="error-icon" aria-hidden="true"></span>
+            <div class="modal-error-text">
+              <span>{{ openShiftError() }}</span>
+            </div>
+          </div>
+        }
+
+        <p class="reversal-notice" style="margin-bottom: var(--recon-space-2);">
+          <span nz-icon nzType="info-circle" aria-hidden="true"></span>
+          Indica el efectivo físico inicial en gaveta para comenzar las operaciones del turno.
+        </p>
+
+        <div class="form-group">
+          <label for="open-cash-amount" class="form-label">Efectivo Inicial en Gaveta (Fondo Fijo) <span class="required-star">*</span></label>
+          <div class="amount-input-group">
+            <span class="currency-prefix">S/</span>
+            <input
+              id="open-cash-amount"
+              type="text"
+              class="modal-input"
+              [ngModel]="openingCashInput()"
+              (ngModelChange)="openingCashInput.set($event)"
+              placeholder="0.00"
+              [disabled]="isOpeningShift()"
+            />
+          </div>
+          <span class="metric-note" style="margin-top: 4px; display: block;">Monto físico contado en monedas y billetes. Si inicia en cero, ingresa 0.00.</span>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button
+          type="button"
+          class="btn-modal-cancel"
+          (click)="closeShiftDialog()"
+          [disabled]="isOpeningShift()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn-modal-submit"
+          [disabled]="!isValidOpeningCash() || isOpeningShift()"
+          (click)="confirmOpenShift()"
+        >
+          <span nz-icon [nzType]="isOpeningShift() ? 'sync' : 'unlock'" [nzSpin]="isOpeningShift()" aria-hidden="true"></span>
+          <span>{{ isOpeningShift() ? 'Abriendo turno...' : 'Confirmar Apertura' }}</span>
         </button>
       </div>
     </div>

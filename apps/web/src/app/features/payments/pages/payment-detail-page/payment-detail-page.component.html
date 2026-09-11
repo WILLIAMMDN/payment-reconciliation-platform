@@ -1,0 +1,204 @@
+<div class="payment-detail-container">
+  <!-- Top Navigation & Header -->
+  <div class="page-top-bar">
+    <a routerLink="/payments" class="back-link" aria-label="Volver al registro de pagos">
+      <span nz-icon nzType="arrow-left" aria-hidden="true"></span>
+      <span>Volver a Pagos</span>
+    </a>
+
+    <div class="header-main-row">
+      <div class="header-titles">
+        <div class="title-row">
+          <h2 class="page-title">Detalle de Pago</h2>
+          @if (payment(); as p) {
+            <app-payment-method-badge [method]="p.method"></app-payment-method-badge>
+            <app-payment-status-badge status="REGISTERED"></app-payment-status-badge>
+          }
+        </div>
+        <p class="page-subtitle">Transacción registrada en el terminal de cobro</p>
+      </div>
+
+      <div class="header-actions">
+        @if (payment(); as p) {
+          @if (p.allocation && p.allocation.sale_id) {
+            <a [routerLink]="['/sales', p.allocation.sale_id]" class="btn-action-outline">
+              <span nz-icon nzType="file-text" aria-hidden="true"></span>
+              <span>Ver Venta Asociada</span>
+            </a>
+          }
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  @if (isLoading()) {
+    <div class="loading-state-card" role="status">
+      <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
+      <span>Cargando información del pago...</span>
+    </div>
+  }
+
+  <!-- Error State -->
+  @if (errorMessage()) {
+    <div class="error-banner" role="alert">
+      <span>{{ errorMessage() }}</span>
+      <button type="button" class="btn-retry-action" (click)="retry()">
+        <span nz-icon nzType="sync" aria-hidden="true"></span>
+        <span>Reintentar</span>
+      </button>
+    </div>
+  }
+
+  <!-- Payment Details Content -->
+  @if (payment(); as p) {
+    <!-- Financial Invariant Notice Card -->
+    <div class="invariant-notice" role="note">
+      <span nz-icon nzType="info-circle" class="notice-icon" aria-hidden="true"></span>
+      <div class="notice-content">
+        <span class="notice-title">Invariante Financiero: Registro ≠ Fondos Confirmados</span>
+        <p class="notice-text">
+          @if (p.method === 'CASH') {
+            Este cobro fue registrado como efectivo tangible en gaveta física. Su conciliación se verifica durante el arqueo de cierre de caja.
+          } @else {
+            Registro de intención o evidencia (RECORDED). La validación o revisión de un comprobante NO confirma fondos. Los fondos únicamente se confirman mediante conciliación con una fuente bancaria autoritativa (extracto bancario oficial o liquidación bancaria).
+          }
+        </p>
+      </div>
+    </div>
+
+    <!-- Duplicate Alert Banner (if any detected) or Error State -->
+    @if (duplicatesState() === 'error') {
+      <div class="error-banner" role="alert" data-testid="duplicates-error-banner">
+        <span>{{ duplicatesErrorMessage() || 'No pudimos consultar posibles alertas de duplicados para este cobro.' }}</span>
+        <button type="button" class="btn-retry-action" (click)="retryDuplicates()">
+          <span nz-icon nzType="sync" aria-hidden="true"></span>
+          <span>Reintentar alertas</span>
+        </button>
+      </div>
+    } @else if (duplicatesState() === 'loaded' && duplicateCandidates().length > 0) {
+      <div class="duplicate-alert-banner" role="region" aria-label="Alerta de duplicado">
+        <div class="alert-banner-header">
+          <span nz-icon nzType="warning" class="warning-icon" aria-hidden="true"></span>
+          <strong>Posibles pagos duplicados detectados</strong>
+        </div>
+        <div class="duplicate-items">
+          @for (candidate of duplicateCandidates(); track candidate.candidate_id) {
+            <div class="duplicate-item-row">
+              <div class="duplicate-desc">
+                @for (signal of candidate.signals; track signal) {
+                  <span class="signal-text">• {{ formatDuplicateSignal(signal) }}</span>
+                }
+              </div>
+              <div class="duplicate-meta">
+                <span class="duplicate-status-text">{{ formatDuplicateStatus(candidate.status) }}</span>
+                <span class="duplicate-date text-subtle">{{ candidate.detected_at | date: 'short' }}</span>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- Payment Detail Flat Panel -->
+    <div class="detail-panel">
+      <div class="data-row highlight-row">
+        <span class="data-label">Monto Cobrado</span>
+        <span class="data-value highlight">
+          <app-money-display [amountString]="p.amount" [currency]="p.currency" size="lg"></app-money-display>
+        </span>
+      </div>
+      <div class="data-row">
+        <span class="data-label">Método / Canal</span>
+        <span class="data-value">
+          <app-payment-method-badge [method]="p.method"></app-payment-method-badge>
+        </span>
+      </div>
+      <div class="data-row">
+        <span class="data-label">Estado de verificación</span>
+        <span class="data-value">
+          <app-payment-status-badge status="REGISTERED"></app-payment-status-badge>
+        </span>
+      </div>
+      <div class="data-row">
+        <span class="data-label">Fecha y hora de registro</span>
+        <span class="data-value">{{ p.occurred_at || p.created_at | date: 'medium' }}</span>
+      </div>
+      @if (p.allocation && p.allocation.sale_id) {
+        <div class="data-row">
+          <span class="data-label">Venta asignada</span>
+          <span class="data-value">
+            <a [routerLink]="['/sales', p.allocation.sale_id]" class="sale-link" data-testid="link-sale-detail">
+              <span nz-icon nzType="file-text" aria-hidden="true"></span>
+              <span>Ver Venta</span>
+            </a>
+          </span>
+        </div>
+        <div class="data-row">
+          <span class="data-label">Monto asignado</span>
+          <span class="data-value">
+            <app-money-display [amountString]="p.allocation.allocated_amount" [currency]="p.allocation.currency" size="sm"></app-money-display>
+          </span>
+        </div>
+      }
+    </div>
+
+    <!-- Evidence & OCR Section for Digital Payments -->
+    @if (isDigital()) {
+      <div class="evidence-section">
+        <div class="section-top-row">
+          <h3 class="section-title">Comprobante y Análisis OCR</h3>
+          @if (evidenceState() === 'loaded' && evidenceList().length > 0 && canReviewEvidence()) {
+            <a
+              [routerLink]="['/payments', p.id, 'evidence', evidenceList()[0].id, 'review']"
+              class="btn-action-outline btn-sm"
+              data-testid="btn-review-evidence"
+            >
+              <span nz-icon nzType="audit" aria-hidden="true"></span>
+              <span>Revisar / Corregir Extracción</span>
+            </a>
+          }
+        </div>
+
+        @if (evidenceState() === 'error') {
+          <div class="error-banner" role="alert" data-testid="evidence-error-banner">
+            <span>{{ evidenceErrorMessage() || 'No pudimos consultar el comprobante asociado a este cobro.' }}</span>
+            <button type="button" class="btn-retry-action" (click)="retryEvidence()">
+              <span nz-icon nzType="sync" aria-hidden="true"></span>
+              <span>Reintentar comprobante</span>
+            </button>
+          </div>
+        }
+
+        <div class="ocr-card-container">
+          <app-ocr-result-card [paymentId]="p.id"></app-ocr-result-card>
+        </div>
+      </div>
+    }
+
+    <!-- Bottom Actions Bar (Zero Dead CTAs) -->
+    <div class="page-bottom-actions">
+      @if (p.allocation && p.allocation.sale_id) {
+        <a [routerLink]="['/sales', p.allocation.sale_id]" class="cta-btn-action">
+          <span nz-icon nzType="file-text" aria-hidden="true"></span>
+          <span>Ver Venta Asociada</span>
+        </a>
+      }
+      <a routerLink="/payments" class="btn-action-outline">
+        <span nz-icon nzType="credit-card" aria-hidden="true"></span>
+        <span>Lista de Pagos</span>
+      </a>
+      <a routerLink="/sales/new" class="btn-action-outline">
+        <span nz-icon nzType="plus" aria-hidden="true"></span>
+        <span>Nueva Venta</span>
+      </a>
+      <a routerLink="/cash" class="btn-action-outline">
+        <span nz-icon nzType="wallet" aria-hidden="true"></span>
+        <span>Posición de Caja</span>
+      </a>
+      <a routerLink="/" class="btn-action-subtle">
+        <span>Inicio</span>
+      </a>
+    </div>
+  }
+</div>

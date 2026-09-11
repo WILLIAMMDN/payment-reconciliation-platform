@@ -23,9 +23,10 @@
     <div class="notice-content">
       <span class="notice-title">Invariante Contable: Registro manual ≠ Fondo bancario confirmado</span>
       <p class="notice-text">
-        Los pagos de medios digitales (Yape, Plin, Tarjeta, Transferencia) registrados en este terminal
-        permanecen en estado <strong>Registrado</strong> o <strong>Pendiente</strong>. No se consideran
-        confirmados hasta recibir la evidencia o conciliación bancaria autoritativa correspondiente.
+        Los pagos de medios digitales (Yape, Plin, Transferencia) registrados en este terminal
+        permanecen en estado <strong>Registrado</strong> o <strong>Pendiente</strong>. El registro y la
+        revisión de evidencias solo respaldan el análisis operativo; los fondos únicamente se confirman
+        mediante una fuente financiera autoritativa (extracto bancario oficial o liquidación bancaria).
       </p>
     </div>
   </div>
@@ -67,6 +68,23 @@
     </div>
   </div>
 
+  <!-- Loading & Error States -->
+  @if (isLoading()) {
+    <div class="loading-state-card" role="status">
+      <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
+      <span>Cargando pagos...</span>
+    </div>
+  }
+
+  @if (errorMessage()) {
+    <div class="error-banner" role="alert">
+      <span>{{ errorMessage() }}</span>
+      <button type="button" class="btn-retry-action" (click)="loadPayments()">
+        Reintentar
+      </button>
+    </div>
+  }
+
   <!-- Desktop Table -->
   <div class="table-container desktop-only">
     <nz-table
@@ -85,6 +103,7 @@
           <th scope="col">Venta Relacionada</th>
           <th scope="col">Estado</th>
           <th scope="col">Referencia / Comprobante</th>
+          <th scope="col">Acción</th>
         </tr>
       </thead>
       <tbody>
@@ -98,9 +117,13 @@
               <app-payment-method-badge [method]="payment.method"></app-payment-method-badge>
             </td>
             <td>
-              <a routerLink="/sales" class="sale-link">
-                #{{ payment.saleNumber }}
-              </a>
+              @if (payment.saleId) {
+                <a [routerLink]="['/sales', payment.saleId]" class="sale-link">
+                  {{ payment.saleNumber ? '#' + payment.saleNumber : 'Ver venta' }}
+                </a>
+              } @else {
+                <span class="text-subtle">—</span>
+              }
             </td>
             <td>
               <app-payment-status-badge [status]="payment.status"></app-payment-status-badge>
@@ -122,13 +145,19 @@
                 }
               </div>
             </td>
+            <td class="col-action">
+              <a [routerLink]="['/payments', payment.id]" class="btn-table-action" aria-label="Ver detalle de pago">
+                <span nz-icon nzType="eye" aria-hidden="true"></span>
+                <span>Ver Pago</span>
+              </a>
+            </td>
           </tr>
           @if (selectedPaymentId() === payment.id) {
             <tr class="expanded-ocr-row">
-              <td colspan="6" class="expanded-ocr-cell">
+              <td colspan="7" class="expanded-ocr-cell">
                 <div class="inline-ocr-panel">
                   <div class="inline-ocr-header">
-                    <span class="panel-title">Análisis OCR — Venta #{{ payment.saleNumber }}</span>
+                    <span class="panel-title">Análisis OCR {{ payment.saleNumber ? '— Venta #' + payment.saleNumber : '— Comprobante de pago' }}</span>
                     <button type="button" class="btn-close-panel" (click)="toggleOcrView(payment.id)">
                       <span nz-icon nzType="close" aria-hidden="true"></span>
                       <span>Cerrar</span>
@@ -141,7 +170,7 @@
           }
         } @empty {
           <tr>
-            <td colspan="6" class="empty-cell">
+            <td colspan="7" class="empty-cell">
               No se encontraron pagos con el filtro aplicado.
             </td>
           </tr>
@@ -168,9 +197,20 @@
           </div>
         </div>
         <div class="card-row card-footer-row">
-          <span class="label-sub">Venta: #{{ payment.saleNumber }}</span>
+          <span class="label-sub">Venta: {{ payment.saleNumber ? '#' + payment.saleNumber : (payment.saleId ? 'Ver venta' : '—') }}</span>
           @if (payment.reference) {
             <span class="label-ref">{{ payment.reference }}</span>
+          }
+        </div>
+        <div class="card-row card-links-row">
+          <a [routerLink]="['/payments', payment.id]" class="mobile-card-action">
+            <span>Ver detalle de pago</span>
+            <span nz-icon nzType="arrow-right" aria-hidden="true"></span>
+          </a>
+          @if (payment.saleId) {
+            <a [routerLink]="['/sales', payment.saleId]" class="mobile-card-sublink">
+              <span>{{ payment.saleNumber ? 'Venta #' + payment.saleNumber : 'Ver venta' }}</span>
+            </a>
           }
         </div>
         @if (isDigitalMethod(payment.method)) {

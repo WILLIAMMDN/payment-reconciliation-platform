@@ -637,6 +637,11 @@ export class EvidenceReviewPageComponent implements OnInit {
 
 
   navigateBack(): void {
-    void this.router.navigate(['/payments']);
+    const pId = this.paymentId();
+    if (pId) {
+      void this.router.navigate(['/payments', pId]);
+    } else {
+      void this.router.navigate(['/payments']);
+    }
   }
 }

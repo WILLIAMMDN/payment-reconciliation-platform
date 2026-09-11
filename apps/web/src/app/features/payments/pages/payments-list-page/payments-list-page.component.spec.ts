@@ -16,6 +16,8 @@ import {
   SyncOutline,
   FileTextOutline,
   WifiOutline,
+  ArrowRightOutline,
+  EyeOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { PaymentsListPageComponent } from './payments-list-page.component';
@@ -48,6 +50,8 @@ describe('PaymentsListPageComponent', () => {
           SyncOutline,
           FileTextOutline,
           WifiOutline,
+          ArrowRightOutline,
+          EyeOutline,
         ]),
         { provide: PaymentsRepository, useClass: InMemoryPaymentsRepository },
       ],
@@ -92,9 +96,13 @@ describe('PaymentsListPageComponent', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should render accounting invariant notice banner', () => {
+  it('should render accounting invariant notice banner with authoritative bank confirmation copy', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Invariante Contable: Registro manual ≠ Fondo bancario confirmado');
+    expect(el.textContent).toContain('fuente financiera autoritativa (extracto bancario oficial o liquidación bancaria)');
+    expect(el.textContent).toContain('solo respaldan el análisis operativo');
+    expect(el.textContent).not.toContain('No se consideran confirmados hasta recibir la evidencia');
+    expect(el.textContent).not.toContain('Tarjeta');
   });
 
   it('should filter payments between cash and digital', () => {
@@ -136,5 +144,36 @@ describe('PaymentsListPageComponent', () => {
 
     expect(component.selectedPaymentId()).toBeNull();
     expect(fixture.nativeElement.querySelector('app-ocr-result-card')).toBeNull();
+  });
+
+  it('renders "Ver venta" and NEVER fabricates a sale number from UUID slice when saleNumber is missing', () => {
+    const paymentWithoutSaleNumber: Payment = {
+      id: 'pay-no-num',
+      saleId: '018f01b5-a2db-7cb6-9d62-a6bed3b2d425',
+      saleNumber: undefined,
+      amount: '75.00',
+      amountString: '75.00',
+      currency: 'PEN',
+      method: 'CASH',
+      status: 'RECORDED',
+      createdAt: '2026-09-09T11:00:00Z',
+    };
+
+    paymentsRepo['store'].payments.set([paymentWithoutSaleNumber]);
+    component.filterType.set('ALL');
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    // Desktop link
+    const desktopLink = el.querySelector('.desktop-only .sale-link');
+    expect(desktopLink).toBeTruthy();
+    expect(desktopLink?.textContent?.trim()).toBe('Ver venta');
+    expect(desktopLink?.textContent).not.toContain('#018f01b5');
+
+    // Mobile link
+    const mobileLink = el.querySelector('.mobile-only .mobile-card-sublink');
+    expect(mobileLink).toBeTruthy();
+    expect(mobileLink?.textContent?.trim()).toBe('Ver venta');
+    expect(mobileLink?.textContent).not.toContain('#018f01b5');
   });
 });

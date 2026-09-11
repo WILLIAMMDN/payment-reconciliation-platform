@@ -79,16 +79,6 @@
       <button
         type="button"
         role="radio"
-        [attr.aria-checked]="selectedFilter() === 'CARD'"
-        class="filter-btn"
-        [class.active]="selectedFilter() === 'CARD'"
-        (click)="selectedFilter.set('CARD')"
-      >
-        Tarjeta
-      </button>
-      <button
-        type="button"
-        role="radio"
         [attr.aria-checked]="selectedFilter() === 'BANK_TRANSFER'"
         class="filter-btn"
         [class.active]="selectedFilter() === 'BANK_TRANSFER'"
@@ -98,6 +88,23 @@
       </button>
     </div>
   </div>
+
+  <!-- Loading & Error States -->
+  @if (isLoading()) {
+    <div class="loading-state-card" role="status">
+      <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
+      <span>Cargando ventas...</span>
+    </div>
+  }
+
+  @if (errorMessage()) {
+    <div class="error-banner" role="alert">
+      <span>{{ errorMessage() }}</span>
+      <button type="button" class="btn-retry-action" (click)="loadSales()">
+        Reintentar
+      </button>
+    </div>
+  }
 
   <!-- Desktop Table View -->
   <div class="table-container desktop-only">
@@ -118,6 +125,7 @@
           <th scope="col">Estado</th>
           <th scope="col">Responsable</th>
           <th scope="col">Referencia / Nota</th>
+          <th scope="col">Acción</th>
         </tr>
       </thead>
       <tbody>
@@ -125,23 +133,33 @@
           <tr>
             <td class="col-time">{{ sale.createdAt | date: 'HH:mm:ss' }}</td>
             <td class="col-id">
-              <span class="sale-tag">#{{ sale.saleNumber }}</span>
+              <a [routerLink]="['/sales', sale.id]" class="sale-tag-link">#{{ sale.saleNumber }}</a>
             </td>
             <td class="col-total">
               <app-money-display [amountString]="sale.totalAmount" [currency]="sale.currency" size="md"></app-money-display>
             </td>
             <td>
-              <app-payment-method-badge [method]="sale.primaryPaymentMethod"></app-payment-method-badge>
+              @if (sale.primaryPaymentMethod) {
+                <app-payment-method-badge [method]="sale.primaryPaymentMethod"></app-payment-method-badge>
+              } @else {
+                <span class="text-subtle">—</span>
+              }
             </td>
             <td>
               <app-payment-status-badge status="REGISTERED"></app-payment-status-badge>
             </td>
-            <td class="col-cashier">{{ sale.cashierName }}</td>
+            <td class="col-cashier">{{ sale.cashierName || '—' }}</td>
             <td class="col-note">{{ sale.customerNote || '—' }}</td>
+            <td class="col-action">
+              <a [routerLink]="['/sales', sale.id]" class="btn-table-action" aria-label="Ver detalle de venta">
+                <span nz-icon nzType="eye" aria-hidden="true"></span>
+                <span>Ver</span>
+              </a>
+            </td>
           </tr>
         } @empty {
           <tr>
-            <td colspan="7" class="empty-cell">
+            <td colspan="8" class="empty-cell">
               No hay ventas registradas con el filtro seleccionado.
             </td>
           </tr>
@@ -155,7 +173,7 @@
     @for (sale of filteredSales(); track sale.id) {
       <div class="mobile-sale-card">
         <div class="card-row card-header-row">
-          <span class="sale-tag">#{{ sale.saleNumber }}</span>
+          <a [routerLink]="['/sales', sale.id]" class="sale-tag-link">#{{ sale.saleNumber }}</a>
           <span class="col-time">{{ sale.createdAt | date: 'HH:mm:ss' }}</span>
         </div>
         <div class="card-row card-main-row">
@@ -164,15 +182,23 @@
             <app-money-display [amountString]="sale.totalAmount" [currency]="sale.currency" size="lg"></app-money-display>
           </div>
           <div class="sale-badges-box">
-            <app-payment-method-badge [method]="sale.primaryPaymentMethod"></app-payment-method-badge>
+            @if (sale.primaryPaymentMethod) {
+              <app-payment-method-badge [method]="sale.primaryPaymentMethod"></app-payment-method-badge>
+            }
             <app-payment-status-badge status="REGISTERED"></app-payment-status-badge>
           </div>
         </div>
         <div class="card-row card-footer-row">
-          <span class="col-cashier">{{ sale.cashierName }}</span>
+          <span class="col-cashier">{{ sale.cashierName || '—' }}</span>
           @if (sale.customerNote) {
             <span class="col-note">{{ sale.customerNote }}</span>
           }
+        </div>
+        <div class="card-row card-action-row">
+          <a [routerLink]="['/sales', sale.id]" class="mobile-card-action">
+            <span>Ver detalle de venta</span>
+            <span nz-icon nzType="arrow-right" aria-hidden="true"></span>
+          </a>
         </div>
       </div>
     } @empty {

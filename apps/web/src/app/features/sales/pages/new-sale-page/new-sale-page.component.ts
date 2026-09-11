@@ -22,11 +22,14 @@ import {
   parseExactMoneyToBigInt,
 } from '../../../../shared/domain/money';
 import { ShiftContextService } from '../../../../core/shifts/shift-context.service';
+import { BusinessContextService } from '../../../../core/business/business-context.service';
 import { IdempotencyTracker } from '../../../../core/idempotency/idempotency';
 import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
 import { ConnectivityService } from '../../../../core/connectivity/connectivity.service';
 import { TransactionTrackerService } from '../../../../core/transaction/transaction-tracker.service';
 import { OcrResultCardComponent } from '../../../payments/ui/ocr-result-card/ocr-result-card.component';
+import { MoneyDisplayComponent } from '../../../../shared/ui/money-display/money-display.component';
+import { APP_CONFIG } from '../../../../core/config/app-config.token';
 
 export type MutationState = 'idle' | 'loading' | 'success' | 'error';
 export type EvidenceUploadState =
@@ -46,6 +49,7 @@ export type EvidenceUploadState =
     SlicePipe,
     NzIconDirective,
     OcrResultCardComponent,
+    MoneyDisplayComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './new-sale-page.component.html',
@@ -55,24 +59,59 @@ export class NewSalePageComponent {
   private readonly salesRepo = inject(SalesRepository);
   private readonly paymentsRepo = inject(PaymentsRepository);
   private readonly shiftContext = inject(ShiftContextService);
+  private readonly businessContext = inject(BusinessContextService);
   private readonly router = inject(Router);
   private readonly message = inject(NzMessageService);
   private readonly connectivity = inject(ConnectivityService);
   private readonly transactionTracker = inject(TransactionTrackerService);
+  private readonly config = inject(APP_CONFIG, { optional: true });
 
   readonly isOnline = this.connectivity.isOnline;
 
   // Shift state
   readonly isShiftOpen = this.shiftContext.isShiftOpen;
   readonly currentShift = this.shiftContext.currentShift;
+  readonly canProvision = computed(() => {
+    if (this.businessContext.activeBusiness()) {
+      return (
+        this.businessContext.hasPermission('create_branch') &&
+        this.businessContext.hasPermission('create_register')
+      );
+    }
+    return this.config?.devContext?.role !== 'WORKER';
+  });
+  readonly noRegisterAssigned = this.shiftContext.noRegisterAssigned;
+  readonly canOpenShift = computed(() => {
+    if (this.shiftContext.noRegisterAssigned()) {
+      return false;
+    }
+    if (this.businessContext.activeBusiness()) {
+      return this.businessContext.hasPermission('open_shift');
+    }
+    return this.config?.devContext?.role !== 'WORKER';
+  });
   readonly isOpeningShift = signal<boolean>(false);
+  readonly showOpenShiftModal = signal<boolean>(false);
+  readonly openingCashInput = signal<string>('');
+  readonly openShiftError = signal<string | null>(null);
+  readonly normalizedOpeningCash = computed(() => normalizeMoneyInput(this.openingCashInput()));
+  readonly isValidOpeningCash = computed(() => {
+    const raw = this.openingCashInput().trim();
+    if (!raw) return false;
+    const norm = this.normalizedOpeningCash();
+    if (norm === null || norm === '') return false;
+    try {
+      return parseExactMoneyToBigInt(norm) >= 0n;
+    } catch {
+      return false;
+    }
+  });
 
   // Form input signals
   readonly amountInput = signal<string>('25.00');
   readonly selectedMethod = signal<PaymentMethod>('YAPE');
   readonly customerNote = signal<string>('');
   readonly reference = signal<string>('');
-  readonly cashierName = signal<string>('Cajero Principal');
 
   // Mutation and Idempotency states
   readonly saleState = signal<MutationState>('idle');
@@ -145,8 +184,7 @@ export class NewSalePageComponent {
   );
 
   constructor() {
-    // Check current shift status on page load
-    this.shiftContext.loadCurrentShift().subscribe();
+    this.shiftContext.initShiftForBusiness(this.canProvision()).subscribe();
   }
 
   setQuickAmount(amount: number): void {
@@ -157,17 +195,76 @@ export class NewSalePageComponent {
     this.selectedMethod.set(method);
   }
 
-  async openShiftQuick(): Promise<void> {
+  openShiftDialog(): void {
+    if (this.shiftContext.noRegisterAssigned() || !this.shiftContext.activeRegisterId()) {
+      this.message.warning('No hay una caja asignada o configurada para este negocio.');
+      return;
+    }
+    if (!this.canOpenShift()) {
+      this.message.warning('Tu rol no tiene permisos para abrir turno.');
+      return;
+    }
+    this.openingCashInput.set('');
+    this.openShiftError.set(null);
+    this.showOpenShiftModal.set(true);
+  }
+
+  closeShiftDialog(): void {
+    this.showOpenShiftModal.set(false);
+    this.openShiftError.set(null);
+  }
+
+  async confirmOpenShift(): Promise<void> {
+    if (!this.canOpenShift() || this.isOpeningShift() || !this.isValidOpeningCash()) return;
+
+    if (!this.connectivity.isOnline()) {
+      this.message.warning('Sin conexión. Para abrir turno necesitas estar en línea.');
+      return;
+    }
+
+    const norm = this.normalizedOpeningCash() || '0.00';
     this.isOpeningShift.set(true);
+    this.openShiftError.set(null);
     try {
-      await firstValueFrom(this.shiftContext.openShift('150.00'));
-      this.message.success('Caja abierta exitosamente con saldo inicial S/ 150.00');
+      await firstValueFrom(this.shiftContext.openShift(norm));
+      this.message.success(`Caja abierta exitosamente con saldo inicial S/ ${norm}`);
+      this.showOpenShiftModal.set(false);
     } catch (err: unknown) {
       const msg = getApiErrorMessage(err, 'Error al abrir la caja.');
+      this.openShiftError.set(msg);
       this.message.error(msg);
     } finally {
       this.isOpeningShift.set(false);
     }
+  }
+
+  async openShiftQuick(): Promise<void> {
+    this.openShiftDialog();
+  }
+
+  resetSaleForm(): void {
+    this.createdSaleContext.set(null);
+    this.recordedPayment.set(null);
+    this.uploadedEvidence.set(null);
+    this.saleState.set('idle');
+    this.paymentState.set('idle');
+    this.evidenceState.set('idle');
+    this.saleErrorMessage.set(null);
+    this.paymentErrorMessage.set(null);
+    this.evidenceErrorMessage.set(null);
+    this.amountInput.set('25.00');
+    this.customerNote.set('');
+    this.reference.set('');
+    this.selectedMethod.set('YAPE');
+    this.selectedEvidenceFile = null;
+    this.selectedCaptureSource = null;
+    this.currentUploadIntent = null;
+    this.computedSha256 = null;
+    this.failedStage = null;
+    this.lastFinalizeCommand = null;
+    this.saleIdempotency.refreshKey();
+    this.paymentIdempotency.refreshKey();
+    this.finalizeIdempotency.refreshKey();
   }
 
   async submitSale(isRetry: boolean = false): Promise<void> {
@@ -200,7 +297,6 @@ export class NewSalePageComponent {
         {
           totalAmount: normAmount,
           paymentMethod: this.selectedMethod(),
-          cashierName: this.cashierName(),
           customerNote: this.customerNote().trim() || undefined,
           reference: this.reference().trim() || undefined,
         },
@@ -280,7 +376,6 @@ export class NewSalePageComponent {
       this.recordedPayment.set(payment);
       // Invariant: Copy strictly says "Pago en efectivo registrado"
       this.message.success(`Pago en efectivo registrado por ${formatExactMoneyDisplay(amount, currency)}`);
-      await this.router.navigate(['/sales']);
     } catch (err: unknown) {
       this.paymentState.set('error');
       const errorMsg = getApiErrorMessage(err, 'Error al registrar el pago en efectivo.');

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { NzTableModule } from 'ng-zorro-antd/table';
@@ -10,6 +10,7 @@ import { PaymentMethodBadgeComponent } from '../../../../shared/ui/payment-metho
 import { PaymentStatusBadgeComponent } from '../../../../shared/ui/payment-status-badge/payment-status-badge.component';
 import { isDigitalMethod } from '../../domain/payment.model';
 import { OcrResultCardComponent } from '../../ui/ocr-result-card/ocr-result-card.component';
+import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
 
 import { formatBigIntToExactMoney, parseExactMoneyToBigInt } from '../../../../shared/domain/money';
 
@@ -30,14 +31,32 @@ import { formatBigIntToExactMoney, parseExactMoneyToBigInt } from '../../../../s
   templateUrl: './payments-list-page.component.html',
   styleUrl: './payments-list-page.component.css',
 })
-export class PaymentsListPageComponent {
+export class PaymentsListPageComponent implements OnInit {
   private readonly paymentsRepo = inject(PaymentsRepository);
 
   readonly allPayments = this.paymentsRepo.getPayments();
   readonly filterType = signal<'ALL' | 'CASH' | 'DIGITAL'>('ALL');
   readonly selectedPaymentId = signal<string | null>(null);
+  readonly isLoading = signal<boolean>(false);
+  readonly errorMessage = signal<string | null>(null);
 
   readonly isDigitalMethod = isDigitalMethod;
+
+  ngOnInit(): void {
+    void this.loadPayments();
+  }
+
+  async loadPayments(): Promise<void> {
+    this.isLoading.set(true);
+    this.errorMessage.set(null);
+    try {
+      await this.paymentsRepo.loadPayments();
+    } catch (err: unknown) {
+      this.errorMessage.set(getApiErrorMessage(err, 'Error al consultar el historial de pagos'));
+    } finally {
+      this.isLoading.set(false);
+    }
+  }
 
   toggleOcrView(paymentId: string): void {
     this.selectedPaymentId.update((curr) => (curr === paymentId ? null : paymentId));

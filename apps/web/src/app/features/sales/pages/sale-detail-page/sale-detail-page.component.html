@@ -1,0 +1,188 @@
+<div class="sale-detail-container">
+  <!-- Top Navigation & Header -->
+  <div class="page-top-bar">
+    <a routerLink="/sales" class="back-link" aria-label="Volver a la lista de ventas">
+      <span nz-icon nzType="arrow-left" aria-hidden="true"></span>
+      <span>Volver a Ventas</span>
+    </a>
+
+    <div class="header-main-row">
+      <div class="header-titles">
+        <h2 class="page-title">
+          @if (sale(); as s) {
+            Venta #{{ s.saleNumber }}
+          } @else {
+            Detalle de Venta
+          }
+        </h2>
+        <p class="page-subtitle">Registro de obligación comercial generada en el punto de venta</p>
+      </div>
+
+      <div class="header-actions">
+        <a routerLink="/sales/new" class="cta-btn-action">
+          <span nz-icon nzType="plus" aria-hidden="true"></span>
+          <span>Nueva Venta</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  @if (isLoading()) {
+    <div class="loading-state-card" role="status">
+      <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
+      <span>Cargando información de la venta...</span>
+    </div>
+  }
+
+  <!-- 403 Forbidden State -->
+  @if (isForbidden()) {
+    <div class="permission-denied-box" role="alert" data-testid="sale-permission-denied">
+      <span nz-icon nzType="lock" class="alert-icon" aria-hidden="true"></span>
+      <div class="alert-content">
+        <h3>Acceso Restringido</h3>
+        <p>{{ errorMessage() }}</p>
+        <div class="denied-actions">
+          <a routerLink="/sales" class="btn-action-outline">
+            <span nz-icon nzType="arrow-left" aria-hidden="true"></span>
+            <span>Volver a Ventas</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Error State -->
+  @if (!isForbidden() && errorMessage()) {
+    <div class="error-banner" role="alert">
+      <span>{{ errorMessage() }}</span>
+      <button type="button" class="btn-retry-action" (click)="retry()">
+        <span nz-icon nzType="sync" aria-hidden="true"></span>
+        <span>Reintentar</span>
+      </button>
+    </div>
+  }
+
+  <!-- Main Sale Detail Content -->
+  @if (sale(); as s) {
+    <!-- Invariant Notice -->
+    <div class="invariant-notice" role="note">
+      <span nz-icon nzType="info-circle" aria-hidden="true"></span>
+      <span>La venta representa la obligación comercial. La confirmación de fondos se rige por el medio de cobro y su conciliación respectiva.</span>
+    </div>
+
+    <!-- Detail Panel -->
+    <div class="detail-panel">
+      <div class="data-row highlight-row">
+        <span class="data-label">Importe Comercial Total</span>
+        <span class="data-value highlight">
+          <app-money-display [amountString]="s.totalAmount" [currency]="s.currency" size="lg"></app-money-display>
+        </span>
+      </div>
+      <div class="data-row">
+        <span class="data-label">Estado comercial</span>
+        <span class="data-value">
+          <app-payment-status-badge [status]="s.status"></app-payment-status-badge>
+        </span>
+      </div>
+      <div class="data-row">
+        <span class="data-label">Método de cobro</span>
+        <span class="data-value">
+          @if (primaryMethod(); as m) {
+            <app-payment-method-badge [method]="m"></app-payment-method-badge>
+          } @else {
+            <span class="text-subtle">Sin pagos registrados</span>
+          }
+        </span>
+      </div>
+      <div class="data-row">
+        <span class="data-label">Fecha y hora</span>
+        <span class="data-value">{{ s.occurredAt || s.createdAt | date: 'medium' }}</span>
+      </div>
+      <div class="data-row">
+        <span class="data-label">Operador registrado</span>
+        <span class="data-value">{{ s.cashierName || '—' }}</span>
+      </div>
+      @if (s.customerNote) {
+        <div class="data-row">
+          <span class="data-label">Nota u observación</span>
+          <span class="data-value">{{ s.customerNote }}</span>
+        </div>
+      }
+    </div>
+
+    <!-- Associated Payments -->
+    <div class="related-section">
+      <h3 class="section-title">Cobros y Pagos Asociados</h3>
+      @if (paymentsState() === 'loading') {
+        <div class="loading-state-card" role="status">
+          <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
+          <span>Consultando cobros vinculados...</span>
+        </div>
+      } @else if (paymentsState() === 'error') {
+        <div class="error-banner" role="alert" data-testid="payments-error-banner">
+          <span>{{ paymentsErrorMessage() || 'No pudimos consultar los cobros vinculados a esta venta.' }}</span>
+          <button type="button" class="btn-retry-action" (click)="retryPayments()">
+            <span nz-icon nzType="sync" aria-hidden="true"></span>
+            <span>Reintentar cobros</span>
+          </button>
+        </div>
+      } @else if (relatedPayments().length > 0) {
+        <div class="payments-table-wrap">
+          <table class="simple-table">
+            <thead>
+              <tr>
+                <th scope="col">Método</th>
+                <th scope="col">Monto</th>
+                <th scope="col">Hora</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Acción</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of relatedPayments(); track p.id) {
+                <tr>
+                  <td><app-payment-method-badge [method]="p.method"></app-payment-method-badge></td>
+                  <td><app-money-display [amountString]="p.amount" [currency]="p.currency" size="sm"></app-money-display></td>
+                  <td>{{ p.occurred_at | date: 'HH:mm:ss' }}</td>
+                  <td><app-payment-status-badge status="REGISTERED"></app-payment-status-badge></td>
+                  <td>
+                    <a [routerLink]="['/payments', p.id]" class="btn-action-outline btn-sm" data-testid="link-payment-detail">
+                      <span nz-icon nzType="eye" aria-hidden="true"></span>
+                      <span>Ver Pago</span>
+                    </a>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="text-subtle">No se registran cobros vinculados a esta venta.</p>
+      }
+    </div>
+
+    <!-- Bottom Actions Bar -->
+    <div class="page-bottom-actions">
+      <a routerLink="/sales/new" class="cta-btn-action">
+        <span nz-icon nzType="plus" aria-hidden="true"></span>
+        <span>Nueva Venta</span>
+      </a>
+      <a routerLink="/sales" class="btn-action-outline">
+        <span nz-icon nzType="unordered-list" aria-hidden="true"></span>
+        <span>Lista de Ventas</span>
+      </a>
+      <a routerLink="/payments" class="btn-action-outline">
+        <span nz-icon nzType="credit-card" aria-hidden="true"></span>
+        <span>Módulo de Pagos</span>
+      </a>
+      <a routerLink="/cash" class="btn-action-outline">
+        <span nz-icon nzType="wallet" aria-hidden="true"></span>
+        <span>Posición de Caja</span>
+      </a>
+      <a routerLink="/" class="btn-action-subtle">
+        <span>Inicio</span>
+      </a>
+    </div>
+  }
+</div>

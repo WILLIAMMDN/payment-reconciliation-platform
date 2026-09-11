@@ -189,12 +189,6 @@ export class BusinessContextService {
       tap((current) => {
         this.state.setActiveBusiness(current);
         this.state.setBootstrapStatus('ready');
-        // Pre-load shift context for newly selected business
-        this.shiftContext.loadCurrentShift().subscribe({
-          error: () => {
-            // Non-blocking shift initialization
-          },
-        });
       }),
       catchError((err: unknown) => {
         // Invalidate active context per Section 19

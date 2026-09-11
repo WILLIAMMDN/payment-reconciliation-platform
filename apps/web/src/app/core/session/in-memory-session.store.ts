@@ -205,7 +205,6 @@ export class InMemorySessionStore {
       YAPE: 0,
       PLIN: 0,
       BANK_TRANSFER: 0,
-      CARD: 0,
     };
 
     for (const payment of this.payments()) {
@@ -226,8 +225,7 @@ export class InMemorySessionStore {
     return addMinorUnits(
       totals.YAPE,
       totals.PLIN,
-      totals.BANK_TRANSFER,
-      totals.CARD
+      totals.BANK_TRANSFER
     );
   });
 

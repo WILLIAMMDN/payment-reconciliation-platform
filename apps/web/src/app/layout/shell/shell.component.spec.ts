@@ -21,6 +21,7 @@ import {
   PlusOutline,
   CheckOutline,
   PlusCircleOutline,
+  ShopOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { ShellComponent } from './shell.component';
@@ -138,6 +139,7 @@ describe('ShellComponent', () => {
           PlusOutline,
           CheckOutline,
           PlusCircleOutline,
+          ShopOutline,
         ]),
         { provide: BusinessContextService, useValue: mockBusinessService },
       ],

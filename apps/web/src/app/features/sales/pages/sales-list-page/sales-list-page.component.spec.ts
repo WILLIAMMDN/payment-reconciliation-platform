@@ -8,6 +8,9 @@ import {
   BankOutline,
   CreditCardOutline,
   ClockCircleOutline,
+  ArrowRightOutline,
+  EyeOutline,
+  SyncOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { SalesListPageComponent } from './sales-list-page.component';
@@ -30,6 +33,9 @@ describe('SalesListPageComponent', () => {
           BankOutline,
           CreditCardOutline,
           ClockCircleOutline,
+          ArrowRightOutline,
+          EyeOutline,
+          SyncOutline,
         ]),
         { provide: SalesRepository, useClass: InMemorySalesRepository },
       ],
@@ -57,5 +63,51 @@ describe('SalesListPageComponent', () => {
     for (const sale of component.filteredSales()) {
       expect(sale.primaryPaymentMethod).toBe('YAPE');
     }
+  });
+
+  it('renders "—" for unknown cashier and never "Usuario <uuid>"', () => {
+    const salesRepo = TestBed.inject(SalesRepository) as InMemorySalesRepository;
+    salesRepo['store'].sales.set([
+      {
+        id: 'sale-no-cashier',
+        saleNumber: 'VTA-999',
+        totalAmount: '45.00',
+        currency: 'PEN',
+        status: 'RECORDED',
+        createdAt: '2026-09-09T10:00:00Z',
+        createdByUserId: '018f01b5-a2db-7cb6-9d62-a6bed3b2d425',
+        cashierName: null,
+      },
+    ]);
+    component.selectedFilter.set('ALL');
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).not.toContain('Usuario 018f01b5');
+    const cashierCell = el.querySelector('.desktop-only .col-cashier');
+    expect(cashierCell?.textContent?.trim()).toBe('—');
+  });
+
+  it('does NOT expose unsupported Tarjeta filter button', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const filterButtons = Array.from(el.querySelectorAll('.filter-btn')).map(
+      (btn) => btn.textContent?.trim()
+    );
+    expect(filterButtons).toEqual(['Todos', 'Efectivo', 'Yape', 'Plin', 'Transferencia']);
+    expect(filterButtons).not.toContain('Tarjeta');
+  });
+
+  it('displays error banner and retry button when loadSales fails', async () => {
+    const salesRepo = TestBed.inject(SalesRepository);
+    vi.spyOn(salesRepo, 'loadSales').mockRejectedValueOnce(new Error('Network error on sales load'));
+
+    await component.loadSales();
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const errorBanner = el.querySelector('.error-banner');
+    expect(errorBanner).not.toBeNull();
+    expect(errorBanner?.textContent).toContain('Network error on sales load');
+    expect(errorBanner?.querySelector('.btn-retry-action')).not.toBeNull();
   });
 });

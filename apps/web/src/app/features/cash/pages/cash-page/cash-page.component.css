@@ -402,6 +402,26 @@
   color: #595959;
 }
 
+.warning-actions {
+  margin-left: auto;
+  align-self: center;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .shift-warning-banner {
+    flex-direction: column;
+  }
+  .warning-actions {
+    margin-left: 0;
+    width: 100%;
+  }
+  .warning-actions .cta-btn-action {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 .btn-action-revert {
   display: inline-flex;
   align-items: center;

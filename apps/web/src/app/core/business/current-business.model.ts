@@ -14,6 +14,8 @@ export type Permission =
   | 'view_register'
   | 'open_shift'
   | 'view_shift'
+  | 'view_sale'
+  | 'view_payment'
   | 'create_sale'
   | 'create_cash_payment'
   | 'create_digital_payment'
