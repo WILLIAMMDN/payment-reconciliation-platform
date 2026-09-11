@@ -224,6 +224,29 @@
   color: var(--recon-color-slate);
 }
 
+.diff-preview-explanation-link {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -4px;
+}
+
+.link-analyze-diff {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #255dff;
+  text-decoration: none;
+  min-height: 44px;
+  touch-action: manipulation;
+  padding: 0 4px;
+}
+
+.link-analyze-diff:hover {
+  text-decoration: underline;
+}
+
 .digital-reference-box {
   padding: var(--recon-space-1-5) var(--recon-space-2);
   background: var(--recon-color-canvas);

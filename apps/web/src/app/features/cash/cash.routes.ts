@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { permissionGuard } from '../../core/guards/permission.guard';
 
 export const CASH_ROUTES: Routes = [
   {
@@ -21,5 +22,21 @@ export const CASH_ROUTES: Routes = [
       import('./pages/cash-close-page/cash-close-page.component').then(
         (m) => m.CashClosePageComponent
       ),
+  },
+  {
+    path: 'close/:shiftId/discrepancies',
+    canActivate: [permissionGuard('view_shift')],
+    loadComponent: () =>
+      import(
+        './pages/discrepancy-explanation-page/discrepancy-explanation-page.component'
+      ).then((m) => m.DiscrepancyExplanationPageComponent),
+  },
+  {
+    path: 'reconciliation/:shiftId',
+    canActivate: [permissionGuard('view_shift')],
+    loadComponent: () =>
+      import(
+        './pages/discrepancy-explanation-page/discrepancy-explanation-page.component'
+      ).then((m) => m.DiscrepancyExplanationPageComponent),
   },
 ];

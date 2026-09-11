@@ -15,6 +15,8 @@ import {
   DashboardOutline,
   ReloadOutline,
   SyncOutline,
+  FileSearchOutline,
+  SearchOutline,
 } from '@ant-design/icons-angular/icons';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -135,6 +137,8 @@ describe('CashClosePageComponent', () => {
           DashboardOutline,
           ReloadOutline,
           SyncOutline,
+          FileSearchOutline,
+          SearchOutline,
         ]),
         { provide: CashRepository, useValue: cashRepoMock },
         { provide: ShiftsApiService, useValue: shiftsApiMock },

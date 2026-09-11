@@ -41,6 +41,7 @@ import {
   WifiOutline,
   CloudSyncOutline,
   ReloadOutline,
+  SearchOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { routes } from './app.routes';
@@ -87,6 +88,7 @@ const icons = [
   WifiOutline,
   CloudSyncOutline,
   ReloadOutline,
+  SearchOutline,
 ];
 
 export const appConfig: ApplicationConfig = {
