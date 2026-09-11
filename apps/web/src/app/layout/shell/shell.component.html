@@ -42,10 +42,12 @@
     <!-- Desktop Sidebar (>= 769px) -->
     <aside class="desktop-sidebar" aria-label="Navegación principal">
       <div class="sidebar-header">
-        <div class="brand-badge" aria-hidden="true">RP</div>
+        <div class="brand-badge" aria-hidden="true">
+          <span nz-icon nzType="shop" aria-hidden="true"></span>
+        </div>
         <div class="brand-meta">
-          <span class="brand-title">Recon Platform</span>
-          <span class="brand-subtitle" data-testid="sidebar-business-name">{{ businessDisplayName() }}</span>
+          <span class="brand-title" data-testid="sidebar-business-name">{{ businessDisplayName() || 'Mi Negocio' }}</span>
+          <span class="brand-subtitle">Panel de operaciones</span>
         </div>
       </div>
 
@@ -93,7 +95,7 @@
         }
         <div class="status-indicator">
           <span class="status-dot" aria-hidden="true"></span>
-          <span class="status-label">Sprint 0 v1.1</span>
+          <span class="status-label">Operación activa</span>
         </div>
       </div>
     </aside>
@@ -144,8 +146,6 @@
               <span class="badge-text">En línea</span>
             </span>
           }
-
-          <span class="env-badge">v1.1</span>
         </div>
       </header>
 

@@ -18,17 +18,20 @@
       <div class="warning-content">
         <h3 class="warning-title">Abrir caja primero</h3>
         <p class="warning-desc">
-          No hay un turno de caja abierto en este punto de venta. Para registrar ventas y movimientos financieros, primero debes abrir el turno de caja.
+          No hay un turno de caja abierto en este punto de venta. Para registrar ventas y cobros, primero debes abrir el turno de caja indicando el saldo inicial en gaveta.
         </p>
-        <button
-          type="button"
-          class="btn-open-shift-quick"
-          [disabled]="isOpeningShift()"
-          (click)="openShiftQuick()"
-        >
-          <span nz-icon [nzType]="isOpeningShift() ? 'sync' : 'wallet'" [nzSpin]="isOpeningShift()" aria-hidden="true"></span>
-          <span>{{ isOpeningShift() ? 'Abriendo caja...' : 'Abrir Caja Inicial (S/ 150.00)' }}</span>
-        </button>
+        <div class="warning-actions-row">
+          <button
+            type="button"
+            class="cta-btn-action"
+            [disabled]="!canOpenShift() || isOpeningShift()"
+            (click)="openShiftDialog()"
+          >
+            <span nz-icon [nzType]="isOpeningShift() ? 'sync' : 'unlock'" [nzSpin]="isOpeningShift()" aria-hidden="true"></span>
+            <span>{{ isOpeningShift() ? 'Abriendo caja...' : 'Abrir Turno de Caja' }}</span>
+          </button>
+          <a routerLink="/cash" class="btn-secondary-link">Ir a Módulo de Caja</a>
+        </div>
       </div>
     </div>
   }
@@ -71,7 +74,79 @@
   }
 
   @if (recordedPayment(); as payment) {
-    @if (payment.method !== 'CASH') {
+    @if (payment.method === 'CASH') {
+      <div class="sale-success-card" data-testid="cash-sale-success-card">
+        <div class="success-header">
+          <div class="success-icon-badge">
+            <span nz-icon nzType="check-circle" aria-hidden="true"></span>
+          </div>
+          <div class="success-header-text">
+            <span class="badge-tag-success">Cobro Registrado en Gaveta</span>
+            <h3 class="success-title">Venta #{{ payment.saleNumber }} registrada con éxito</h3>
+            <p class="success-subtitle">El importe de efectivo ingresó a la posición de gaveta física del turno activo.</p>
+          </div>
+        </div>
+
+        <div class="financial-invariant-banner banner-cash" role="status">
+          <div class="banner-icon-col">
+            <span nz-icon nzType="wallet" class="status-info-icon" aria-hidden="true"></span>
+          </div>
+          <div class="banner-body-col">
+            <span class="status-recorded-label">Efectivo Físico en Gaveta</span>
+            <p class="status-disclaimer">
+              El importe ingresó directamente como efectivo custodiado en caja física. Quedará reflejado en el arqueo al cierre del turno.
+            </p>
+          </div>
+        </div>
+
+        <div class="success-details-grid">
+          <div class="detail-item">
+            <span class="detail-label">Método de cobro:</span>
+            <span class="detail-val">Efectivo</span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Importe total:</span>
+            <span class="detail-val bold">
+              <app-money-display [amountString]="payment.amountString || payment.amount" [currency]="payment.currency || 'PEN'" size="md"></app-money-display>
+            </span>
+          </div>
+          <div class="detail-item">
+            <span class="detail-label">Estado:</span>
+            <span class="detail-val text-recorded">RECORDED</span>
+          </div>
+          @if (createdSaleContext()?.id; as saleId) {
+            <div class="detail-item">
+              <span class="detail-label">ID Venta:</span>
+              <span class="detail-val mono">{{ saleId | slice: 0: 8 }}...</span>
+            </div>
+          }
+        </div>
+
+        <div class="success-actions-bar">
+          <button type="button" class="cta-btn-action" (click)="resetSaleForm()" data-testid="btn-new-sale-again">
+            <span nz-icon nzType="plus" aria-hidden="true"></span>
+            <span>Nueva venta</span>
+          </button>
+          @if (createdSaleContext()?.id; as saleId) {
+            <a [routerLink]="['/sales', saleId]" class="btn-action-outline" data-testid="link-view-sale">
+              <span nz-icon nzType="file-text" aria-hidden="true"></span>
+              <span>Ver venta</span>
+            </a>
+          }
+          <a [routerLink]="['/payments', payment.id]" class="btn-action-outline" data-testid="link-view-payment">
+            <span nz-icon nzType="eye" aria-hidden="true"></span>
+            <span>Ver pago</span>
+          </a>
+          <a routerLink="/cash" class="btn-action-outline">
+            <span nz-icon nzType="wallet" aria-hidden="true"></span>
+            <span>Ir a Caja</span>
+          </a>
+          <a routerLink="/" class="btn-action-subtle">
+            <span>Ir a Inicio</span>
+          </a>
+        </div>
+      </div>
+    } @else {
       <!-- Evidence Attachment Step (VS02-001) -->
       <div class="evidence-card" data-testid="evidence-attachment-step">
         <div class="evidence-header">
@@ -252,6 +327,33 @@
 
         <!-- Evidence Footer Buttons -->
         <div class="evidence-footer-row">
+          <button
+            type="button"
+            class="btn-action-outline"
+            (click)="resetSaleForm()"
+            data-testid="btn-evidence-new-sale"
+          >
+            <span nz-icon nzType="plus" aria-hidden="true"></span>
+            <span>Nueva venta</span>
+          </button>
+          @if (createdSaleContext()?.id; as saleId) {
+            <a
+              [routerLink]="['/sales', saleId]"
+              class="btn-action-outline"
+              data-testid="btn-evidence-view-sale"
+            >
+              <span nz-icon nzType="file-text" aria-hidden="true"></span>
+              <span>Ver venta</span>
+            </a>
+          }
+          <a
+            [routerLink]="['/payments', payment.id]"
+            class="btn-action-outline"
+            data-testid="btn-evidence-view-payment"
+          >
+            <span nz-icon nzType="eye" aria-hidden="true"></span>
+            <span>Ver pago</span>
+          </a>
           @if (evidenceState() === 'uploaded') {
             <button
               type="button"
@@ -259,7 +361,7 @@
               (click)="finishAndNavigate()"
               data-testid="btn-finish-evidence"
             >
-              <span>Finalizar y volver a Ventas</span>
+              <span>Ir a Ventas</span>
               <span nz-icon nzType="arrow-right" aria-hidden="true"></span>
             </button>
           } @else {
@@ -269,7 +371,7 @@
               (click)="finishAndNavigate()"
               data-testid="btn-skip-evidence"
             >
-              <span>Omitir por ahora</span>
+              <span>Omitir e ir a Ventas</span>
             </button>
           }
         </div>
@@ -416,6 +518,72 @@
           </button>
         </div>
       </form>
+    </div>
+  }
+
+  <!-- Modal: Abrir Turno de Caja -->
+  @if (showOpenShiftModal()) {
+    <div class="modal-backdrop">
+      <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-open-shift-sale-title">
+        <div class="modal-header">
+          <h3 id="modal-open-shift-sale-title" class="modal-title">Apertura de Turno de Caja</h3>
+          <button type="button" class="btn-close" (click)="closeShiftDialog()" aria-label="Cerrar modal">
+            <span nz-icon nzType="close" aria-hidden="true"></span>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          @if (openShiftError()) {
+            <div class="modal-error-banner" role="alert">
+              <span nz-icon nzType="close-circle" class="error-icon" aria-hidden="true"></span>
+              <div class="modal-error-text">
+                <span>{{ openShiftError() }}</span>
+              </div>
+            </div>
+          }
+
+          <p class="modal-desc">
+            Indica el efectivo físico inicial en gaveta para habilitar el registro de ventas.
+          </p>
+
+          <div class="form-group">
+            <label for="open-cash-amount-sale" class="form-label">Efectivo Inicial en Gaveta <span class="required-star">*</span></label>
+            <div class="amount-input-group">
+              <span class="currency-prefix">S/</span>
+              <input
+                id="open-cash-amount-sale"
+                type="text"
+                class="modal-input"
+                [ngModel]="openingCashInput()"
+                (ngModelChange)="openingCashInput.set($event)"
+                placeholder="0.00"
+                [disabled]="isOpeningShift()"
+              />
+            </div>
+            <span class="input-hint">Monto contado en monedas y billetes. Si inicia en cero, ingresa 0.00.</span>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="btn-modal-cancel"
+            (click)="closeShiftDialog()"
+            [disabled]="isOpeningShift()"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="btn-modal-submit"
+            [disabled]="!isValidOpeningCash() || isOpeningShift()"
+            (click)="confirmOpenShift()"
+          >
+            <span nz-icon [nzType]="isOpeningShift() ? 'sync' : 'unlock'" [nzSpin]="isOpeningShift()" aria-hidden="true"></span>
+            <span>{{ isOpeningShift() ? 'Abriendo...' : 'Confirmar Apertura' }}</span>
+          </button>
+        </div>
+      </div>
     </div>
   }
 </div>

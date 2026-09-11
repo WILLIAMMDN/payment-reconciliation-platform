@@ -11,8 +11,10 @@ import {
   EvidenceReviewRead,
   EvidenceUploadIntentResponse,
   EvidenceViewIntentResponse,
+  PaymentDuplicateCandidateRead,
   PaymentEvidenceRead,
   PaymentMethod,
+  PaymentRead,
 } from './payments-http.models';
 import { PaymentsApiService } from './payments-api.service';
 import { InMemorySessionStore } from '../../../core/session/in-memory-session.store';
@@ -29,6 +31,16 @@ export class HttpPaymentsRepository extends PaymentsRepository {
 
   override getPayments(): Signal<readonly Payment[]> {
     return this.store.payments;
+  }
+
+  override async getPaymentById(paymentId: string): Promise<PaymentRead> {
+    return firstValueFrom(this.paymentsApi.getPayment(paymentId));
+  }
+
+  override async listDuplicateCandidates(
+    paymentId: string
+  ): Promise<readonly PaymentDuplicateCandidateRead[]> {
+    return firstValueFrom(this.paymentsApi.listDuplicateCandidates(paymentId));
   }
 
   override async recordPayment(

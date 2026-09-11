@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideNzIcons } from 'ng-zorro-antd/icon';
-import { CheckOutline, ExclamationCircleOutline, SyncOutline, WifiOutline } from '@ant-design/icons-angular/icons';
+import { CheckOutline, ExclamationCircleOutline, SyncOutline, WifiOutline, ShopOutline } from '@ant-design/icons-angular/icons';
 import { of, throwError, Subject } from 'rxjs';
 import { signal } from '@angular/core';
 
@@ -30,7 +30,7 @@ describe('BusinessOnboardingComponent', () => {
       imports: [BusinessOnboardingComponent],
       providers: [
         provideAnimationsAsync(),
-        provideNzIcons([CheckOutline, ExclamationCircleOutline, SyncOutline, WifiOutline]),
+        provideNzIcons([CheckOutline, ExclamationCircleOutline, SyncOutline, WifiOutline, ShopOutline]),
         { provide: BusinessContextService, useValue: mockBusinessContext },
         ConnectivityService,
       ],

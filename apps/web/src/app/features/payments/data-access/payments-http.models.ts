@@ -129,6 +129,14 @@ export interface EffectiveEvidenceFieldsRead {
 
 export type ReviewPaymentMethod = 'YAPE' | 'PLIN' | 'BANK_TRANSFER';
 
+export interface PaymentDuplicateCandidateRead {
+  readonly candidate_id: string;
+  readonly related_payment_id: string;
+  readonly signals: readonly string[];
+  readonly detected_at: string;
+  readonly status: string;
+}
+
 export interface EvidenceReviewCorrections {
   readonly payment_method?: ReviewPaymentMethod | null;
   readonly amount?: string | null;

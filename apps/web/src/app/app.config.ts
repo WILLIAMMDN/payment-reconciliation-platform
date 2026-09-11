@@ -42,6 +42,13 @@ import {
   CloudSyncOutline,
   ReloadOutline,
   SearchOutline,
+  EyeOutline,
+  UnlockOutline,
+  LockOutline,
+  AuditOutline,
+  ReconciliationOutline,
+  UnorderedListOutline,
+  WarningOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { routes } from './app.routes';
@@ -89,6 +96,13 @@ const icons = [
   CloudSyncOutline,
   ReloadOutline,
   SearchOutline,
+  EyeOutline,
+  UnlockOutline,
+  LockOutline,
+  AuditOutline,
+  ReconciliationOutline,
+  UnorderedListOutline,
+  WarningOutline,
 ];
 
 export const appConfig: ApplicationConfig = {

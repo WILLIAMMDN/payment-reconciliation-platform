@@ -21,6 +21,30 @@ export class HttpSalesRepository extends SalesRepository {
     return this.store.sales;
   }
 
+  override async getSaleById(saleId: string): Promise<Sale> {
+    const existing = this.store.sales().find((s) => s.id === saleId);
+    try {
+      const read = await firstValueFrom(this.salesApi.getSale(saleId));
+      return {
+        id: read.id,
+        saleNumber: read.sale_number,
+        totalAmount: read.total_amount,
+        currency: read.currency,
+        primaryPaymentMethod: existing?.primaryPaymentMethod ?? 'CASH',
+        paymentIds: existing?.paymentIds ?? [],
+        cashierName: existing?.cashierName ?? 'Cajero Principal',
+        status: (read.status as 'RECORDED') ?? 'RECORDED',
+        createdAt: read.created_at,
+        customerNote: existing?.customerNote,
+      };
+    } catch (err: unknown) {
+      if (existing) {
+        return existing;
+      }
+      throw err;
+    }
+  }
+
   override async createSale(dto: CreateSaleDto, idempotencyKey?: string): Promise<Sale> {
     const shift = this.shiftContext.currentShift();
     if (!shift || shift.status !== 'OPEN') {

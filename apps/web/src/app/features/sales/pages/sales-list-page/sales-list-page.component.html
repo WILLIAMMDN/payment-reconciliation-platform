@@ -118,6 +118,7 @@
           <th scope="col">Estado</th>
           <th scope="col">Responsable</th>
           <th scope="col">Referencia / Nota</th>
+          <th scope="col">Acción</th>
         </tr>
       </thead>
       <tbody>
@@ -125,7 +126,7 @@
           <tr>
             <td class="col-time">{{ sale.createdAt | date: 'HH:mm:ss' }}</td>
             <td class="col-id">
-              <span class="sale-tag">#{{ sale.saleNumber }}</span>
+              <a [routerLink]="['/sales', sale.id]" class="sale-tag-link">#{{ sale.saleNumber }}</a>
             </td>
             <td class="col-total">
               <app-money-display [amountString]="sale.totalAmount" [currency]="sale.currency" size="md"></app-money-display>
@@ -138,10 +139,16 @@
             </td>
             <td class="col-cashier">{{ sale.cashierName }}</td>
             <td class="col-note">{{ sale.customerNote || '—' }}</td>
+            <td class="col-action">
+              <a [routerLink]="['/sales', sale.id]" class="btn-table-action" aria-label="Ver detalle de venta">
+                <span nz-icon nzType="eye" aria-hidden="true"></span>
+                <span>Ver</span>
+              </a>
+            </td>
           </tr>
         } @empty {
           <tr>
-            <td colspan="7" class="empty-cell">
+            <td colspan="8" class="empty-cell">
               No hay ventas registradas con el filtro seleccionado.
             </td>
           </tr>
@@ -155,7 +162,7 @@
     @for (sale of filteredSales(); track sale.id) {
       <div class="mobile-sale-card">
         <div class="card-row card-header-row">
-          <span class="sale-tag">#{{ sale.saleNumber }}</span>
+          <a [routerLink]="['/sales', sale.id]" class="sale-tag-link">#{{ sale.saleNumber }}</a>
           <span class="col-time">{{ sale.createdAt | date: 'HH:mm:ss' }}</span>
         </div>
         <div class="card-row card-main-row">
@@ -173,6 +180,12 @@
           @if (sale.customerNote) {
             <span class="col-note">{{ sale.customerNote }}</span>
           }
+        </div>
+        <div class="card-row card-action-row">
+          <a [routerLink]="['/sales', sale.id]" class="mobile-card-action">
+            <span>Ver detalle de venta</span>
+            <span nz-icon nzType="arrow-right" aria-hidden="true"></span>
+          </a>
         </div>
       </div>
     } @empty {

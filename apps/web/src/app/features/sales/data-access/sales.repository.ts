@@ -8,5 +8,6 @@ import { CreateSaleDto, Sale } from '../domain/sale.model';
  */
 export abstract class SalesRepository {
   abstract getSales(): Signal<readonly Sale[]>;
+  abstract getSaleById(saleId: string): Promise<Sale>;
   abstract createSale(dto: CreateSaleDto, idempotencyKey?: string): Promise<Sale>;
 }

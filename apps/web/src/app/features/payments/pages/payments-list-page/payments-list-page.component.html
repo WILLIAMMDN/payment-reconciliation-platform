@@ -85,6 +85,7 @@
           <th scope="col">Venta Relacionada</th>
           <th scope="col">Estado</th>
           <th scope="col">Referencia / Comprobante</th>
+          <th scope="col">Acción</th>
         </tr>
       </thead>
       <tbody>
@@ -98,7 +99,7 @@
               <app-payment-method-badge [method]="payment.method"></app-payment-method-badge>
             </td>
             <td>
-              <a routerLink="/sales" class="sale-link">
+              <a [routerLink]="['/sales', payment.saleId]" class="sale-link">
                 #{{ payment.saleNumber }}
               </a>
             </td>
@@ -122,10 +123,16 @@
                 }
               </div>
             </td>
+            <td class="col-action">
+              <a [routerLink]="['/payments', payment.id]" class="btn-table-action" aria-label="Ver detalle de pago">
+                <span nz-icon nzType="eye" aria-hidden="true"></span>
+                <span>Ver Pago</span>
+              </a>
+            </td>
           </tr>
           @if (selectedPaymentId() === payment.id) {
             <tr class="expanded-ocr-row">
-              <td colspan="6" class="expanded-ocr-cell">
+              <td colspan="7" class="expanded-ocr-cell">
                 <div class="inline-ocr-panel">
                   <div class="inline-ocr-header">
                     <span class="panel-title">Análisis OCR — Venta #{{ payment.saleNumber }}</span>
@@ -141,7 +148,7 @@
           }
         } @empty {
           <tr>
-            <td colspan="6" class="empty-cell">
+            <td colspan="7" class="empty-cell">
               No se encontraron pagos con el filtro aplicado.
             </td>
           </tr>
@@ -172,6 +179,15 @@
           @if (payment.reference) {
             <span class="label-ref">{{ payment.reference }}</span>
           }
+        </div>
+        <div class="card-row card-links-row">
+          <a [routerLink]="['/payments', payment.id]" class="mobile-card-action">
+            <span>Ver detalle de pago</span>
+            <span nz-icon nzType="arrow-right" aria-hidden="true"></span>
+          </a>
+          <a [routerLink]="['/sales', payment.saleId]" class="mobile-card-sublink">
+            <span>Venta #{{ payment.saleNumber }}</span>
+          </a>
         </div>
         @if (isDigitalMethod(payment.method)) {
           <div class="card-row card-ocr-action">

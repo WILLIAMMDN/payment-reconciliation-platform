@@ -21,6 +21,10 @@ import {
   FileTextOutline,
   FileSearchOutline,
   UpOutline,
+  PlusOutline,
+  EyeOutline,
+  CloseOutline,
+  UnlockOutline,
 } from '@ant-design/icons-angular/icons';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { of } from 'rxjs';
@@ -68,6 +72,10 @@ describe('NewSalePageComponent', () => {
           FileTextOutline,
           FileSearchOutline,
           UpOutline,
+          PlusOutline,
+          EyeOutline,
+          CloseOutline,
+          UnlockOutline,
         ]),
         { provide: SalesRepository, useClass: InMemorySalesRepository },
         { provide: PaymentsRepository, useClass: InMemoryPaymentsRepository },

@@ -6,6 +6,7 @@ import { NzTableModule } from 'ng-zorro-antd/table';
 
 import { SalesRepository } from '../../sales/data-access/sales.repository';
 import { CashRepository } from '../../cash/data-access/cash.repository';
+import { ShiftContextService } from '../../../core/shifts/shift-context.service';
 import { InMemorySessionStore } from '../../../core/session/in-memory-session.store';
 import { MoneyDisplayComponent } from '../../../shared/ui/money-display/money-display.component';
 import { PaymentMethodBadgeComponent } from '../../../shared/ui/payment-method-badge/payment-method-badge.component';
@@ -34,11 +35,14 @@ import { formatBigIntToExactMoney, parseExactMoneyToBigInt } from '../../../shar
 export class DashboardPageComponent {
   private readonly salesRepo = inject(SalesRepository);
   private readonly cashRepo = inject(CashRepository);
+  private readonly shiftContext = inject(ShiftContextService);
   private readonly store = inject(InMemorySessionStore);
 
   readonly allSales = this.salesRepo.getSales();
   readonly cashPosition = this.cashRepo.getCashPosition();
   readonly activeClose = this.cashRepo.getActiveClose();
+  readonly isShiftOpen = this.shiftContext.isShiftOpen;
+  readonly currentShift = this.shiftContext.currentShift;
 
   readonly todaySalesCount = computed(() => this.allSales().length);
 

@@ -244,39 +244,6 @@ export class CashClosePageComponent implements OnInit {
     }
   }
 
-  setCountedToExpected(): void {
-    const pos = this.position();
-    if (pos) {
-      this.countedInput.set(pos.expected_cash);
-    }
-  }
-
-  setDemoDeficit(): void {
-    const pos = this.position();
-    if (pos) {
-      try {
-        const expBig = parseExactMoneyToBigInt(pos.expected_cash);
-        const defBig = expBig > 500n ? expBig - 500n : 0n; // S/ 5.00 less
-        this.countedInput.set(formatBigIntToExactMoney(defBig));
-      } catch {
-        this.countedInput.set('0.00');
-      }
-    }
-  }
-
-  setDemoSurplus(): void {
-    const pos = this.position();
-    if (pos) {
-      try {
-        const expBig = parseExactMoneyToBigInt(pos.expected_cash);
-        const surBig = expBig + 500n; // S/ 5.00 more
-        this.countedInput.set(formatBigIntToExactMoney(surBig));
-      } catch {
-        this.countedInput.set('0.00');
-      }
-    }
-  }
-
   async confirmCashClose(isRetry: boolean = false): Promise<void> {
     if (this.closeMutationState() === 'submitting' || this.closeMutationState() === 'success') {
       return;

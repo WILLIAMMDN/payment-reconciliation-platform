@@ -13,6 +13,14 @@ export class InMemorySalesRepository extends SalesRepository {
     return this.store.sales;
   }
 
+  override async getSaleById(saleId: string): Promise<Sale> {
+    const found = this.store.sales().find((s) => s.id === saleId);
+    if (!found) {
+      throw new Error(`Venta no encontrada: ${saleId}`);
+    }
+    return found;
+  }
+
   override createSale(dto: CreateSaleDto): Promise<Sale> {
     return this.store.createSale(dto);
   }

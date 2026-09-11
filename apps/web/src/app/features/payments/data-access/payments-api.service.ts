@@ -14,6 +14,7 @@ import {
   EvidenceUploadIntentResponse,
   EvidenceViewIntentResponse,
   PaymentCreateRequest,
+  PaymentDuplicateCandidateRead,
   PaymentEvidenceRead,
   PaymentRead,
 } from './payments-http.models';
@@ -42,6 +43,16 @@ export class PaymentsApiService {
     idempotencyKey: string
   ): Observable<CashPaymentRead> {
     return this.recordPayment(payload, idempotencyKey);
+  }
+
+  getPayment(paymentId: string): Observable<PaymentRead> {
+    const url = `${this.config.apiBaseUrl}/payments/${paymentId}`;
+    return this.http.get<PaymentRead>(url);
+  }
+
+  listDuplicateCandidates(paymentId: string): Observable<PaymentDuplicateCandidateRead[]> {
+    const url = `${this.config.apiBaseUrl}/payments/${paymentId}/duplicate-candidates`;
+    return this.http.get<PaymentDuplicateCandidateRead[]>(url);
   }
 
   requestUploadIntent(

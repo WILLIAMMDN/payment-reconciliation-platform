@@ -1,0 +1,214 @@
+<div class="sale-detail-container">
+  <!-- Top Navigation & Header -->
+  <div class="page-top-bar">
+    <a routerLink="/sales" class="back-link" aria-label="Volver a la lista de ventas">
+      <span nz-icon nzType="arrow-left" aria-hidden="true"></span>
+      <span>Volver a Ventas</span>
+    </a>
+
+    <div class="header-main-row">
+      <div class="header-titles">
+        <div class="title-badge-row">
+          <h2 class="page-title">
+            @if (sale(); as s) {
+              Venta #{{ s.saleNumber }}
+            } @else {
+              Detalle de Venta
+            }
+          </h2>
+          @if (sale(); as s) {
+            <app-payment-status-badge [status]="s.status"></app-payment-status-badge>
+          }
+        </div>
+        <p class="page-subtitle">Registro de obligación comercial generada en el punto de venta</p>
+      </div>
+
+      <div class="header-actions">
+        <a routerLink="/sales/new" class="cta-btn-action">
+          <span nz-icon nzType="plus" aria-hidden="true"></span>
+          <span>Nueva Venta</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  @if (isLoading()) {
+    <div class="loading-state-card" role="status">
+      <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
+      <span>Cargando información de la venta...</span>
+    </div>
+  }
+
+  <!-- 403 Forbidden State (Permission Denied) -->
+  @if (isForbidden()) {
+    <div class="permission-denied-card" role="alert" data-testid="sale-permission-denied">
+      <div class="denied-icon-badge">
+        <span nz-icon nzType="lock" aria-hidden="true"></span>
+      </div>
+      <div class="denied-content">
+        <h3 class="denied-title">Acceso Restringido a Auditoría Financiera</h3>
+        <p class="denied-message">
+          Tu rol actual no dispone del permiso <code>VIEW_FINANCIAL_AUDIT</code> para consultar el detalle financiero de esta venta desde la API.
+        </p>
+        <p class="denied-subtext">
+          Solo usuarios con rol Administrador o Propietario tienen autorización para auditar transacciones comerciales directamente.
+        </p>
+        <div class="denied-actions">
+          <a routerLink="/sales" class="btn-action-outline">
+            <span nz-icon nzType="arrow-left" aria-hidden="true"></span>
+            <span>Volver a Ventas</span>
+          </a>
+          <a routerLink="/cash" class="btn-action-outline">
+            <span nz-icon nzType="wallet" aria-hidden="true"></span>
+            <span>Ir a Caja</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Error State (Other than 403) -->
+  @if (!isForbidden() && errorMessage()) {
+    <div class="error-banner" role="alert">
+      <div class="error-text-box">
+        <span nz-icon nzType="close-circle" class="error-icon" aria-hidden="true"></span>
+        <span>{{ errorMessage() }}</span>
+      </div>
+      <button type="button" class="btn-retry-action" (click)="retry()">
+        <span nz-icon nzType="sync" aria-hidden="true"></span>
+        <span>Reintentar</span>
+      </button>
+    </div>
+  }
+
+  <!-- Main Sale Detail Content -->
+  @if (sale(); as s) {
+    <!-- Financial Invariant Notice Card -->
+    <div class="audit-notice-card" role="note">
+      <span nz-icon nzType="info-circle" class="notice-icon" aria-hidden="true"></span>
+      <div class="notice-content">
+        <span class="notice-title">Invariante Financiero: Obligación Comercial Registrada</span>
+        <p class="notice-text">
+          La venta representa la obligación comercial originada en el terminal. Los cobros asociados ingresan como efectivo en gaveta física o como pagos digitales con comprobante pendiente de verificación y conciliación.
+        </p>
+      </div>
+    </div>
+
+    <!-- Obligation Hero Card -->
+    <div class="sale-hero-card">
+      <div class="hero-metric-group">
+        <span class="hero-label">Importe Comercial Total</span>
+        <div class="hero-amount-wrap">
+          <app-money-display [amountString]="s.totalAmount" [currency]="s.currency" size="lg"></app-money-display>
+        </div>
+        <span class="hero-caption">Monto total comprometido en la transacción comercial</span>
+      </div>
+
+      <div class="hero-meta-grid">
+        <div class="meta-item">
+          <span class="meta-label">Método Inicial:</span>
+          <div class="meta-val">
+            <app-payment-method-badge [method]="s.primaryPaymentMethod"></app-payment-method-badge>
+          </div>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Cajero / Operador:</span>
+          <span class="meta-val bold">{{ s.cashierName }}</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Fecha y Hora:</span>
+          <span class="meta-val">{{ s.createdAt | date: 'medium' }}</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Estado:</span>
+          <div class="meta-val">
+            <app-payment-status-badge [status]="s.status"></app-payment-status-badge>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Technical & Traceability Section -->
+    <div class="section-card">
+      <div class="section-header">
+        <span nz-icon nzType="file-text" class="section-icon" aria-hidden="true"></span>
+        <h3 class="section-title">Datos de Trazabilidad Comercial</h3>
+      </div>
+
+      <div class="trace-grid">
+        <div class="trace-item">
+          <span class="trace-label">ID Único de Venta:</span>
+          <span class="trace-value mono">{{ s.id }}</span>
+        </div>
+        <div class="trace-item">
+          <span class="trace-label">Número de Comprobante / Venta:</span>
+          <span class="trace-value bold">#{{ s.saleNumber }}</span>
+        </div>
+        <div class="trace-item">
+          <span class="trace-label">Nota o Referencia:</span>
+          <span class="trace-value">{{ s.customerNote || 'Sin observaciones registradas' }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Associated Payments Section -->
+    <div class="section-card">
+      <div class="section-header">
+        <span nz-icon nzType="credit-card" class="section-icon" aria-hidden="true"></span>
+        <h3 class="section-title">Cobros y Pagos Asociados</h3>
+      </div>
+
+      @if (relatedPayments().length > 0) {
+        <div class="payments-list">
+          @for (p of relatedPayments(); track p.id) {
+            <div class="payment-row-card">
+              <div class="payment-row-left">
+                <app-payment-method-badge [method]="p.method"></app-payment-method-badge>
+                <div class="payment-row-info">
+                  <app-money-display [amountString]="p.amountString || p.amount" [currency]="p.currency" size="md"></app-money-display>
+                  <span class="payment-row-date">{{ p.createdAt | date: 'HH:mm:ss' }}</span>
+                </div>
+              </div>
+              <div class="payment-row-right">
+                <app-payment-status-badge [status]="p.status"></app-payment-status-badge>
+                <a [routerLink]="['/payments', p.id]" class="btn-action-outline btn-sm" data-testid="link-payment-detail">
+                  <span nz-icon nzType="eye" aria-hidden="true"></span>
+                  <span>Ver Pago</span>
+                </a>
+              </div>
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="no-payments-hint">
+          <p>No se registran cobros locales en esta sesión para esta venta.</p>
+          <a routerLink="/payments" class="btn-link-sm">Consultar módulo de Pagos</a>
+        </div>
+      }
+    </div>
+
+    <!-- Bottom Actions Bar -->
+    <div class="page-bottom-actions">
+      <a routerLink="/sales/new" class="cta-btn-action">
+        <span nz-icon nzType="plus" aria-hidden="true"></span>
+        <span>Nueva Venta</span>
+      </a>
+      <a routerLink="/sales" class="btn-action-outline">
+        <span nz-icon nzType="unordered-list" aria-hidden="true"></span>
+        <span>Lista de Ventas</span>
+      </a>
+      <a routerLink="/payments" class="btn-action-outline">
+        <span nz-icon nzType="credit-card" aria-hidden="true"></span>
+        <span>Módulo de Pagos</span>
+      </a>
+      <a routerLink="/cash" class="btn-action-outline">
+        <span nz-icon nzType="wallet" aria-hidden="true"></span>
+        <span>Posición de Caja</span>
+      </a>
+      <a routerLink="/" class="btn-action-subtle">
+        <span>Ir al Inicio</span>
+      </a>
+    </div>
+  }
+</div>

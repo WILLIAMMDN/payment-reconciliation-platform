@@ -8,8 +8,10 @@ import {
   EvidenceReviewRead,
   EvidenceUploadIntentResponse,
   EvidenceViewIntentResponse,
+  PaymentDuplicateCandidateRead,
   PaymentEvidenceRead,
   PaymentMethod,
+  PaymentRead,
 } from './payments-http.models';
 
 /**
@@ -17,6 +19,12 @@ import {
  */
 export abstract class PaymentsRepository {
   abstract getPayments(): Signal<readonly Payment[]>;
+
+  abstract getPaymentById(paymentId: string): Promise<PaymentRead>;
+
+  abstract listDuplicateCandidates(
+    paymentId: string
+  ): Promise<readonly PaymentDuplicateCandidateRead[]>;
 
   abstract recordPayment(
     saleId: string,

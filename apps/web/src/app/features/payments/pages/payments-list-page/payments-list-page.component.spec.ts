@@ -16,6 +16,8 @@ import {
   SyncOutline,
   FileTextOutline,
   WifiOutline,
+  ArrowRightOutline,
+  EyeOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { PaymentsListPageComponent } from './payments-list-page.component';
@@ -48,6 +50,8 @@ describe('PaymentsListPageComponent', () => {
           SyncOutline,
           FileTextOutline,
           WifiOutline,
+          ArrowRightOutline,
+          EyeOutline,
         ]),
         { provide: PaymentsRepository, useClass: InMemoryPaymentsRepository },
       ],

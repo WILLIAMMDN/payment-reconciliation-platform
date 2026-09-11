@@ -17,4 +17,11 @@ export const PAYMENTS_ROUTES: Routes = [
         './pages/evidence-review-page/evidence-review-page.component'
       ).then((m) => m.EvidenceReviewPageComponent),
   },
+  {
+    path: ':paymentId',
+    loadComponent: () =>
+      import('./pages/payment-detail-page/payment-detail-page.component').then(
+        (m) => m.PaymentDetailPageComponent
+      ),
+  },
 ];

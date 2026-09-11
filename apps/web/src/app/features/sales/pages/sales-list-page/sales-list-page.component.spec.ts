@@ -8,6 +8,8 @@ import {
   BankOutline,
   CreditCardOutline,
   ClockCircleOutline,
+  ArrowRightOutline,
+  EyeOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { SalesListPageComponent } from './sales-list-page.component';
@@ -30,6 +32,8 @@ describe('SalesListPageComponent', () => {
           BankOutline,
           CreditCardOutline,
           ClockCircleOutline,
+          ArrowRightOutline,
+          EyeOutline,
         ]),
         { provide: SalesRepository, useClass: InMemorySalesRepository },
       ],

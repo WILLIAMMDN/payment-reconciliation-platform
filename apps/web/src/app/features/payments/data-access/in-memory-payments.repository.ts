@@ -15,8 +15,10 @@ import {
   EvidenceStatus,
   EvidenceUploadIntentResponse,
   EvidenceViewIntentResponse,
+  PaymentDuplicateCandidateRead,
   PaymentEvidenceRead,
   PaymentMethod,
+  PaymentRead,
 } from './payments-http.models';
 
 @Injectable({
@@ -30,6 +32,37 @@ export class InMemoryPaymentsRepository extends PaymentsRepository {
 
   override getPayments(): Signal<readonly Payment[]> {
     return this.store.payments;
+  }
+
+  override async getPaymentById(paymentId: string): Promise<PaymentRead> {
+    const p = this.store.payments().find((x) => x.id === paymentId);
+    if (!p) throw new Error('Pago no encontrado');
+    return {
+      id: p.id,
+      business_id: '00000000-0000-0000-0000-000000000001',
+      shift_id: '00000000-0000-0000-0000-000000000002',
+      created_by_user_id: '00000000-0000-0000-0000-000000000003',
+      method: (p.method === 'CARD' ? 'BANK_TRANSFER' : p.method) as PaymentMethod,
+      amount: p.amountString || p.amount,
+      currency: p.currency,
+      verification_status: 'RECORDED',
+      duplicate_status: 'NONE',
+      occurred_at: p.createdAt,
+      created_at: p.createdAt,
+      allocation: {
+        payment_id: p.id,
+        sale_id: p.saleId,
+        allocated_amount: p.amountString || p.amount,
+        currency: p.currency,
+      },
+    };
+  }
+
+  override async listDuplicateCandidates(
+    paymentId: string
+  ): Promise<readonly PaymentDuplicateCandidateRead[]> {
+    void paymentId;
+    return [];
   }
 
   override async recordPayment(

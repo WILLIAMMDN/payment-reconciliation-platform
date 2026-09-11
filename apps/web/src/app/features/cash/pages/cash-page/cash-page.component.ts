@@ -23,6 +23,9 @@ import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
 import { ConnectivityService } from '../../../../core/connectivity/connectivity.service';
 import { TransactionTrackerService } from '../../../../core/transaction/transaction-tracker.service';
 
+import { BusinessContextService } from '../../../../core/business/business-context.service';
+import { firstValueFrom } from 'rxjs';
+
 @Component({
   selector: 'app-cash-page',
   standalone: true,
@@ -43,6 +46,7 @@ import { TransactionTrackerService } from '../../../../core/transaction/transact
 export class CashPageComponent {
   private readonly cashRepo = inject(CashRepository);
   private readonly shiftContext = inject(ShiftContextService);
+  private readonly businessContext = inject(BusinessContextService);
   private readonly store = inject(InMemorySessionStore);
   private readonly message = inject(NzMessageService);
   private readonly config = inject(APP_CONFIG);
@@ -75,8 +79,35 @@ export class CashPageComponent {
     }
   });
 
-  // Authorization: WORKER cannot reverse movements; OWNER/ADMIN can
-  readonly canReverse = computed(() => this.config.devContext.role !== 'WORKER');
+  // Authorization from backend permissions with devContext fallback
+  readonly canReverse = computed(() => {
+    if (this.businessContext.activeBusiness()) {
+      return this.businessContext.hasPermission('reverse_cash_movement');
+    }
+    return this.config.devContext.role !== 'WORKER';
+  });
+  readonly canOpenShift = computed(() => {
+    if (this.businessContext.activeBusiness()) {
+      return this.businessContext.hasPermission('open_shift');
+    }
+    return this.config.devContext.role !== 'WORKER';
+  });
+
+  // Open shift modal state
+  readonly showOpenShiftModal = signal<boolean>(false);
+  readonly openingCashInput = signal<string>('100.00');
+  readonly isOpeningShift = signal<boolean>(false);
+  readonly openShiftError = signal<string | null>(null);
+  readonly normalizedOpeningCash = computed(() => normalizeMoneyInput(this.openingCashInput()));
+  readonly isValidOpeningCash = computed(() => {
+    const norm = this.normalizedOpeningCash();
+    if (!norm) return false;
+    try {
+      return parseExactMoneyToBigInt(norm) >= 0n;
+    } catch {
+      return false;
+    }
+  });
 
   // Movement form state
   readonly showMovementForm = signal<boolean>(false);
@@ -116,6 +147,49 @@ export class CashPageComponent {
         }
       }
     });
+  }
+
+  openShiftDialog(): void {
+    if (!this.canOpenShift()) {
+      this.message.warning('Tu rol no tiene permisos para abrir turno.');
+      return;
+    }
+    this.openingCashInput.set('100.00');
+    this.openShiftError.set(null);
+    this.showOpenShiftModal.set(true);
+  }
+
+  closeShiftDialog(): void {
+    this.showOpenShiftModal.set(false);
+    this.openShiftError.set(null);
+  }
+
+  async confirmOpenShift(): Promise<void> {
+    if (!this.isValidOpeningCash() || this.isOpeningShift()) return;
+
+    if (!this.connectivity.isOnline()) {
+      this.message.warning('Sin conexión. Para abrir turno necesitas estar en línea.');
+      return;
+    }
+
+    const norm = this.normalizedOpeningCash() || '0.00';
+    this.isOpeningShift.set(true);
+    this.openShiftError.set(null);
+
+    try {
+      const shift = await firstValueFrom(this.shiftContext.openShift(norm));
+      this.message.success('Turno de caja abierto exitosamente');
+      this.showOpenShiftModal.set(false);
+      if (shift) {
+        this.cashRepo.loadCashPosition(shift.id).subscribe();
+      }
+    } catch (err: unknown) {
+      const msg = getApiErrorMessage(err, 'Error al abrir el turno de caja.');
+      this.openShiftError.set(msg);
+      this.message.error(msg);
+    } finally {
+      this.isOpeningShift.set(false);
+    }
   }
 
   openMovementForm(): void {

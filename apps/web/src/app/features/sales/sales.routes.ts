@@ -15,4 +15,11 @@ export const SALES_ROUTES: Routes = [
         (m) => m.NewSalePageComponent
       ),
   },
+  {
+    path: ':saleId',
+    loadComponent: () =>
+      import('./pages/sale-detail-page/sale-detail-page.component').then(
+        (m) => m.SaleDetailPageComponent
+      ),
+  },
 ];

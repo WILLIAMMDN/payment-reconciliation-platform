@@ -4,9 +4,9 @@
     <div class="header-titles">
       <div class="title-row">
         <h2 class="page-title">Panel de Operaciones</h2>
-        <span class="shift-status-indicator" [class.is-closed]="activeClose()">
-          <span class="status-dot" [class.dot-closed]="activeClose()" aria-hidden="true"></span>
-          <span>{{ activeClose() ? 'Turno Cerrado' : 'Turno Activo' }}</span>
+        <span class="shift-status-indicator" [class.is-closed]="!isShiftOpen()">
+          <span class="status-dot" [class.dot-closed]="!isShiftOpen()" aria-hidden="true"></span>
+          <span>{{ isShiftOpen() ? 'Turno Activo' : (activeClose() ? 'Turno Cerrado' : 'Sin turno abierto') }}</span>
         </span>
       </div>
       <p class="page-subtitle">Monitoreo en tiempo real de ventas, cobranzas y estado de caja física</p>
@@ -90,7 +90,7 @@
         <div class="digital-status-box">
           <span class="digital-pending-label">Pendiente de conciliación</span>
         </div>
-        <span class="metric-footnote">Yape, Plin, Transferencia (VS02)</span>
+        <span class="metric-footnote">Yape, Plin, Transferencia</span>
       </div>
 
       <!-- 4. Diferencia de Caja -->
