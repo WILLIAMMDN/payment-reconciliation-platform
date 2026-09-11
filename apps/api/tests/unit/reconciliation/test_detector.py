@@ -128,9 +128,7 @@ def test_fully_paid_sale_and_superseded_candidate_produce_no_anomaly() -> None:
         shift_id=SHIFT_ID,
         sales=(SaleFact(SALE_PAID, Decimal("20.00"), "PEN", "RECORDED"),),
         payments=(_payment(PAYMENT_PAID, amount="20.00"),),
-        allocations=(
-            AllocationFact(PAYMENT_PAID, SALE_PAID, Decimal("20.00"), "PEN"),
-        ),
+        allocations=(AllocationFact(PAYMENT_PAID, SALE_PAID, Decimal("20.00"), "PEN"),),
         duplicate_candidates=(
             DuplicateCandidateFact(
                 CANDIDATE_ID,
@@ -149,28 +147,28 @@ def test_fully_paid_sale_and_superseded_candidate_produce_no_anomaly() -> None:
 
 def test_method_comparison_uses_known_authoritative_value_without_false_unknown() -> None:
     payment = _payment(PAYMENT_PAID, amount="20.00", method="YAPE")
-    base = dict(
-        shift_id=SHIFT_ID,
-        sales=(),
-        payments=(payment,),
-        allocations=(),
-        duplicate_candidates=(),
-        cash_close_difference=None,
-    )
 
-    mismatch = detect_anomalies(
-        ReconciliationSourceSnapshot(
-            **base,
+    def _method_snapshot(
+        method: str | None, source: EvidenceMethodSource
+    ) -> ReconciliationSourceSnapshot:
+        return ReconciliationSourceSnapshot(
+            shift_id=SHIFT_ID,
+            sales=(),
+            payments=(payment,),
+            allocations=(),
+            duplicate_candidates=(),
             evidence_methods=(
                 EvidenceMethodFact(
                     PAYMENT_PAID,
                     EVIDENCE_ID,
-                    "PLIN",
-                    EvidenceMethodSource.HUMAN_REVIEW,
+                    method,
+                    source,
                 ),
             ),
+            cash_close_difference=None,
         )
-    )
+
+    mismatch = detect_anomalies(_method_snapshot("PLIN", EvidenceMethodSource.HUMAN_REVIEW))
     method_anomaly = next(
         anomaly
         for anomaly in mismatch
@@ -183,20 +181,11 @@ def test_method_comparison_uses_known_authoritative_value_without_false_unknown(
     }
 
     for detected_method in ("YAPE", "UNKNOWN", None):
-        anomalies = detect_anomalies(
-            ReconciliationSourceSnapshot(
-                **base,
-                evidence_methods=(
-                    EvidenceMethodFact(
-                        PAYMENT_PAID,
-                        EVIDENCE_ID,
-                        detected_method,
-                        EvidenceMethodSource.OCR,
-                    ),
-                ),
+        anomalies = detect_anomalies(_method_snapshot(detected_method, EvidenceMethodSource.OCR))
+        assert (
+            any(
+                anomaly.type is ReconciliationAnomalyType.DECLARED_METHOD_MISMATCH
+                for anomaly in anomalies
             )
-        )
-        assert all(
-            anomaly.type is not ReconciliationAnomalyType.DECLARED_METHOD_MISMATCH
-            for anomaly in anomalies
+            is False
         )

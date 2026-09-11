@@ -51,8 +51,7 @@ def reconciliation_summary(
     return {
         "total_open_anomalies": len(anomalies),
         "counts_by_type": {
-            anomaly_type.value: counts[anomaly_type]
-            for anomaly_type in ReconciliationAnomalyType
+            anomaly_type.value: counts[anomaly_type] for anomaly_type in ReconciliationAnomalyType
         },
         "cash_close_difference": _money(cash_close_difference),
     }
@@ -217,9 +216,7 @@ class ReconciliationQueries:
         )
         return reconciliation_run_response(run, anomalies)
 
-    async def current_anomalies(
-        self, *, business_id: UUID, shift_id: UUID
-    ) -> dict[str, Any]:
+    async def current_anomalies(self, *, business_id: UUID, shift_id: UUID) -> dict[str, Any]:
         run, anomalies = await self._latest_snapshot(
             business_id=business_id,
             shift_id=shift_id,

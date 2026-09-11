@@ -210,9 +210,7 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Remove reconciliation snapshots while preserving the prior schema."""
-    op.execute(
-        "DROP TRIGGER reconciliation_anomalies_append_only ON reconciliation_anomalies"
-    )
+    op.execute("DROP TRIGGER reconciliation_anomalies_append_only ON reconciliation_anomalies")
     op.execute("DROP FUNCTION prevent_reconciliation_anomaly_mutation()")
     op.execute("DROP TRIGGER reconciliation_runs_history_guard ON reconciliation_runs")
     op.execute("DROP FUNCTION protect_reconciliation_run_history()")

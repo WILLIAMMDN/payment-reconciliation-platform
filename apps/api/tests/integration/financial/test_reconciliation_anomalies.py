@@ -10,7 +10,7 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recon_api.bootstrap.app_factory import create_app
@@ -436,18 +436,28 @@ async def test_all_rules_effective_method_precedence_and_tenant_safe_reads(
     )
     assert possible.duplicate_status == "POSSIBLE_DUPLICATE"
     assert confirmed.duplicate_status == "CONFIRMED_DUPLICATE"
-    assert await business_session.scalar(
-        select(func.count()).select_from(AuditEventRecord).where(
-            AuditEventRecord.business_id == env.business.id,
-            AuditEventRecord.action == "RECONCILIATION_COMPLETED",
+    assert (
+        await business_session.scalar(
+            select(func.count())
+            .select_from(AuditEventRecord)
+            .where(
+                AuditEventRecord.business_id == env.business.id,
+                AuditEventRecord.action == "RECONCILIATION_COMPLETED",
+            )
         )
-    ) == 1
-    assert await business_session.scalar(
-        select(func.count()).select_from(OutboxEventRecord).where(
-            OutboxEventRecord.business_id == env.business.id,
-            OutboxEventRecord.event_type == "reconciliation.completed",
+        == 1
+    )
+    assert (
+        await business_session.scalar(
+            select(func.count())
+            .select_from(OutboxEventRecord)
+            .where(
+                OutboxEventRecord.business_id == env.business.id,
+                OutboxEventRecord.event_type == "reconciliation.completed",
+            )
         )
-    ) == 1
+        == 1
+    )
 
 
 async def test_replay_previous_snapshot_preservation_latest_and_target_conflict(
@@ -497,9 +507,9 @@ async def test_replay_previous_snapshot_preservation_latest_and_target_conflict(
     )
     assert len(runs) == 2
     first_count = await business_session.scalar(
-        select(func.count()).select_from(ReconciliationAnomalyRecord).where(
-            ReconciliationAnomalyRecord.reconciliation_run_id == UUID(first.json()["id"])
-        )
+        select(func.count())
+        .select_from(ReconciliationAnomalyRecord)
+        .where(ReconciliationAnomalyRecord.reconciliation_run_id == UUID(first.json()["id"]))
     )
     assert first_count == 1
 
@@ -526,12 +536,17 @@ async def test_concurrent_retry_is_one_run(database: Database) -> None:
     first, second = await asyncio.gather(issue(), issue())
     assert first == second
     async with database.transaction() as session:
-        assert await session.scalar(
-            select(func.count()).select_from(ReconciliationRunRecord).where(
-                ReconciliationRunRecord.business_id == business_id,
-                ReconciliationRunRecord.shift_id == shift_id,
+        assert (
+            await session.scalar(
+                select(func.count())
+                .select_from(ReconciliationRunRecord)
+                .where(
+                    ReconciliationRunRecord.business_id == business_id,
+                    ReconciliationRunRecord.shift_id == shift_id,
+                )
             )
-        ) == 1
+            == 1
+        )
 
 
 async def test_failure_rolls_back_run_anomalies_key_audit_and_outbox(
@@ -567,3 +582,128 @@ async def test_failure_rolls_back_run_anomalies_key_audit_and_outbox(
                 select(func.count()).select_from(model).where(model.business_id == business_id)
             )
             assert count == 0
+
+
+async def test_first_reconciliation_request_terminates_without_orphan_locks(
+    database: Database,
+) -> None:
+    """Prove the first real API request terminates promptly, commits, and leaves no orphan locks."""
+    business_id, user_id, shift_id = await _committed_empty_environment(database)
+    app = create_app(Settings(environment=Environment.TEST))
+
+    headers = {
+        "X-Business-Id": str(business_id),
+        "X-Development-User-Id": str(user_id),
+        "X-Request-Id": "request-real-boundary-1",
+        "Idempotency-Key": "reconciliation-real-boundary-1",
+    }
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await asyncio.wait_for(
+            client.post(f"/api/v1/shifts/{shift_id}/reconciliation", headers=headers),
+            timeout=10.0,
+        )
+        assert response.status_code == 201
+        run_data = response.json()
+        assert run_data["status"] == "COMPLETED"
+
+    # Verify no orphan locks or idle transactions remain
+    async with database.transaction() as session:
+        idle_transactions = await session.scalar(
+            text(
+                "SELECT count(*) FROM pg_stat_activity "
+                "WHERE datname = current_database() "
+                "AND pid <> pg_backend_pid() "
+                "AND state = 'idle in transaction'"
+            )
+        )
+        assert idle_transactions == 0
+
+        # Verify run was committed
+        run_count = await session.scalar(
+            select(func.count())
+            .select_from(ReconciliationRunRecord)
+            .where(ReconciliationRunRecord.id == UUID(run_data["id"]))
+        )
+        assert run_count == 1
+
+
+async def test_concurrent_different_keys_produce_independent_runs(
+    database: Database,
+) -> None:
+    """Prove concurrent requests with different keys produce independent runs
+    without deadlock.
+    """
+    business_id, user_id, shift_id = await _committed_empty_environment(database)
+
+    async def issue(key: str) -> dict[str, object]:
+        async with database.transaction() as session:
+            return await RunShiftReconciliation(session).execute(
+                business_id=business_id,
+                actor_user_id=user_id,
+                shift_id=shift_id,
+                idempotency_key=key,
+                request_id=f"request-{key}",
+            )
+
+    first, second = await asyncio.wait_for(
+        asyncio.gather(issue("key-alpha"), issue("key-beta")),
+        timeout=10.0,
+    )
+    assert first["id"] != second["id"]
+    assert first["summary"] == second["summary"]
+
+    async with database.transaction() as session:
+        runs = list(
+            await session.scalars(
+                select(ReconciliationRunRecord).where(
+                    ReconciliationRunRecord.business_id == business_id,
+                    ReconciliationRunRecord.shift_id == shift_id,
+                )
+            )
+        )
+        assert len(runs) == 2
+
+
+async def test_reconciliation_cross_tenant_and_not_found(
+    database: Database,
+) -> None:
+    """Verify tenant isolation and not-found semantics on all reconciliation endpoints."""
+    biz_a, user_a, shift_a = await _committed_empty_environment(database)
+    biz_b, user_b, _ = await _committed_empty_environment(database)
+
+    app = create_app(Settings(environment=Environment.TEST))
+    headers_b = {
+        "X-Business-Id": str(biz_b),
+        "X-Development-User-Id": str(user_b),
+        "X-Request-Id": "request-tenant-b",
+    }
+    headers_a = {
+        "X-Business-Id": str(biz_a),
+        "X-Development-User-Id": str(user_a),
+        "X-Request-Id": "request-tenant-a",
+    }
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        # Cross-tenant POST
+        cross_post = await client.post(
+            f"/api/v1/shifts/{shift_a}/reconciliation",
+            headers={**headers_b, "Idempotency-Key": "cross-post-key"},
+        )
+        assert cross_post.status_code == 404
+        assert cross_post.json()["application_code"] == "shift_not_found"
+
+        # Shift A has no run yet: GET latest returns 404 reconciliation_not_found
+        latest_missing = await client.get(
+            f"/api/v1/shifts/{shift_a}/reconciliation/latest",
+            headers=headers_a,
+        )
+        assert latest_missing.status_code == 404
+        assert latest_missing.json()["application_code"] == "reconciliation_not_found"
+
+        # Cross-tenant GET latest
+        cross_latest = await client.get(
+            f"/api/v1/shifts/{shift_a}/reconciliation/latest",
+            headers=headers_b,
+        )
+        assert cross_latest.status_code == 404
+        assert cross_latest.json()["application_code"] == "shift_not_found"
