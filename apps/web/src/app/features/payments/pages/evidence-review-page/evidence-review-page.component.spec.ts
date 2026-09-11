@@ -907,4 +907,212 @@ describe('EvidenceReviewPageComponent', () => {
     const text = el.textContent || '';
     expect(containsProhibitedFinancialCopy(text)).toBe(false);
   });
+
+  it('POST 201 + evidence refresh fail => no second POST and refresh retry is GET-only', async () => {
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    component.onFieldValueChange('amount', '50.00');
+    component.reviewReason.set('Ajuste de monto');
+
+    const newReview: EvidenceReviewRead = {
+      review_id: 'rev-001',
+      evidence_id: mockEvidenceId,
+      extraction_id: 'ext-001',
+      revision: 1,
+      corrections: { amount: '50.00' },
+      effective_fields: {
+        ...mockDefaultEffectiveFields,
+        amount: { value: '50.00', source: 'HUMAN_REVIEW', ocr_confidence: 71 },
+      },
+      reason: 'Ajuste de monto',
+      reviewed_by_user_id: 'user-1',
+      created_at: '2026-09-10T16:00:00Z',
+    };
+
+    // Phase A: POST succeeds (201)
+    paymentsRepoMock.submitEvidenceReview.mockResolvedValueOnce(newReview);
+    // Phase B: listEvidence fails
+    paymentsRepoMock.listEvidence.mockRejectedValueOnce(new Error('Network error on evidence refresh'));
+    paymentsRepoMock.listEvidenceReviews.mockResolvedValueOnce([newReview]);
+
+    await component.submitReview();
+    fixture.detectChanges();
+
+    // 1. submitEvidenceReview called EXACTLY once
+    expect(paymentsRepoMock.submitEvidenceReview).toHaveBeenCalledTimes(1);
+
+    // 2. Mutation succeeded locally
+    expect(component.reviewMutationSucceeded()).toBe(true);
+    expect(component.refreshAfterMutationError()).not.toBeNull();
+
+    // 3. UI says revisión guardada
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Revisión guardada');
+    expect(component.isSuccessNoticeVisible()).toBe(true);
+
+    // 4. UI says no pudimos actualizar datos
+    expect(el.textContent).toContain('no pudimos actualizar los datos');
+
+    // 5. Botón Guardar revisión disabled & isFormValid false
+    expect(component.isFormValid()).toBe(false);
+    const saveBtn = el.querySelector('[data-testid="btn-save-review"]') as HTMLButtonElement;
+    expect(saveBtn.disabled).toBe(true);
+
+    // Calling submitReview again does NOT call backend POST
+    await component.submitReview();
+    expect(paymentsRepoMock.submitEvidenceReview).toHaveBeenCalledTimes(1);
+
+    // 6. Existe acción retry refresh
+    const retryRefreshBtn = el.querySelector('[data-testid="btn-retry-refresh-after-mutation"]') as HTMLButtonElement;
+    expect(retryRefreshBtn).not.toBeNull();
+    expect(retryRefreshBtn.textContent).toContain('Volver a cargar datos');
+
+    // 7. Retry refresh NO llama submitEvidenceReview, no new Idempotency-Key
+    paymentsRepoMock.listEvidence.mockRejectedValueOnce(new Error('Still down'));
+    retryRefreshBtn.click();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    expect(paymentsRepoMock.submitEvidenceReview).toHaveBeenCalledTimes(1);
+    expect(paymentsRepoMock.listEvidence).toHaveBeenCalledTimes(3); // 1 on init, 1 in submit, 1 in retry
+  });
+
+  it('POST 201 + reviews refresh fail => no second POST and submit remains disabled', async () => {
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    component.onFieldValueChange('amount', '60.00');
+    component.reviewReason.set('Verificación de monto');
+
+    const updatedEvidence: PaymentEvidenceRead = {
+      ...mockExtractedEvidence,
+      status: 'REVIEWED',
+    };
+    const newReview: EvidenceReviewRead = {
+      review_id: 'rev-001',
+      evidence_id: mockEvidenceId,
+      extraction_id: 'ext-001',
+      revision: 1,
+      corrections: { amount: '60.00' },
+      effective_fields: {
+        ...mockDefaultEffectiveFields,
+        amount: { value: '60.00', source: 'HUMAN_REVIEW', ocr_confidence: 71 },
+      },
+      reason: 'Verificación de monto',
+      reviewed_by_user_id: 'user-1',
+      created_at: '2026-09-10T16:00:00Z',
+    };
+
+    // Phase A: POST succeeds (201)
+    paymentsRepoMock.submitEvidenceReview.mockResolvedValueOnce(newReview);
+    // Phase B: listEvidence succeeds, listEvidenceReviews fails
+    paymentsRepoMock.listEvidence.mockResolvedValueOnce([updatedEvidence]);
+    paymentsRepoMock.listEvidenceReviews.mockRejectedValueOnce(new Error('500 reviews failed'));
+
+    await component.submitReview();
+    fixture.detectChanges();
+
+    expect(paymentsRepoMock.submitEvidenceReview).toHaveBeenCalledTimes(1);
+    expect(component.reviewMutationSucceeded()).toBe(true);
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Revisión guardada');
+    expect(el.textContent).toContain('no pudimos actualizar los datos');
+
+    const saveBtn = el.querySelector('[data-testid="btn-save-review"]') as HTMLButtonElement;
+    expect(saveBtn.disabled).toBe(true);
+
+    // Second submit attempt does not trigger POST
+    await component.submitReview();
+    expect(paymentsRepoMock.submitEvidenceReview).toHaveBeenCalledTimes(1);
+  });
+
+  it('refresh recovery: POST 201 -> refresh fails -> Volver a cargar datos -> GETs succeed restores authoritative state', async () => {
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    component.onFieldValueChange('amount', '70.00');
+    component.reviewReason.set('Monto corregido a 70.00');
+
+    const updatedEvidence: PaymentEvidenceRead = {
+      ...mockExtractedEvidence,
+      status: 'REVIEWED',
+    };
+    const newReview: EvidenceReviewRead = {
+      review_id: 'rev-002',
+      evidence_id: mockEvidenceId,
+      extraction_id: 'ext-001',
+      revision: 1,
+      corrections: { amount: '70.00' },
+      effective_fields: {
+        ...mockDefaultEffectiveFields,
+        amount: { value: '70.00', source: 'HUMAN_REVIEW', ocr_confidence: 71 },
+      },
+      reason: 'Monto corregido a 70.00',
+      reviewed_by_user_id: 'user-1',
+      created_at: '2026-09-10T16:00:00Z',
+    };
+
+    // Phase A: POST 201
+    paymentsRepoMock.submitEvidenceReview.mockResolvedValueOnce(newReview);
+    // Phase B: refresh fails
+    paymentsRepoMock.listEvidence.mockRejectedValueOnce(new Error('Temporary network drop'));
+
+    await component.submitReview();
+    fixture.detectChanges();
+
+    expect(paymentsRepoMock.submitEvidenceReview).toHaveBeenCalledTimes(1);
+    expect(component.reviewMutationSucceeded()).toBe(true);
+    expect(component.refreshAfterMutationError()).not.toBeNull();
+
+    // User clicks "Volver a cargar datos" -> GETs succeed
+    paymentsRepoMock.listEvidence.mockResolvedValueOnce([updatedEvidence]);
+    paymentsRepoMock.listEvidenceReviews.mockResolvedValueOnce([newReview]);
+
+    const el = fixture.nativeElement as HTMLElement;
+    const retryRefreshBtn = el.querySelector('[data-testid="btn-retry-refresh-after-mutation"]') as HTMLButtonElement;
+    expect(retryRefreshBtn).not.toBeNull();
+
+    retryRefreshBtn.click();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    // Final state checks:
+    // 1. submitEvidenceReview called EXACTLY once across entire flow
+    expect(paymentsRepoMock.submitEvidenceReview).toHaveBeenCalledTimes(1);
+
+    // 2. Evidence REVIEWED
+    expect(component.evidence()?.status).toBe('REVIEWED');
+
+    // 3. Latest review loaded
+    expect(component.latestReview()).toEqual(newReview);
+
+    // 4. effective_fields authoritative
+    expect(component.effectiveFields()?.amount.value).toBe('70.00');
+    expect(component.effectiveFields()?.amount.source).toBe('HUMAN_REVIEW');
+
+    // 5. Form reset & reason empty
+    expect(component.formState().amount.currentValue).toBe('70.00');
+    expect(component.formState().amount.initialValue).toBe('70.00');
+    expect(component.reviewReason()).toBe('');
+
+    // 6. Mutation succeeded and refresh error are cleared
+    expect(component.reviewMutationSucceeded()).toBe(false);
+    expect(component.refreshAfterMutationError()).toBeNull();
+    expect(el.querySelector('[data-testid="refresh-after-mutation-banner"]')).toBeNull();
+
+    // 7. Submit is re-enabled for a future different review once user fills a new reason and adjustment
+    component.onFieldValueChange('amount', '72.00');
+    component.reviewReason.set('Segundo ajuste intencional');
+    fixture.detectChanges();
+    expect(component.isFormValid()).toBe(true);
+
+    const saveBtn = el.querySelector('[data-testid="btn-save-review"]') as HTMLButtonElement;
+    expect(saveBtn.disabled).toBe(false);
+  });
 });
+

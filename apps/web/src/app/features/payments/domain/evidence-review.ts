@@ -166,4 +166,7 @@ export const REVIEW_COPIES = {
   AUTHORITATIVE_LOAD_ERROR:
     'No se puede guardar la revisión porque no se pudo cargar la información autoritativa.',
   RETRY_CTA: 'Reintentar',
+  REFRESH_FAILED_AFTER_SAVE: 'La revisión se guardó, pero no pudimos actualizar los datos.',
+  RELOAD_DATA_CTA: 'Volver a cargar datos',
 } as const;
+

@@ -81,6 +81,9 @@ export class EvidenceReviewPageComponent implements OnInit {
   readonly reviewsLoadError = signal<string | null>(null);
   readonly pageError = signal<string | null>(null);
   readonly isSuccessNoticeVisible = signal<boolean>(false);
+  readonly reviewMutationSucceeded = signal<boolean>(false);
+  readonly refreshAfterMutationError = signal<string | null>(null);
+  readonly isRefreshingAfterMutation = signal<boolean>(false);
 
   // Secure Image View Intent (strictly in memory, never persisted)
   readonly readUrl = signal<string | null>(null);
@@ -245,6 +248,7 @@ export class EvidenceReviewPageComponent implements OnInit {
   });
 
   readonly isFormValid = computed<boolean>(() => {
+    if (this.reviewMutationSucceeded()) return false;
     if (!this.canReview()) return false;
     if (!this.isEligible()) return false;
     if (!this.hasAuthoritativeBaseline()) return false;
@@ -253,6 +257,7 @@ export class EvidenceReviewPageComponent implements OnInit {
     if (!this.isAmountValid()) return false;
     return true;
   });
+
 
   // Idempotency tracking
   private readonly idempotencyTracker = new IdempotencyTracker();
@@ -307,6 +312,8 @@ export class EvidenceReviewPageComponent implements OnInit {
     this.extractionLoadError.set(null);
     this.reviewsLoaded.set(false);
     this.reviewsLoadError.set(null);
+    this.reviewMutationSucceeded.set(false);
+    this.refreshAfterMutationError.set(null);
 
     try {
       const pId = this.paymentId();
@@ -512,13 +519,16 @@ export class EvidenceReviewPageComponent implements OnInit {
       return;
     }
 
-    if (!this.isFormValid() || this.isSubmitting()) {
+    // Invariant: Once mutation has succeeded, submit remains read-only / disabled
+    // until authoritative refresh completes.
+    if (this.reviewMutationSucceeded() || !this.isFormValid() || this.isSubmitting()) {
       return;
     }
 
     const endOp = this.transactionTracker.startOperation();
     this.isSubmitting.set(true);
     this.pageError.set(null);
+    this.refreshAfterMutationError.set(null);
     this.isSuccessNoticeVisible.set(false);
 
     const corrections = buildPartialCorrections(this.formState());
@@ -540,6 +550,9 @@ export class EvidenceReviewPageComponent implements OnInit {
       this.lastSubmittedPayload = payloadFingerprint;
     }
 
+    // ============================================================
+    // PHASE A: Mutation (POST review)
+    // ============================================================
     try {
       await this.paymentsRepo.submitEvidenceReview(
         this.paymentId(),
@@ -548,17 +561,51 @@ export class EvidenceReviewPageComponent implements OnInit {
         idempotencyKey
       );
 
-      // Section 13: Success State — Do not rely purely on local state. Refresh from backend!
+      // Mutation completed on server. Record local success immediately.
+      this.reviewMutationSucceeded.set(true);
+      this.idempotencyTracker.reset();
+      this.lastSubmittedPayload = null;
+
       this.message.success(REVIEW_COPIES.REVIEW_SAVED);
       this.isSuccessNoticeVisible.set(true);
+    } catch (err: unknown) {
+      // PHASE A failure: Mutation outcome failed or unknown.
+      // Command identity is NOT reset so retry with same payload can reuse key.
+      const errorMsg = getApiErrorMessage(err, 'Error al guardar la revisión.');
+      this.pageError.set(errorMsg);
+      this.message.error(errorMsg);
+      this.isSubmitting.set(false);
+      endOp();
+      return;
+    }
 
-      // Refetch authoritative backend data
+    // ============================================================
+    // PHASE B: Authoritative Refresh (GET evidence + GET reviews)
+    // ============================================================
+    try {
+      await this.performAuthoritativeRefresh();
+    } finally {
+      this.isSubmitting.set(false);
+      endOp();
+    }
+  }
+
+  /**
+   * Refreshes authoritative state from backend after mutation or upon user recovery action.
+   * NEVER sends a POST request.
+   */
+  async performAuthoritativeRefresh(): Promise<void> {
+    const pId = this.paymentId();
+    const eId = this.evidenceId();
+    if (!pId || !eId) return;
+
+    try {
       const [updatedEvidenceList, updatedReviews] = await Promise.all([
-        this.paymentsRepo.listEvidence(this.paymentId()),
-        this.paymentsRepo.listEvidenceReviews(this.paymentId(), this.evidenceId()),
+        this.paymentsRepo.listEvidence(pId),
+        this.paymentsRepo.listEvidenceReviews(pId, eId),
       ]);
 
-      const foundEvi = updatedEvidenceList.find((e) => e.id === this.evidenceId());
+      const foundEvi = updatedEvidenceList.find((e) => e.id === eId);
       if (foundEvi) {
         this.evidence.set(foundEvi);
       }
@@ -569,17 +616,31 @@ export class EvidenceReviewPageComponent implements OnInit {
       // Reset form to the new effective fields
       this.resetFormFromEffective();
       this.reviewReason.set('');
-      this.idempotencyTracker.reset();
-      this.lastSubmittedPayload = null;
+      this.reviewMutationSucceeded.set(false);
+      this.refreshAfterMutationError.set(null);
     } catch (err: unknown) {
-      const errorMsg = getApiErrorMessage(err, 'Error al guardar la revisión.');
-      this.pageError.set(errorMsg);
-      this.message.error(errorMsg);
-    } finally {
-      this.isSubmitting.set(false);
-      endOp();
+      const errorDetail = getApiErrorMessage(err, REVIEW_COPIES.REFRESH_FAILED_AFTER_SAVE);
+      this.refreshAfterMutationError.set(errorDetail);
+      this.message.warning(REVIEW_COPIES.REFRESH_FAILED_AFTER_SAVE);
     }
   }
+
+  /**
+   * Recovery action when mutation succeeded but background refresh failed.
+   * Invoked via "Volver a cargar datos". Only runs GET requests.
+   */
+  async retryAuthoritativeRefresh(): Promise<void> {
+    if (this.isRefreshingAfterMutation() || this.isSubmitting()) {
+      return;
+    }
+    this.isRefreshingAfterMutation.set(true);
+    try {
+      await this.performAuthoritativeRefresh();
+    } finally {
+      this.isRefreshingAfterMutation.set(false);
+    }
+  }
+
 
   navigateBack(): void {
     void this.router.navigate(['/payments']);

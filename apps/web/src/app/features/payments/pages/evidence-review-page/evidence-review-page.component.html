@@ -56,6 +56,34 @@
         </div>
       }
 
+      <!-- Refresh Failure After Mutation Banner -->
+      @if (refreshAfterMutationError(); as refreshErr) {
+        <div class="review-error-banner" role="alert" data-testid="refresh-after-mutation-banner">
+          <span nz-icon nzType="exclamation-circle" class="error-icon" aria-hidden="true"></span>
+          <div class="error-banner-content">
+            <strong class="error-title">{{ copies.REFRESH_FAILED_AFTER_SAVE }}</strong>
+            @if (refreshErr !== copies.REFRESH_FAILED_AFTER_SAVE) {
+              <p class="error-text">{{ refreshErr }}</p>
+            }
+          </div>
+          <button
+            type="button"
+            class="btn-retry"
+            (click)="retryAuthoritativeRefresh()"
+            [disabled]="isRefreshingAfterMutation()"
+            data-testid="btn-retry-refresh-after-mutation"
+          >
+            @if (isRefreshingAfterMutation()) {
+              <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+              <span>Cargando...</span>
+            } @else {
+              <span>{{ copies.RELOAD_DATA_CTA }}</span>
+            }
+          </button>
+        </div>
+      }
+
+
       <!-- Page Level Error (e.g. submit error) -->
       @if (pageError()) {
         <div class="review-error-banner" role="alert" data-testid="submit-error-banner">
@@ -598,9 +626,10 @@
               <button
                 type="submit"
                 class="btn-save-review"
-                [disabled]="!isFormValid() || isSubmitting() || !isOnline()"
+                [disabled]="!isFormValid() || isSubmitting() || !isOnline() || reviewMutationSucceeded()"
                 data-testid="btn-save-review"
               >
+
                 @if (isSubmitting()) {
                   <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
                   <span>Guardando revisión...</span>
