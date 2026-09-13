@@ -1,0 +1,9 @@
+{
+  "hosting": {
+    "public": "apps/web/dist/web/browser",
+    "cleanUrls": true,
+    "rewrites": [
+      {"source": "**", "destination": "/index.html"}
+    ]
+  }
+}
