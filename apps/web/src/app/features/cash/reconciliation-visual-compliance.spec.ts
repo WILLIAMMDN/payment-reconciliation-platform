@@ -4,7 +4,8 @@ const pathUtil = require('path');
 
 describe('VS03-002 Visual Compliance Regression', () => {
   const cwd = process.cwd();
-  const webRoot = cwd.endsWith('apps/web') ? cwd : pathUtil.resolve(cwd, 'apps/web');
+  const normalizedCwd = cwd.replaceAll(String.fromCharCode(92), '/');
+  const webRoot = normalizedCwd.endsWith('/apps/web') ? cwd : pathUtil.resolve(cwd, 'apps/web');
   const baseDir = pathUtil.resolve(webRoot, 'src/app/features/cash');
 
   const anomalyCardHtml = fileSystem.readFileSync(

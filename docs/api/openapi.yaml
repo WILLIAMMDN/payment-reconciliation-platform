@@ -45,6 +45,8 @@ paths:
       description: Bootstrap a business without requiring an active X-Business-Id
         header.
       operationId: create_business_api_v1_businesses_post
+      security:
+      - HTTPBearer: []
       parameters:
       - name: Idempotency-Key
         in: header
@@ -77,6 +79,8 @@ paths:
       summary: List the authenticated user's businesses
       description: List only businesses reached through the authenticated user's memberships.
       operationId: list_businesses_api_v1_businesses_get
+      security:
+      - HTTPBearer: []
       responses:
         '200':
           description: Successful Response
@@ -100,6 +104,8 @@ paths:
       summary: Current Business
       description: Return active business product context and canonical RBAC capabilities.
       operationId: current_business_api_v1_businesses_current_get
+      security:
+      - HTTPBearer: []
       parameters:
       - name: X-Business-Id
         in: header
@@ -128,6 +134,8 @@ paths:
       summary: Create a new branch
       description: Create a new branch scoped to the active business context.
       operationId: create_branch_api_v1_branches_post
+      security:
+      - HTTPBearer: []
       parameters:
       - name: X-Business-Id
         in: header
@@ -161,6 +169,8 @@ paths:
       summary: List branches
       description: List all branches visible to the active business.
       operationId: list_branches_api_v1_branches_get
+      security:
+      - HTTPBearer: []
       parameters:
       - name: X-Business-Id
         in: header
@@ -192,6 +202,8 @@ paths:
       summary: Get branch by ID
       description: Retrieve a branch by ID within the active business context.
       operationId: get_branch_api_v1_branches__branch_id__get
+      security:
+      - HTTPBearer: []
       parameters:
       - name: branch_id
         in: path
@@ -227,6 +239,8 @@ paths:
       summary: Create a new register
       description: Create a new register associated with a branch in the active business.
       operationId: create_register_api_v1_registers_post
+      security:
+      - HTTPBearer: []
       parameters:
       - name: X-Business-Id
         in: header
@@ -261,6 +275,8 @@ paths:
       description: List registers belonging to the active business, optionally filtered
         by branch.
       operationId: list_registers_api_v1_registers_get
+      security:
+      - HTTPBearer: []
       parameters:
       - name: branch_id
         in: query
@@ -303,6 +319,8 @@ paths:
       summary: Get register by ID
       description: Retrieve a register by ID within the active business context.
       operationId: get_register_api_v1_registers__register_id__get
+      security:
+      - HTTPBearer: []
       parameters:
       - name: register_id
         in: path
@@ -338,6 +356,8 @@ paths:
       summary: Open a new shift
       description: Open a new shift on a register belonging to the active business.
       operationId: open_shift_api_v1_shifts_open_post
+      security:
+      - HTTPBearer: []
       parameters:
       - name: X-Business-Id
         in: header
@@ -373,6 +393,8 @@ paths:
       description: Retrieve the currently open shift for a given register in the active
         business.
       operationId: get_current_shift_api_v1_shifts_current_get
+      security:
+      - HTTPBearer: []
       parameters:
       - name: register_id
         in: query
@@ -410,6 +432,8 @@ paths:
       summary: Get shift by ID
       description: Retrieve a shift by ID within the active business context.
       operationId: get_shift_api_v1_shifts__shift_id__get
+      security:
+      - HTTPBearer: []
       parameters:
       - name: shift_id
         in: path
@@ -445,6 +469,8 @@ paths:
       summary: Create Sale
       description: Create one immutable Sale in the active business.
       operationId: create_sale_api_v1_sales_post
+      security:
+      - HTTPBearer: []
       parameters:
       - name: X-Business-Id
         in: header
@@ -484,6 +510,8 @@ paths:
       summary: List Sales
       description: List a bounded newest-first Sale history in the active Business.
       operationId: list_sales_api_v1_sales_get
+      security:
+      - HTTPBearer: []
       parameters:
       - name: limit
         in: query
@@ -532,6 +560,8 @@ paths:
       summary: Get Sale
       description: Get a Sale within the active business boundary.
       operationId: get_sale_api_v1_sales__sale_id__get
+      security:
+      - HTTPBearer: []
       parameters:
       - name: sale_id
         in: path
@@ -567,6 +597,8 @@ paths:
       summary: List Sale Payments
       description: List Payments allocated to one tenant-scoped Sale.
       operationId: list_sale_payments_api_v1_sales__sale_id__payments_get
+      security:
+      - HTTPBearer: []
       parameters:
       - name: sale_id
         in: path
@@ -607,6 +639,8 @@ paths:
       description: Record a cash or digital Payment and exactly one full allocation
         in one transaction.
       operationId: record_payment_api_v1_payments_post
+      security:
+      - HTTPBearer: []
       parameters:
       - name: X-Business-Id
         in: header
@@ -646,6 +680,8 @@ paths:
       summary: List Payments
       description: List a bounded newest-first Payment history in the active Business.
       operationId: list_payments_api_v1_payments_get
+      security:
+      - HTTPBearer: []
       parameters:
       - name: limit
         in: query
@@ -694,6 +730,8 @@ paths:
       summary: Get Payment
       description: Read one Payment, including its current duplicate status, tenant-safely.
       operationId: get_payment_api_v1_payments__payment_id__get
+      security:
+      - HTTPBearer: []
       parameters:
       - name: payment_id
         in: path
@@ -730,6 +768,8 @@ paths:
       description: List durable duplicate explanations inside the active Business
         boundary.
       operationId: list_duplicate_candidates_api_v1_payments__payment_id__duplicate_candidates_get
+      security:
+      - HTTPBearer: []
       parameters:
       - name: payment_id
         in: path
@@ -770,6 +810,8 @@ paths:
       description: Request a presigned POST policy to upload evidence directly to
         S3/MinIO.
       operationId: create_upload_intent_api_v1_payments__payment_id__evidence_upload_intent_post
+      security:
+      - HTTPBearer: []
       parameters:
       - name: payment_id
         in: path
@@ -812,6 +854,8 @@ paths:
       description: Finalize evidence after direct storage upload; verifies object
         and SHA-256.
       operationId: finalize_evidence_api_v1_payments__payment_id__evidence_post
+      security:
+      - HTTPBearer: []
       parameters:
       - name: payment_id
         in: path
@@ -858,6 +902,8 @@ paths:
       summary: List Evidence
       description: List PaymentEvidence records inside the active Business boundary.
       operationId: list_evidence_api_v1_payments__payment_id__evidence_get
+      security:
+      - HTTPBearer: []
       parameters:
       - name: payment_id
         in: path
@@ -897,6 +943,8 @@ paths:
       summary: Get Evidence Extraction
       description: Return one normalized OCR result without raw text or storage credentials.
       operationId: get_evidence_extraction_api_v1_payments__payment_id__evidence__evidence_id__extraction_get
+      security:
+      - HTTPBearer: []
       parameters:
       - name: payment_id
         in: path
@@ -939,6 +987,8 @@ paths:
       summary: Review Evidence
       description: Append a human review without changing the original OCR extraction.
       operationId: review_evidence_api_v1_payments__payment_id__evidence__evidence_id__reviews_post
+      security:
+      - HTTPBearer: []
       parameters:
       - name: payment_id
         in: path
@@ -992,6 +1042,8 @@ paths:
       summary: List Evidence Reviews
       description: Return append-only review history in ascending revision order.
       operationId: list_evidence_reviews_api_v1_payments__payment_id__evidence__evidence_id__reviews_get
+      security:
+      - HTTPBearer: []
       parameters:
       - name: payment_id
         in: path
@@ -1038,6 +1090,8 @@ paths:
       summary: Create Evidence View Intent
       description: Issue a five-minute GET-only URL for the persisted final object.
       operationId: create_evidence_view_intent_api_v1_payments__payment_id__evidence__evidence_id__view_intent_post
+      security:
+      - HTTPBearer: []
       parameters:
       - name: payment_id
         in: path
@@ -1080,6 +1134,8 @@ paths:
       summary: Create Cash Movement
       description: Create an independent non-reversal drawer movement.
       operationId: create_cash_movement_api_v1_cash_movements_post
+      security:
+      - HTTPBearer: []
       parameters:
       - name: X-Business-Id
         in: header
@@ -1120,6 +1176,8 @@ paths:
       summary: Reverse Cash Movement
       description: Append the unique exact reversal of an eligible movement.
       operationId: reverse_cash_movement_api_v1_cash_movements__movement_id__reverse_post
+      security:
+      - HTTPBearer: []
       parameters:
       - name: movement_id
         in: path
@@ -1167,6 +1225,8 @@ paths:
       summary: Get Cash Position
       description: Derive the current cash position from committed Shift facts.
       operationId: get_cash_position_api_v1_shifts__shift_id__cash_position_get
+      security:
+      - HTTPBearer: []
       parameters:
       - name: shift_id
         in: path
@@ -1202,6 +1262,8 @@ paths:
       summary: Close Shift
       description: Close one Shift and freeze its reconciliation snapshot atomically.
       operationId: close_shift_api_v1_shifts__shift_id__close_post
+      security:
+      - HTTPBearer: []
       parameters:
       - name: shift_id
         in: path
@@ -1249,6 +1311,8 @@ paths:
       summary: Get Cash Close
       description: Return the official close snapshot without recalculating it.
       operationId: get_cash_close_api_v1_shifts__shift_id__cash_close_get
+      security:
+      - HTTPBearer: []
       parameters:
       - name: shift_id
         in: path
@@ -1284,6 +1348,8 @@ paths:
       summary: Run Shift Reconciliation
       description: Create one atomic snapshot without changing source financial facts.
       operationId: run_shift_reconciliation_api_v1_shifts__shift_id__reconciliation_post
+      security:
+      - HTTPBearer: []
       parameters:
       - name: shift_id
         in: path
@@ -1325,6 +1391,8 @@ paths:
       summary: Get Latest Shift Reconciliation
       description: Return summary metadata for the latest completed run.
       operationId: get_latest_shift_reconciliation_api_v1_shifts__shift_id__reconciliation_latest_get
+      security:
+      - HTTPBearer: []
       parameters:
       - name: shift_id
         in: path
@@ -1360,6 +1428,8 @@ paths:
       summary: Get Current Shift Anomalies
       description: Return anomalies from the latest completed run, never a live recalculation.
       operationId: get_current_shift_anomalies_api_v1_shifts__shift_id__anomalies_get
+      security:
+      - HTTPBearer: []
       parameters:
       - name: shift_id
         in: path
@@ -3232,3 +3302,9 @@ components:
       - msg
       - type
       title: ValidationError
+  securitySchemes:
+    HTTPBearer:
+      type: http
+      description: Supabase Auth access token used in staging and production.
+      scheme: bearer
+      bearerFormat: JWT

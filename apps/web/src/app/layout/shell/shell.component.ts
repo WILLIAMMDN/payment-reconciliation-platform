@@ -13,6 +13,7 @@ import { NzDrawerComponent, NzDrawerContentDirective } from 'ng-zorro-antd/drawe
 import { BusinessContextService } from '../../core/business/business-context.service';
 import { ConnectivityService } from '../../core/connectivity/connectivity.service';
 import { PwaUpdateService } from '../../core/pwa/pwa-update.service';
+import { AuthSessionService } from '../../core/auth/auth-session.service';
 import { BusinessOnboardingComponent } from '../../features/business-onboarding/business-onboarding.component';
 import { BusinessSelectorComponent } from '../../features/business-selector/business-selector.component';
 
@@ -43,7 +44,11 @@ export class ShellComponent {
   private readonly businessService = inject(BusinessContextService);
   private readonly connectivity = inject(ConnectivityService);
   private readonly pwaUpdate = inject(PwaUpdateService);
+  private readonly authSession = inject(AuthSessionService);
   private readonly router = inject(Router);
+
+  // AUTH-002: only meaningful outside development (no Supabase session exists in dev).
+  readonly isAuthenticated = this.authSession.isAuthenticated;
 
   readonly isOnline = this.connectivity.isOnline;
   readonly updateAvailable = this.pwaUpdate.updateAvailable;
@@ -170,5 +175,12 @@ export class ShellComponent {
 
   async onApplyUpdate(): Promise<void> {
     await this.pwaUpdate.applyUpdate();
+  }
+
+  signOut(): void {
+    this.closeMobileDrawer();
+    this.authSession.signOut().subscribe(() => {
+      this.router.navigate(['/login']);
+    });
   }
 }

@@ -1,0 +1,172 @@
+import { Injectable, inject } from '@angular/core';
+import { Router } from '@angular/router';
+import type { Session } from '@supabase/supabase-js';
+import { Observable, catchError, finalize, from, map, of, shareReplay, throwError } from 'rxjs';
+
+import { SUPABASE_CLIENT } from './supabase-client.token';
+import { AuthState } from './auth-state.service';
+import { AuthStatus, AuthUser, SignInCredentials } from './auth-session.model';
+import { getAuthErrorMessage } from './auth-error-mapper';
+
+/**
+ * Auth data-access boundary (AUTH-002). Owns every interaction with the
+ * Supabase client: session restore, sign-in, sign-out and auth-state
+ * observation. Identity/session only — never resolves tenant/RBAC state,
+ * which stays with `BusinessContextService` against FastAPI.
+ */
+@Injectable({
+  providedIn: 'root',
+})
+export class AuthSessionService {
+  private readonly client = inject(SUPABASE_CLIENT);
+  private readonly state = inject(AuthState);
+  private readonly router = inject(Router);
+
+  readonly status = this.state.status;
+  readonly status$ = this.state.status$;
+  readonly user = this.state.user;
+  readonly errorMessage = this.state.errorMessage;
+  readonly isAuthenticated = this.state.isAuthenticated;
+
+  private inFlightRestore$: Observable<AuthStatus> | null = null;
+
+  constructor() {
+    if (!this.client) {
+      // No Supabase project configured (development): treat as a normal,
+      // permanently-unauthenticated boundary rather than an error state.
+      this.state.setStatus('unauthenticated');
+      return;
+    }
+
+    this.client.auth.onAuthStateChange((event, session) => {
+      this.applySession(session);
+      if (event === 'SIGNED_OUT') {
+        this.router.navigate(['/login']);
+      }
+    });
+  }
+
+  /**
+   * Ensures the initial session restore (from persisted storage) is running
+   * or completed. Prevents duplicate in-flight calls during concurrent guard
+   * evaluation, mirroring `BusinessContextService.ensureBootstrapped`.
+   */
+  ensureInitialized(): Observable<AuthStatus> {
+    if (this.state.status() !== 'loading') {
+      return of(this.state.status());
+    }
+    return this.restore();
+  }
+
+  private restore(): Observable<AuthStatus> {
+    if (this.inFlightRestore$) {
+      return this.inFlightRestore$;
+    }
+
+    if (!this.client) {
+      this.state.setStatus('unauthenticated');
+      return of('unauthenticated');
+    }
+
+    const client = this.client;
+    const restore$ = from(client.auth.getSession()).pipe(
+      map(({ data, error }) => {
+        if (error) {
+          this.state.setStatus('unauthenticated');
+          return this.state.status();
+        }
+        this.applySession(data.session);
+        return this.state.status();
+      }),
+      catchError(() => {
+        this.state.setStatus('unauthenticated');
+        return of(this.state.status());
+      }),
+      finalize(() => {
+        this.inFlightRestore$ = null;
+      }),
+      shareReplay(1)
+    );
+
+    this.inFlightRestore$ = restore$;
+    return restore$;
+  }
+
+  /**
+   * Email/password sign-in. On success, session state updates via
+   * `onAuthStateChange`; callers should navigate away from `/login`.
+   */
+  signIn(credentials: SignInCredentials): Observable<AuthUser> {
+    if (!this.client) {
+      return throwError(
+        () => new Error('Autenticación no configurada. Contacta al administrador.')
+      );
+    }
+
+    const client = this.client;
+    this.state.setErrorMessage(null);
+
+    return from(
+      client.auth.signInWithPassword({
+        email: credentials.email,
+        password: credentials.password,
+      })
+    ).pipe(
+      map(({ data, error }) => {
+        if (error) {
+          throw error;
+        }
+        this.applySession(data.session);
+        const user = this.state.user();
+        if (!user) {
+          throw new Error('No se pudo establecer la sesión.');
+        }
+        return user;
+      }),
+      catchError((err: unknown) => {
+        const message = getAuthErrorMessage(err);
+        this.state.setErrorMessage(message);
+        return throwError(() => new Error(message));
+      })
+    );
+  }
+
+  signOut(): Observable<void> {
+    if (!this.client) {
+      this.applySession(null);
+      return of(void 0);
+    }
+
+    const client = this.client;
+    return from(client.auth.signOut()).pipe(
+      map(() => {
+        this.applySession(null);
+      }),
+      catchError(() => {
+        // Sign-out must always clear local state, even if the network call fails.
+        this.applySession(null);
+        return of(void 0);
+      })
+    );
+  }
+
+  getAccessToken(): string | null {
+    return this.state.getAccessToken();
+  }
+
+  private applySession(session: Session | null): void {
+    if (!session) {
+      this.state.setAccessToken(null);
+      this.state.setUser(null);
+      this.state.setStatus('unauthenticated');
+      return;
+    }
+
+    this.state.setAccessToken(session.access_token);
+    this.state.setUser({
+      id: session.user.id,
+      email: session.user.email ?? null,
+    });
+    this.state.setStatus('authenticated');
+  }
+}

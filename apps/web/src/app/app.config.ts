@@ -53,6 +53,7 @@ import {
 
 import { routes } from './app.routes';
 import { businessContextInterceptor } from './core/interceptors/business-context.interceptor';
+import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { SalesRepository } from './features/sales/data-access/sales.repository';
 import { HttpSalesRepository } from './features/sales/data-access/http-sales.repository';
 import { PaymentsRepository } from './features/payments/data-access/payments.repository';
@@ -110,7 +111,7 @@ export const appConfig: ApplicationConfig = {
     provideZonelessChangeDetection(),
     provideRouter(routes, withComponentInputBinding()),
     provideAnimationsAsync(),
-    provideHttpClient(withInterceptors([businessContextInterceptor])),
+    provideHttpClient(withInterceptors([authInterceptor, businessContextInterceptor])),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),
       registrationStrategy: 'registerWhenStable:30000',

@@ -3,6 +3,7 @@ import { inject } from '@angular/core';
 
 import { APP_CONFIG } from '../config/app-config.token';
 import { ActiveBusinessState } from '../business/active-business-state.service';
+import { isInternalApiRequest } from '../http/internal-api.util';
 
 /**
  * Tenant-scoping HTTP interceptor.
@@ -16,12 +17,7 @@ export const businessContextInterceptor: HttpInterceptorFn = (req, next) => {
   const activeBusinessState = inject(ActiveBusinessState);
 
   // External URLs (e.g. MinIO / S3 presigned PUT uploads) must never receive tenant headers
-  const isFullUrl = req.url.startsWith('http://') || req.url.startsWith('https://');
-  const isInternalApi =
-    (!isFullUrl && (req.url.startsWith(config.apiBaseUrl) || req.url.startsWith('/api/'))) ||
-    (isFullUrl && req.url.startsWith(config.apiBaseUrl));
-
-  if (!isInternalApi) {
+  if (!isInternalApiRequest(req, config)) {
     return next(req);
   }
 

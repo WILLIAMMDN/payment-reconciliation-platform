@@ -1,0 +1,176 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { AuthApiError } from '@supabase/supabase-js';
+
+import { AuthSessionService } from './auth-session.service';
+import { SUPABASE_CLIENT } from './supabase-client.token';
+
+describe('AuthSessionService', () => {
+  describe('when Supabase is unconfigured (development)', () => {
+    let service: AuthSessionService;
+
+    beforeEach(() => {
+      TestBed.configureTestingModule({
+        providers: [provideRouter([]), { provide: SUPABASE_CLIENT, useValue: null }],
+      });
+      service = TestBed.inject(AuthSessionService);
+    });
+
+    it('reports permanently unauthenticated without contacting Supabase', () => {
+      expect(service.status()).toBe('unauthenticated');
+      expect(service.isAuthenticated()).toBe(false);
+    });
+
+    it('ensureInitialized resolves immediately to unauthenticated', () => {
+      let resolved: string | undefined;
+      service.ensureInitialized().subscribe((status) => (resolved = status));
+      expect(resolved).toBe('unauthenticated');
+    });
+
+    it('signIn fails with a safe, non-throwing message when auth is not configured', () => {
+      let capturedError: Error | undefined;
+      service.signIn({ email: 'a@b.com', password: 'secret1' }).subscribe({
+        error: (err: Error) => (capturedError = err),
+      });
+      expect(capturedError?.message).toContain('no configurada');
+    });
+
+    it('signOut clears local state even without a client', () => {
+      let completed = false;
+      service.signOut().subscribe(() => (completed = true));
+      expect(completed).toBe(true);
+      expect(service.status()).toBe('unauthenticated');
+    });
+  });
+
+  describe('when Supabase is configured', () => {
+    let service: AuthSessionService;
+    let router: Router;
+    let mockClient: {
+      auth: {
+        getSession: ReturnType<typeof vi.fn>;
+        signInWithPassword: ReturnType<typeof vi.fn>;
+        signOut: ReturnType<typeof vi.fn>;
+        onAuthStateChange: ReturnType<typeof vi.fn>;
+      };
+    };
+    let authStateChangeCallback: (event: string, session: unknown) => void;
+
+    const fakeSession = {
+      access_token: 'token-123',
+      user: { id: 'user-1', email: 'owner@negocio.com' },
+    };
+
+    beforeEach(() => {
+      mockClient = {
+        auth: {
+          getSession: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
+          signInWithPassword: vi.fn(),
+          signOut: vi.fn().mockResolvedValue({ error: null }),
+          onAuthStateChange: vi.fn((cb: (event: string, session: unknown) => void) => {
+            authStateChangeCallback = cb;
+            return { data: { subscription: { unsubscribe: vi.fn() } } };
+          }),
+        },
+      };
+
+      TestBed.configureTestingModule({
+        providers: [provideRouter([]), { provide: SUPABASE_CLIENT, useValue: mockClient }],
+      });
+
+      service = TestBed.inject(AuthSessionService);
+      router = TestBed.inject(Router);
+    });
+
+    it('starts in loading status until session restore resolves', () => {
+      expect(service.status()).toBe('loading');
+    });
+
+    it('restores an existing persisted session via ensureInitialized', () => {
+      mockClient.auth.getSession.mockResolvedValue({ data: { session: fakeSession }, error: null });
+
+      let resolved: string | undefined;
+      service.ensureInitialized().subscribe((status) => (resolved = status));
+
+      return Promise.resolve().then(() => {
+        expect(resolved).toBe('authenticated');
+        expect(service.user()).toEqual({ id: 'user-1', email: 'owner@negocio.com' });
+        expect(service.getAccessToken()).toBe('token-123');
+      });
+    });
+
+    it('reports unauthenticated when there is no persisted session', () => {
+      let resolved: string | undefined;
+      service.ensureInitialized().subscribe((status) => (resolved = status));
+
+      return Promise.resolve().then(() => {
+        expect(resolved).toBe('unauthenticated');
+        expect(service.user()).toBeNull();
+        expect(service.getAccessToken()).toBeNull();
+      });
+    });
+
+    it('signs in and exposes the authenticated user', () => {
+      mockClient.auth.signInWithPassword.mockResolvedValue({
+        data: { session: fakeSession },
+        error: null,
+      });
+
+      let resolvedUser: { id: string; email: string | null } | undefined;
+      service.signIn({ email: 'owner@negocio.com', password: 'secret1' }).subscribe((user) => {
+        resolvedUser = user;
+      });
+
+      return Promise.resolve().then(() => {
+        expect(resolvedUser).toEqual({ id: 'user-1', email: 'owner@negocio.com' });
+        expect(service.isAuthenticated()).toBe(true);
+      });
+    });
+
+    it('maps sign-in failures to a safe message and does not authenticate', () => {
+      mockClient.auth.signInWithPassword.mockResolvedValue({
+        data: { session: null },
+        error: new AuthApiError('Invalid login credentials', 400, 'invalid_credentials'),
+      });
+
+      let capturedError: Error | undefined;
+      service.signIn({ email: 'owner@negocio.com', password: 'wrong' }).subscribe({
+        error: (err: Error) => (capturedError = err),
+      });
+
+      return Promise.resolve().then(() => {
+        expect(capturedError?.message).toBe('Correo o contraseña incorrectos.');
+        expect(service.isAuthenticated()).toBe(false);
+        expect(service.errorMessage()).toBe('Correo o contraseña incorrectos.');
+      });
+    });
+
+    it('clears session and calls Supabase signOut on sign-out', () => {
+      mockClient.auth.getSession.mockResolvedValue({ data: { session: fakeSession }, error: null });
+      service.ensureInitialized().subscribe();
+
+      return Promise.resolve().then(() => {
+        expect(service.isAuthenticated()).toBe(true);
+
+        let completed = false;
+        service.signOut().subscribe(() => (completed = true));
+
+        return Promise.resolve().then(() => {
+          expect(completed).toBe(true);
+          expect(mockClient.auth.signOut).toHaveBeenCalled();
+          expect(service.isAuthenticated()).toBe(false);
+          expect(service.getAccessToken()).toBeNull();
+        });
+      });
+    });
+
+    it('navigates to /login when Supabase reports SIGNED_OUT (e.g. expired session elsewhere)', () => {
+      const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+      authStateChangeCallback('SIGNED_OUT', null);
+
+      expect(navigateSpy).toHaveBeenCalledWith(['/login']);
+      expect(service.isAuthenticated()).toBe(false);
+    });
+  });
+});

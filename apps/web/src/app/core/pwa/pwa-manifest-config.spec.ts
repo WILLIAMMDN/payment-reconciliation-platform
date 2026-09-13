@@ -19,7 +19,8 @@ const path = require('path');
 
 describe('PWA Manifest and Service Worker Config Validation', () => {
   const cwd = process.cwd();
-  const webRoot = cwd.endsWith('apps/web') ? cwd : path.resolve(cwd, 'apps/web');
+  const normalizedCwd = cwd.replaceAll(String.fromCharCode(92), '/');
+  const webRoot = normalizedCwd.endsWith('/apps/web') ? cwd : path.resolve(cwd, 'apps/web');
   const manifestPath = path.resolve(webRoot, 'public/manifest.webmanifest');
   const ngswConfigPath = path.resolve(webRoot, 'ngsw-config.json');
   const iconsDir = path.resolve(webRoot, 'public/icons');
