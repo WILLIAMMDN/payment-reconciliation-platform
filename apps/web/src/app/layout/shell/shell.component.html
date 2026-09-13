@@ -80,6 +80,17 @@
             <span>Cambiar negocio</span>
           </button>
         }
+        @if (isAuthenticated()) {
+          <button
+            type="button"
+            class="btn-switch-business-desktop"
+            (click)="signOut()"
+            data-testid="btn-sign-out-desktop"
+          >
+            <span nz-icon nzType="unlock" aria-hidden="true"></span>
+            <span>Cerrar sesión</span>
+          </button>
+        }
         <div class="status-indicator">
           <span class="status-dot" aria-hidden="true"></span>
           <span class="status-label">Operación activa</span>
@@ -315,6 +326,19 @@
                 <span>Registrar nuevo negocio</span>
               </button>
             </li>
+            @if (isAuthenticated()) {
+              <li class="drawer-nav-item">
+                <button
+                  type="button"
+                  class="drawer-nav-btn"
+                  (click)="signOut()"
+                  data-testid="drawer-btn-sign-out"
+                >
+                  <span nz-icon nzType="unlock" class="drawer-nav-icon" aria-hidden="true"></span>
+                  <span>Cerrar sesión</span>
+                </button>
+              </li>
+            }
           </ul>
         </div>
       </div>
