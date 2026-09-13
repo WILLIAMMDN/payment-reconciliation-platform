@@ -235,7 +235,6 @@ class RecordPayment:
         return body
 
 
-# Backwards compatibility alias
 RecordCashPayment = RecordPayment
 
 
@@ -279,19 +278,18 @@ class CreateEvidenceUploadIntent:
         now = datetime.now(UTC)
         expires_at = now + timedelta(seconds=ttl_seconds)
 
-        upload_url, upload_fields = storage.generate_presigned_post(
+        upload_url, required_headers = storage.generate_presigned_upload_url(
             storage_key=storage_key,
             mime_type=mime_type,
             expires_in_seconds=ttl_seconds,
-            max_size_bytes=MAX_EVIDENCE_SIZE_BYTES,
         )
 
         return {
             "storage_key": storage_key,
             "upload_url": upload_url,
-            "upload_fields": upload_fields,
+            "upload_fields": {},
             "expires_at": expires_at.isoformat().replace("+00:00", "Z"),
-            "required_headers": {},
+            "required_headers": required_headers,
         }
 
 
@@ -318,7 +316,6 @@ class FinalizePaymentEvidence:
         request_id: str,
         storage: StoragePort,
     ) -> dict[str, Any]:
-        # Validate storage_key format and tenant/payment isolation
         validate_storage_key(
             storage_key,
             expected_business_id=business_id,
@@ -376,7 +373,6 @@ class FinalizePaymentEvidence:
         if payment.method == PaymentMethod.CASH:
             raise EvidenceNotAllowedForCashError
 
-        # Server-side verification of storage object (existence, size, mime, sha256)
         verified = await storage.verify_object_and_compute_sha256(
             storage_key=storage_key,
             expected_size_bytes=size_bytes,
@@ -388,7 +384,6 @@ class FinalizePaymentEvidence:
         if decision.is_replay:
             return decision.replay_body or {}
 
-        # Promote verified staging object to deterministic immutable final server key
         final_storage_key = derive_final_evidence_storage_key(
             storage_key,
             expected_business_id=business_id,
@@ -429,7 +424,6 @@ class FinalizePaymentEvidence:
 
         body = evidence_response(evidence)
 
-        # Atomic AuditEvent + OutboxEvent in the same transaction
         self._session.add_all(
             [
                 AuditEventRecord(
