@@ -2,10 +2,10 @@
 
 from enum import StrEnum
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, HttpUrl, PostgresDsn, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Environment(StrEnum):
@@ -44,7 +44,7 @@ class Settings(BaseSettings):
     database_pool_timeout_seconds: float = Field(default=30.0, gt=0)
     database_pool_recycle_seconds: int = Field(default=1800, ge=0)
     database_connect_timeout_seconds: float = Field(default=10.0, gt=0)
-    cors_allowed_origins: tuple[str, ...] = Field(
+    cors_allowed_origins: Annotated[tuple[str, ...], NoDecode] = Field(
         default=("http://localhost:4200", "http://127.0.0.1:4200")
     )
     s3_endpoint_url: str = Field(default="http://localhost:9000")
@@ -76,7 +76,13 @@ class Settings(BaseSettings):
             trimmed = value.strip()
             if not trimmed:
                 return ()
-            return tuple(origin.strip() for origin in trimmed.split(",") if origin.strip())
+            if trimmed.startswith("[") and trimmed.endswith("]"):
+                trimmed = trimmed[1:-1]
+            return tuple(
+                origin.strip().strip('"').strip("'")
+                for origin in trimmed.split(",")
+                if origin.strip().strip('"').strip("'")
+            )
         if isinstance(value, (list, tuple)):
             return tuple(str(origin).strip() for origin in value if str(origin).strip())
         return value
