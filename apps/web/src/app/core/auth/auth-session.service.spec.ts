@@ -27,9 +27,17 @@ describe('AuthSessionService', () => {
       expect(resolved).toBe('unauthenticated');
     });
 
-    it('signIn fails with a safe, non-throwing message when auth is not configured', () => {
+    it('signIn fails with a safe message when auth is not configured', () => {
       let capturedError: Error | undefined;
       service.signIn({ email: 'a@b.com', password: 'secret1' }).subscribe({
+        error: (err: Error) => (capturedError = err),
+      });
+      expect(capturedError?.message).toContain('no configurada');
+    });
+
+    it('password recovery fails safely when auth is not configured', () => {
+      let capturedError: Error | undefined;
+      service.requestPasswordReset('a@b.com', 'https://app.test/login?recovery=1').subscribe({
         error: (err: Error) => (capturedError = err),
       });
       expect(capturedError?.message).toContain('no configurada');
@@ -50,6 +58,8 @@ describe('AuthSessionService', () => {
       auth: {
         getSession: ReturnType<typeof vi.fn>;
         signInWithPassword: ReturnType<typeof vi.fn>;
+        resetPasswordForEmail: ReturnType<typeof vi.fn>;
+        updateUser: ReturnType<typeof vi.fn>;
         signOut: ReturnType<typeof vi.fn>;
         onAuthStateChange: ReturnType<typeof vi.fn>;
       };
@@ -66,6 +76,8 @@ describe('AuthSessionService', () => {
         auth: {
           getSession: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
           signInWithPassword: vi.fn(),
+          resetPasswordForEmail: vi.fn().mockResolvedValue({ data: {}, error: null }),
+          updateUser: vi.fn().mockResolvedValue({ data: {}, error: null }),
           signOut: vi.fn().mockResolvedValue({ error: null }),
           onAuthStateChange: vi.fn((cb: (event: string, session: unknown) => void) => {
             authStateChangeCallback = cb;
@@ -145,6 +157,35 @@ describe('AuthSessionService', () => {
       });
     });
 
+    it('requests a password reset using the supplied safe redirect URL', () => {
+      const redirectTo = 'https://app.test/login?recovery=1';
+      let completed = false;
+
+      service.requestPasswordReset('owner@negocio.com', redirectTo).subscribe(() => {
+        completed = true;
+      });
+
+      return Promise.resolve().then(() => {
+        expect(completed).toBe(true);
+        expect(mockClient.auth.resetPasswordForEmail).toHaveBeenCalledWith(
+          'owner@negocio.com',
+          { redirectTo }
+        );
+      });
+    });
+
+    it('updates the password through the authenticated recovery session', () => {
+      let completed = false;
+      service.updatePassword('new-secret-123').subscribe(() => (completed = true));
+
+      return Promise.resolve().then(() => {
+        expect(completed).toBe(true);
+        expect(mockClient.auth.updateUser).toHaveBeenCalledWith({
+          password: 'new-secret-123',
+        });
+      });
+    });
+
     it('clears session and calls Supabase signOut on sign-out', () => {
       mockClient.auth.getSession.mockResolvedValue({ data: { session: fakeSession }, error: null });
       service.ensureInitialized().subscribe();
@@ -164,7 +205,7 @@ describe('AuthSessionService', () => {
       });
     });
 
-    it('navigates to /login when Supabase reports SIGNED_OUT (e.g. expired session elsewhere)', () => {
+    it('navigates to /login when Supabase reports SIGNED_OUT', () => {
       const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
 
       authStateChangeCallback('SIGNED_OUT', null);

@@ -10,9 +10,9 @@ import { getAuthErrorMessage } from './auth-error-mapper';
 
 /**
  * Auth data-access boundary (AUTH-002). Owns every interaction with the
- * Supabase client: session restore, sign-in, sign-out and auth-state
- * observation. Identity/session only — never resolves tenant/RBAC state,
- * which stays with `BusinessContextService` against FastAPI.
+ * Supabase client: session restore, sign-in, password recovery, sign-out and
+ * auth-state observation. Identity/session only — never resolves tenant/RBAC
+ * state, which stays with `BusinessContextService` against FastAPI.
  */
 @Injectable({
   providedIn: 'root',
@@ -32,8 +32,6 @@ export class AuthSessionService {
 
   constructor() {
     if (!this.client) {
-      // No Supabase project configured (development): treat as a normal,
-      // permanently-unauthenticated boundary rather than an error state.
       this.state.setStatus('unauthenticated');
       return;
     }
@@ -46,11 +44,6 @@ export class AuthSessionService {
     });
   }
 
-  /**
-   * Ensures the initial session restore (from persisted storage) is running
-   * or completed. Prevents duplicate in-flight calls during concurrent guard
-   * evaluation, mirroring `BusinessContextService.ensureBootstrapped`.
-   */
   ensureInitialized(): Observable<AuthStatus> {
     if (this.state.status() !== 'loading') {
       return of(this.state.status());
@@ -92,10 +85,6 @@ export class AuthSessionService {
     return restore$;
   }
 
-  /**
-   * Email/password sign-in. On success, session state updates via
-   * `onAuthStateChange`; callers should navigate away from `/login`.
-   */
   signIn(credentials: SignInCredentials): Observable<AuthUser> {
     if (!this.client) {
       return throwError(
@@ -123,11 +112,45 @@ export class AuthSessionService {
         }
         return user;
       }),
-      catchError((err: unknown) => {
-        const message = getAuthErrorMessage(err);
-        this.state.setErrorMessage(message);
-        return throwError(() => new Error(message));
-      })
+      catchError((err: unknown) => this.mapAuthError(err))
+    );
+  }
+
+  requestPasswordReset(email: string, redirectTo: string): Observable<void> {
+    if (!this.client) {
+      return throwError(
+        () => new Error('Autenticación no configurada. Contacta al administrador.')
+      );
+    }
+
+    this.state.setErrorMessage(null);
+    return from(this.client.auth.resetPasswordForEmail(email, { redirectTo })).pipe(
+      map(({ error }) => {
+        if (error) {
+          throw error;
+        }
+        return void 0;
+      }),
+      catchError((err: unknown) => this.mapAuthError(err))
+    );
+  }
+
+  updatePassword(password: string): Observable<void> {
+    if (!this.client) {
+      return throwError(
+        () => new Error('Autenticación no configurada. Contacta al administrador.')
+      );
+    }
+
+    this.state.setErrorMessage(null);
+    return from(this.client.auth.updateUser({ password })).pipe(
+      map(({ error }) => {
+        if (error) {
+          throw error;
+        }
+        return void 0;
+      }),
+      catchError((err: unknown) => this.mapAuthError(err))
     );
   }
 
@@ -143,7 +166,6 @@ export class AuthSessionService {
         this.applySession(null);
       }),
       catchError(() => {
-        // Sign-out must always clear local state, even if the network call fails.
         this.applySession(null);
         return of(void 0);
       })
@@ -152,6 +174,12 @@ export class AuthSessionService {
 
   getAccessToken(): string | null {
     return this.state.getAccessToken();
+  }
+
+  private mapAuthError(err: unknown): Observable<never> {
+    const message = getAuthErrorMessage(err);
+    this.state.setErrorMessage(message);
+    return throwError(() => new Error(message));
   }
 
   private applySession(session: Session | null): void {
