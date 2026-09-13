@@ -6,11 +6,8 @@ import { NzIconDirective } from 'ng-zorro-antd/icon';
 import { AuthSessionService } from '../../../core/auth/auth-session.service';
 import { APP_CONFIG } from '../../../core/config/app-config.token';
 
-/**
- * Focused Supabase Auth login page (AUTH-002). Routed outside the app shell
- * (no business context yet at this point). On success, navigates to the
- * `returnUrl` captured by `authGuard`, defaulting to the app root.
- */
+type LoginMode = 'sign-in' | 'request-reset' | 'update-password';
+
 @Component({
   selector: 'app-login-page',
   standalone: true,
@@ -25,29 +22,68 @@ export class LoginPageComponent {
   private readonly route = inject(ActivatedRoute);
   private readonly config = inject(APP_CONFIG);
 
+  readonly mode = signal<LoginMode>(
+    this.route.snapshot.queryParamMap.get('recovery') === '1'
+      ? 'update-password'
+      : 'sign-in'
+  );
   readonly email = signal<string>('');
   readonly password = signal<string>('');
+  readonly newPassword = signal<string>('');
+  readonly confirmPassword = signal<string>('');
   readonly isSubmitting = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly infoMessage = signal<string | null>(null);
 
   readonly isAuthConfigured = computed(
     () => !!(this.config.supabaseUrl && this.config.supabasePublishableKey)
   );
 
   readonly isValid = computed(() => {
+    if (this.mode() === 'request-reset') {
+      const email = this.email().trim();
+      return email.length > 0 && email.includes('@');
+    }
+    if (this.mode() === 'update-password') {
+      return (
+        this.newPassword().length >= 8 &&
+        this.newPassword() === this.confirmPassword()
+      );
+    }
     const email = this.email().trim();
-    const password = this.password();
-    return email.length > 0 && email.includes('@') && password.length >= 6;
+    return email.length > 0 && email.includes('@') && this.password().length >= 6;
   });
+
+  openPasswordRecovery(): void {
+    this.mode.set('request-reset');
+    this.errorMessage.set(null);
+    this.infoMessage.set(null);
+  }
+
+  backToSignIn(): void {
+    this.mode.set('sign-in');
+    this.errorMessage.set(null);
+    this.infoMessage.set(null);
+  }
 
   submit(): void {
     if (!this.isValid() || this.isSubmitting() || !this.isAuthConfigured()) {
       return;
     }
 
-    this.isSubmitting.set(true);
-    this.errorMessage.set(null);
+    if (this.mode() === 'request-reset') {
+      this.requestReset();
+      return;
+    }
+    if (this.mode() === 'update-password') {
+      this.updatePassword();
+      return;
+    }
+    this.signIn();
+  }
 
+  private signIn(): void {
+    this.beginSubmission();
     this.authSession
       .signIn({ email: this.email().trim(), password: this.password() })
       .subscribe({
@@ -56,12 +92,45 @@ export class LoginPageComponent {
           const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') || '/';
           this.router.navigateByUrl(returnUrl);
         },
-        error: (err: unknown) => {
-          this.isSubmitting.set(false);
-          this.errorMessage.set(
-            err instanceof Error ? err.message : 'No se pudo iniciar sesión. Intenta nuevamente.'
-          );
-        },
+        error: (err: unknown) => this.handleError(err, 'No se pudo iniciar sesión.'),
       });
+  }
+
+  private requestReset(): void {
+    this.beginSubmission();
+    const redirectTo = `${window.location.origin}/login?recovery=1`;
+    this.authSession.requestPasswordReset(this.email().trim(), redirectTo).subscribe({
+      next: () => {
+        this.isSubmitting.set(false);
+        this.infoMessage.set(
+          'Si existe una cuenta con ese correo, recibirás un enlace para restablecer tu contraseña.'
+        );
+      },
+      error: (err: unknown) =>
+        this.handleError(err, 'No se pudo solicitar la recuperación de contraseña.'),
+    });
+  }
+
+  private updatePassword(): void {
+    this.beginSubmission();
+    this.authSession.updatePassword(this.newPassword()).subscribe({
+      next: () => {
+        this.isSubmitting.set(false);
+        this.router.navigateByUrl('/');
+      },
+      error: (err: unknown) =>
+        this.handleError(err, 'No se pudo actualizar la contraseña.'),
+    });
+  }
+
+  private beginSubmission(): void {
+    this.isSubmitting.set(true);
+    this.errorMessage.set(null);
+    this.infoMessage.set(null);
+  }
+
+  private handleError(err: unknown, fallback: string): void {
+    this.isSubmitting.set(false);
+    this.errorMessage.set(err instanceof Error ? err.message : fallback);
   }
 }
