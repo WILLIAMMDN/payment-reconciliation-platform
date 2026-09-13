@@ -3,7 +3,7 @@ set -eu
 
 cd /app/apps/api
 
-python -m recon_api.core.database.beta_bootstrap
+python -m recon_api.core.database.beta_bootstrap_v2
 alembic -c alembic.ini upgrade head
 
 recon-worker run &
