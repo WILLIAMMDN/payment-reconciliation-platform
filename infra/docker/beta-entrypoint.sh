@@ -1,20 +1,24 @@
 #!/bin/sh
 set -eu
 
-cd /app/apps/api
+export REDIS_URL="${REDIS_URL:-redis://red-daji956k1f9s73doo1ng:6379/0}"
 
+cd /app/apps/api
 python -m recon_api.core.database.beta_bootstrap_v2
 alembic -c alembic.ini upgrade head
+cd /app
 
 recon-worker run &
-worker_pid=$!
+outbox_pid=$!
+recon-worker consume-evidence &
+ocr_pid=$!
 
 shutdown() {
-  kill "$worker_pid" 2>/dev/null || true
+  kill "$outbox_pid" "$ocr_pid" 2>/dev/null || true
 }
 trap shutdown EXIT INT TERM
 
-exec uvicorn recon_api.main:app \
+uvicorn recon_api.main:app \
   --app-dir /app/apps/api/src \
   --host 0.0.0.0 \
   --port "${PORT:-10000}"
