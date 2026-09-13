@@ -4,7 +4,7 @@ from enum import StrEnum
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, PostgresDsn, field_validator
+from pydantic import Field, HttpUrl, PostgresDsn, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -54,6 +54,19 @@ class Settings(BaseSettings):
     s3_secret_key: str = Field(default="minio_dev_password_change_me")
     s3_presign_ttl_seconds: int = Field(default=900, ge=1)
     s3_auto_provision: bool = Field(default=False)
+    supabase_project_url: HttpUrl | None = None
+    supabase_jwks_cache_seconds: int = Field(default=300, ge=1, le=600)
+    supabase_jwks_timeout_seconds: float = Field(default=5.0, gt=0, le=30)
+
+    @model_validator(mode="after")
+    def require_supabase_for_deployed_environments(self) -> "Settings":
+        """Fail fast when a deployed environment cannot verify Supabase identities."""
+        if self.environment in {Environment.STAGING, Environment.PRODUCTION}:
+            if self.supabase_project_url is None:
+                raise ValueError("SUPABASE_PROJECT_URL is required in staging and production")
+            if self.supabase_project_url.scheme != "https":
+                raise ValueError("SUPABASE_PROJECT_URL must use HTTPS in staging and production")
+        return self
 
     @field_validator("cors_allowed_origins", mode="before")
     @classmethod

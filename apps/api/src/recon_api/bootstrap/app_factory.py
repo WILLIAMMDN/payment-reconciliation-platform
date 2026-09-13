@@ -14,9 +14,7 @@ from recon_api.modules.branches.presentation.router import router as branches_ro
 from recon_api.modules.businesses.presentation.router import router as businesses_router
 from recon_api.modules.cash_movements.presentation.router import router as cash_movements_router
 from recon_api.modules.closing.presentation.router import router as closing_router
-from recon_api.modules.identity_access.infrastructure.development_identity import (
-    DevelopmentIdentityProvider,
-)
+from recon_api.modules.identity_access.infrastructure.factory import create_identity_provider
 from recon_api.modules.payments.presentation.review_router import router as evidence_review_router
 from recon_api.modules.payments.presentation.router import router as payments_router
 from recon_api.modules.platform.presentation.router import router as platform_router
@@ -42,7 +40,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = resolved_settings
     app.state.database = Database.from_settings(resolved_settings)
-    app.state.identity_provider = DevelopmentIdentityProvider(resolved_settings.environment)
+    app.state.identity_provider = create_identity_provider(resolved_settings)
 
     register_error_handlers(app)
     app.add_middleware(RequestIdMiddleware)

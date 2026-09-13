@@ -2,10 +2,27 @@
 
 from typing import Annotated, cast
 
-from fastapi import Depends, Header, Request
+from fastapi import Depends, Header, Request, Security
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from recon_api.modules.identity_access.application.ports import IdentityProvider
+from recon_api.core.database.boundary import Database
+from recon_api.core.database.dependencies import get_database
+from recon_api.modules.identity_access.application.authenticate_user import AuthenticateUser
+from recon_api.modules.identity_access.application.ports import (
+    IdentityCredentialSource,
+    IdentityProvider,
+    UserAnchorRepository,
+)
 from recon_api.modules.identity_access.domain.entities import CurrentUser
+from recon_api.modules.identity_access.infrastructure.repositories import (
+    SqlAlchemyUserAnchorRepository,
+)
+
+_bearer_scheme = HTTPBearer(
+    auto_error=False,
+    bearerFormat="JWT",
+    description="Supabase Auth access token used in staging and production.",
+)
 
 
 def get_identity_provider(request: Request) -> IdentityProvider:
@@ -13,12 +30,26 @@ def get_identity_provider(request: Request) -> IdentityProvider:
     return cast(IdentityProvider, request.app.state.identity_provider)
 
 
+def get_user_anchor_repository(
+    database: Annotated[Database, Depends(get_database)],
+) -> UserAnchorRepository:
+    """Bind authenticated identities to the local users table."""
+    return SqlAlchemyUserAnchorRepository(database)
+
+
 async def get_current_user(
     identity_provider: Annotated[IdentityProvider, Depends(get_identity_provider)],
+    user_anchors: Annotated[UserAnchorRepository, Depends(get_user_anchor_repository)],
+    bearer: Annotated[HTTPAuthorizationCredentials | None, Security(_bearer_scheme)],
     development_user_id: Annotated[
         str | None,
         Header(alias="X-Development-User-Id", include_in_schema=False),
     ] = None,
 ) -> CurrentUser:
     """Authenticate the request through the replaceable identity boundary."""
+    if identity_provider.credential_source is IdentityCredentialSource.AUTHORIZATION_HEADER:
+        credential = bearer.credentials if bearer is not None else None
+        return await AuthenticateUser(identity_provider, user_anchors).execute(
+            credential=credential
+        )
     return await identity_provider.authenticate(development_user_id)

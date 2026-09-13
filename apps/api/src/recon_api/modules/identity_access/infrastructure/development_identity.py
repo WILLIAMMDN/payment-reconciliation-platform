@@ -3,12 +3,15 @@
 from uuid import UUID
 
 from recon_api.core.config.settings import Environment
+from recon_api.modules.identity_access.application.ports import IdentityCredentialSource
 from recon_api.modules.identity_access.domain.entities import CurrentUser
 from recon_api.modules.identity_access.domain.errors import AuthenticationRequiredError
 
 
 class DevelopmentIdentityProvider:
     """Resolve a UUID credential only in non-deployed local/test environments."""
+
+    credential_source = IdentityCredentialSource.DEVELOPMENT_HEADER
 
     def __init__(self, environment: Environment) -> None:
         self._environment = environment
