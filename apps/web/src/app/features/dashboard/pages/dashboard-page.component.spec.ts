@@ -26,6 +26,8 @@ import { SalesRepository } from '../../sales/data-access/sales.repository';
 import { InMemorySalesRepository } from '../../sales/data-access/in-memory-sales.repository';
 import { CashRepository } from '../../cash/data-access/cash.repository';
 import { InMemoryCashRepository } from '../../cash/data-access/in-memory-cash.repository';
+import { PaymentsRepository } from '../../payments/data-access/payments.repository';
+import { InMemoryPaymentsRepository } from '../../payments/data-access/in-memory-payments.repository';
 import { ShiftContextService } from '../../../core/shifts/shift-context.service';
 import { InMemorySessionStore } from '../../../core/session/in-memory-session.store';
 
@@ -61,6 +63,7 @@ describe('DashboardPageComponent', () => {
         ]),
         { provide: SalesRepository, useClass: InMemorySalesRepository },
         { provide: CashRepository, useClass: InMemoryCashRepository },
+        { provide: PaymentsRepository, useClass: InMemoryPaymentsRepository },
       ],
     }).compileComponents();
 
@@ -91,9 +94,6 @@ describe('DashboardPageComponent', () => {
     expect(typeof cashCollected).toBe('string');
     expect(cashCollected).toBe('40.00');
 
-    // Verify it is not mixed with totalDigitalMinor
-    expect(component.totalDigitalMinor()).toBeTypeOf('number');
-    expect(cashCollected).not.toEqual(component.totalDigitalMinor());
   });
 
   it('should keep the cash shortcut without repeating the shell sale CTA', () => {
@@ -114,9 +114,9 @@ describe('DashboardPageComponent', () => {
 
   it('should display digital payments total formatted accurately without misleading placeholders', () => {
     const el = fixture.nativeElement as HTMLElement;
-    // Expect exact digital sum from seeded data: YAPE (35.00) + PLIN (20.00) = 55.00
-    expect(component.digitalSalesTotal()).toBe('55.00');
-    expect(component.digitalSalesCount()).toBe(2);
+    // Sum authoritative Payment records: YAPE (35.00) + PLIN (20.00) = 55.00
+    expect(component.digitalPaymentsTotal()).toBe('55.00');
+    expect(component.digitalPaymentCount()).toBe(2);
     expect(el.textContent).toContain('55.00');
     expect(el.textContent).toContain('cobros registrados');
   });

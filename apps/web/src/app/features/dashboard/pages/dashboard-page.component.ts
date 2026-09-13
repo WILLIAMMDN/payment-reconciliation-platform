@@ -13,8 +13,9 @@ import { NzTableModule } from 'ng-zorro-antd/table';
 
 import { SalesRepository } from '../../sales/data-access/sales.repository';
 import { CashRepository } from '../../cash/data-access/cash.repository';
+import { PaymentsRepository } from '../../payments/data-access/payments.repository';
+import { isDigitalMethod } from '../../payments/domain/payment.model';
 import { ShiftContextService } from '../../../core/shifts/shift-context.service';
-import { InMemorySessionStore } from '../../../core/session/in-memory-session.store';
 import { MoneyDisplayComponent } from '../../../shared/ui/money-display/money-display.component';
 import { PaymentMethodBadgeComponent } from '../../../shared/ui/payment-method-badge/payment-method-badge.component';
 import { PaymentStatusBadgeComponent } from '../../../shared/ui/payment-status-badge/payment-status-badge.component';
@@ -50,10 +51,11 @@ import { getApiErrorMessage } from '../../../core/errors/api-error-mapper';
 export class DashboardPageComponent implements OnInit {
   private readonly salesRepo = inject(SalesRepository);
   private readonly cashRepo = inject(CashRepository);
+  private readonly paymentsRepo = inject(PaymentsRepository);
   private readonly shiftContext = inject(ShiftContextService);
-  private readonly store = inject(InMemorySessionStore);
 
   readonly allSales = this.salesRepo.getSales();
+  readonly allPayments = this.paymentsRepo.getPayments();
   readonly cashPosition = this.cashRepo.getCashPosition();
   readonly activeClose = this.cashRepo.getActiveClose();
   readonly isShiftOpen = this.shiftContext.isShiftOpen;
@@ -73,28 +75,19 @@ export class DashboardPageComponent implements OnInit {
     return formatBigIntToExactMoney(total);
   });
 
-  // Preserve canonical store references for contract consistency
-  readonly totalDigitalMinor = this.store.totalDigitalMinor;
-  readonly digitalTotals = this.store.digitalTotals;
-
   readonly cashCollectedString = computed(() => {
     const pos = this.cashPosition();
     return pos?.cash_payments ?? '0.00';
   });
 
-  readonly digitalSalesCount = computed(() =>
-    this.allSales().filter(
-      (s) => s.primaryPaymentMethod && s.primaryPaymentMethod !== 'CASH'
-    ).length
+  readonly digitalPaymentCount = computed(
+    () => this.allPayments().filter((payment) => isDigitalMethod(payment.method)).length
   );
 
-  readonly digitalSalesTotal = computed(() => {
-    const total = this.allSales()
-      .filter((s) => s.primaryPaymentMethod && s.primaryPaymentMethod !== 'CASH')
-      .reduce(
-        (acc, s) => acc + (s.totalAmount ? parseExactMoneyToBigInt(s.totalAmount) : 0n),
-        0n
-      );
+  readonly digitalPaymentsTotal = computed(() => {
+    const total = this.allPayments()
+      .filter((payment) => isDigitalMethod(payment.method))
+      .reduce((acc, payment) => acc + parseExactMoneyToBigInt(payment.amount), 0n);
     return formatBigIntToExactMoney(total);
   });
 
@@ -109,14 +102,13 @@ export class DashboardPageComponent implements OnInit {
     this.errorMessage.set(null);
     try {
       await Promise.all([
-        this.salesRepo.loadSales().catch((err: unknown) => {
-          throw err;
-        }),
-        this.cashRepo.refreshCashPosition().catch(() => null),
+        this.salesRepo.loadSales(),
+        this.paymentsRepo.loadPayments(),
+        this.cashRepo.refreshCashPosition(),
       ]);
     } catch (err: unknown) {
       this.errorMessage.set(
-        getApiErrorMessage(err, 'Error al consultar las transacciones de la jornada')
+        getApiErrorMessage(err, 'No pudimos actualizar todos los datos operativos del panel')
       );
     } finally {
       this.isLoading.set(false);

@@ -144,10 +144,10 @@
           <span nz-icon nzType="mobile" class="metric-symbol digital-symbol" aria-hidden="true"></span>
         </div>
         <div class="metric-value-row">
-          <app-money-display [amountString]="digitalSalesTotal()" size="lg"></app-money-display>
+          <app-money-display [amountString]="digitalPaymentsTotal()" size="lg"></app-money-display>
         </div>
         <span class="metric-footnote">
-          {{ digitalSalesCount() > 0 ? (digitalSalesCount() + (digitalSalesCount() === 1 ? ' cobro registrado' : ' cobros registrados') + ' (por conciliar)') : 'Sin cobros digitales registrados' }}
+          {{ digitalPaymentCount() > 0 ? (digitalPaymentCount() + (digitalPaymentCount() === 1 ? ' cobro registrado' : ' cobros registrados') + ' (por conciliar)') : 'Sin cobros digitales registrados' }}
         </span>
       </div>
 
