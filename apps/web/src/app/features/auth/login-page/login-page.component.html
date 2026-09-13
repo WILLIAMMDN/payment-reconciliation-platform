@@ -4,8 +4,16 @@
       <div class="brand-badge" aria-hidden="true">
         <span nz-icon nzType="lock" aria-hidden="true"></span>
       </div>
-      <h1 class="login-title">Iniciar sesión</h1>
-      <p class="login-subtitle">Ingresa con tu cuenta para continuar operando tu negocio.</p>
+      @if (mode() === 'request-reset') {
+        <h1 class="login-title">Recuperar acceso</h1>
+        <p class="login-subtitle">Te enviaremos un enlace seguro para crear una nueva contraseña.</p>
+      } @else if (mode() === 'update-password') {
+        <h1 class="login-title">Nueva contraseña</h1>
+        <p class="login-subtitle">Define una contraseña nueva para recuperar el acceso a tu cuenta.</p>
+      } @else {
+        <h1 class="login-title">Iniciar sesión</h1>
+        <p class="login-subtitle">Ingresa con tu cuenta para continuar operando tu negocio.</p>
+      }
     </header>
 
     @if (!isAuthConfigured()) {
@@ -22,41 +30,90 @@
       </div>
     }
 
-    <form class="login-form" (ngSubmit)="submit()" novalidate>
-      <div class="form-group">
-        <label for="login-email-input" class="form-label">Correo electrónico</label>
-        <input
-          id="login-email-input"
-          name="email"
-          type="email"
-          class="text-input"
-          placeholder="tucorreo@negocio.com"
-          [ngModel]="email()"
-          (ngModelChange)="email.set($event)"
-          autocomplete="username"
-          required
-          [disabled]="isSubmitting() || !isAuthConfigured()"
-          data-testid="login-email-input"
-        />
+    @if (infoMessage()) {
+      <div class="info-banner" role="status" aria-live="polite" data-testid="login-info">
+        <span nz-icon nzType="check" aria-hidden="true"></span>
+        <span>{{ infoMessage() }}</span>
       </div>
+    }
 
-      <div class="form-group">
-        <label for="login-password-input" class="form-label">Contraseña</label>
-        <input
-          id="login-password-input"
-          name="password"
-          type="password"
-          class="text-input"
-          placeholder="••••••••"
-          [ngModel]="password()"
-          (ngModelChange)="password.set($event)"
-          autocomplete="current-password"
-          required
-          minlength="6"
-          [disabled]="isSubmitting() || !isAuthConfigured()"
-          data-testid="login-password-input"
-        />
-      </div>
+    <form class="login-form" (ngSubmit)="submit()" novalidate>
+      @if (mode() !== 'update-password') {
+        <div class="form-group">
+          <label for="login-email-input" class="form-label">Correo electrónico</label>
+          <input
+            id="login-email-input"
+            name="email"
+            type="email"
+            class="text-input"
+            placeholder="tucorreo@negocio.com"
+            [ngModel]="email()"
+            (ngModelChange)="email.set($event)"
+            autocomplete="username"
+            required
+            [disabled]="isSubmitting() || !isAuthConfigured()"
+            data-testid="login-email-input"
+          />
+        </div>
+      }
+
+      @if (mode() === 'sign-in') {
+        <div class="form-group">
+          <label for="login-password-input" class="form-label">Contraseña</label>
+          <input
+            id="login-password-input"
+            name="password"
+            type="password"
+            class="text-input"
+            placeholder="••••••••"
+            [ngModel]="password()"
+            (ngModelChange)="password.set($event)"
+            autocomplete="current-password"
+            required
+            minlength="6"
+            [disabled]="isSubmitting() || !isAuthConfigured()"
+            data-testid="login-password-input"
+          />
+        </div>
+        <button type="button" class="text-action" (click)="openPasswordRecovery()" data-testid="btn-forgot-password">
+          ¿Olvidaste tu contraseña?
+        </button>
+      }
+
+      @if (mode() === 'update-password') {
+        <div class="form-group">
+          <label for="new-password-input" class="form-label">Nueva contraseña</label>
+          <input
+            id="new-password-input"
+            name="newPassword"
+            type="password"
+            class="text-input"
+            [ngModel]="newPassword()"
+            (ngModelChange)="newPassword.set($event)"
+            autocomplete="new-password"
+            minlength="8"
+            required
+            [disabled]="isSubmitting() || !isAuthConfigured()"
+            data-testid="new-password-input"
+          />
+        </div>
+        <div class="form-group">
+          <label for="confirm-password-input" class="form-label">Confirmar contraseña</label>
+          <input
+            id="confirm-password-input"
+            name="confirmPassword"
+            type="password"
+            class="text-input"
+            [ngModel]="confirmPassword()"
+            (ngModelChange)="confirmPassword.set($event)"
+            autocomplete="new-password"
+            minlength="8"
+            required
+            [disabled]="isSubmitting() || !isAuthConfigured()"
+            data-testid="confirm-password-input"
+          />
+        </div>
+      }
 
       <div class="form-actions">
         <button
@@ -67,13 +124,23 @@
         >
           @if (isSubmitting()) {
             <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
-            <span>Ingresando…</span>
+            <span>Procesando…</span>
+          } @else if (mode() === 'request-reset') {
+            <span>Enviar enlace</span>
+          } @else if (mode() === 'update-password') {
+            <span>Guardar contraseña</span>
           } @else {
             <span nz-icon nzType="check" aria-hidden="true"></span>
             <span>Ingresar</span>
           }
         </button>
       </div>
+
+      @if (mode() === 'request-reset') {
+        <button type="button" class="text-action text-action-center" (click)="backToSignIn()" data-testid="btn-back-login">
+          Volver a iniciar sesión
+        </button>
+      }
     </form>
   </div>
 </div>
