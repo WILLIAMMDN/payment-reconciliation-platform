@@ -1,5 +1,5 @@
 <div class="dashboard-container">
-  <!-- Top Bar with Primary CTA -->
+  <!-- Top Bar with Status and Actions -->
   <div class="dashboard-header">
     <div class="header-titles">
       <div class="title-row">
@@ -9,10 +9,21 @@
           <span>{{ isShiftOpen() ? 'Turno Activo' : (activeClose() ? 'Turno Cerrado' : 'Sin turno abierto') }}</span>
         </span>
       </div>
-      <p class="page-subtitle">Ventas, cobranzas y caja física de la jornada</p>
+      <p class="page-subtitle">Ventas, cobranzas y arqueo de caja de la jornada</p>
     </div>
 
     <div class="header-actions">
+      <button
+        type="button"
+        class="btn-refresh-action"
+        (click)="loadDashboardData()"
+        [disabled]="isLoading()"
+        aria-label="Actualizar datos del panel operacional"
+      >
+        <span nz-icon nzType="reload" [nzSpin]="isLoading()" aria-hidden="true"></span>
+        <span class="btn-refresh-text">Actualizar</span>
+      </button>
+
       <a
         routerLink="/cash"
         class="btn-secondary-action"
@@ -24,10 +35,59 @@
     </div>
   </div>
 
+  <!-- Operational Feedback Banners -->
+  <div class="dashboard-notices-container">
+    @if (isLoading()) {
+      <app-notice-banner
+        variant="loading"
+        message="Cargando información operacional del turno..."
+      ></app-notice-banner>
+    }
+
+    @if (errorMessage(); as errorMsg) {
+      <app-notice-banner
+        variant="error"
+        [message]="errorMsg"
+        actionLabel="Reintentar"
+        (actionClick)="loadDashboardData()"
+      ></app-notice-banner>
+    }
+
+    @if (noRegisterAssigned()) {
+      <app-notice-banner
+        variant="warning"
+        title="Sin caja asignada"
+        message="No hay una caja operativa configurada para este negocio."
+        actionLabel="Configurar caja"
+        actionRouterLink="/cash"
+      ></app-notice-banner>
+    } @else if (!isShiftOpen() && !activeClose()) {
+      <app-notice-banner
+        variant="info"
+        title="Caja cerrada"
+        message="Abre el turno para habilitar cobros en efectivo y movimientos de caja durante el día."
+        actionLabel="Abrir turno"
+        actionRouterLink="/cash"
+      ></app-notice-banner>
+    } @else if (!isShiftOpen() && activeClose()) {
+      <app-notice-banner
+        variant="success"
+        title="Turno finalizado"
+        message="El turno de hoy se encuentra cerrado con arqueo físico auditado."
+        actionLabel="Ver arqueo"
+        actionRouterLink="/cash"
+      ></app-notice-banner>
+    }
+  </div>
+
   <!-- Primary Operational Metrics Overview -->
   <div class="operational-overview-panel">
     <!-- Highlight: Efectivo en Caja -->
-    <div class="primary-cash-block">
+    <div
+      class="primary-cash-block"
+      [class.is-open]="isShiftOpen()"
+      [class.is-closed]="!isShiftOpen()"
+    >
       <div class="metric-heading-row">
         <span class="metric-caption">Efectivo en caja</span>
         <span nz-icon nzType="dollar" class="metric-symbol cash-symbol" aria-hidden="true"></span>
@@ -40,7 +100,9 @@
           class="cash-display"
         ></app-money-display>
       </div>
-      <span class="metric-footnote">Saldo esperado en gaveta física</span>
+      <span class="metric-footnote">
+        {{ isShiftOpen() ? 'Saldo esperado en gaveta física' : (activeClose() ? 'Saldo final verificado al arqueo' : 'Saldo disponible tras apertura de turno') }}
+      </span>
     </div>
 
     <!-- Secondary Operational Grid -->
@@ -54,7 +116,9 @@
         <div class="metric-value-row">
           <app-money-display [amountString]="todaySalesTotal()" size="lg"></app-money-display>
         </div>
-        <span class="metric-footnote">{{ todaySalesCount() }} transacciones realizadas</span>
+        <span class="metric-footnote">
+          {{ todaySalesCount() }} {{ todaySalesCount() === 1 ? 'transacción realizada' : 'transacciones realizadas' }}
+        </span>
       </div>
 
       <!-- 2. Cobrado en efectivo -->
@@ -79,10 +143,12 @@
           <span class="metric-caption">Pagos digitales</span>
           <span nz-icon nzType="mobile" class="metric-symbol digital-symbol" aria-hidden="true"></span>
         </div>
-        <div class="digital-status-box">
-          <span class="digital-pending-label">Pendiente de conciliación</span>
+        <div class="metric-value-row">
+          <app-money-display [amountString]="digitalSalesTotal()" size="lg"></app-money-display>
         </div>
-        <span class="metric-footnote">Yape, Plin, Transferencia</span>
+        <span class="metric-footnote">
+          {{ digitalSalesCount() > 0 ? (digitalSalesCount() + (digitalSalesCount() === 1 ? ' cobro registrado' : ' cobros registrados') + ' (por conciliar)') : 'Sin cobros digitales registrados' }}
+        </span>
       </div>
 
       <!-- 4. Diferencia de Caja -->
@@ -98,11 +164,15 @@
               [differenceAmount]="close.difference_amount"
               [currency]="close.currency"
             ></app-cash-difference-badge>
-          } @else {
+          } @else if (isShiftOpen()) {
             <span class="open-shift-text">Turno en curso</span>
+          } @else {
+            <span class="closed-shift-text">Sin turno abierto</span>
           }
         </div>
-        <span class="metric-footnote">{{ activeClose() ? 'Arqueo finalizado' : 'Arqueo físico al cerrar caja' }}</span>
+        <span class="metric-footnote">
+          {{ activeClose() ? 'Arqueo finalizado' : (isShiftOpen() ? 'Arqueo físico al cerrar caja' : 'Pendiente apertura de turno') }}
+        </span>
       </div>
     </div>
   </div>
@@ -120,82 +190,121 @@
       </a>
     </div>
 
-    <!-- Desktop Table -->
     @if (recentSales().length > 0) {
+      <!-- Desktop Table View -->
       <div class="table-container desktop-only">
-      <nz-table
-        #recentTable
-        [nzData]="recentSales()"
-        [nzFrontPagination]="false"
-        [nzShowPagination]="false"
-        nzSize="middle"
-        class="recon-table"
-      >
-        <thead>
-          <tr>
-            <th scope="col">Hora</th>
-            <th scope="col">Identificador</th>
-            <th scope="col">Total</th>
-            <th scope="col">Método de Pago</th>
-            <th scope="col">Estado</th>
-            <th scope="col">Responsable</th>
-            <th scope="col">Nota / Detalle</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (sale of recentTable.data; track sale.id) {
+        <nz-table
+          #recentTable
+          [nzData]="recentSales()"
+          [nzFrontPagination]="false"
+          [nzShowPagination]="false"
+          nzSize="middle"
+          class="recon-table"
+        >
+          <thead>
             <tr>
-              <td class="col-time">{{ sale.createdAt | date: 'HH:mm:ss' }}</td>
-              <td class="col-id">
-                <span class="sale-tag">#{{ sale.saleNumber }}</span>
-              </td>
-              <td class="col-total">
-                <app-money-display [amountString]="sale.totalAmount" [currency]="sale.currency" size="md"></app-money-display>
-              </td>
-              <td>
-                <app-payment-method-badge [method]="sale.primaryPaymentMethod"></app-payment-method-badge>
-              </td>
-              <td>
-                <app-payment-status-badge status="REGISTERED"></app-payment-status-badge>
-              </td>
-              <td class="col-cashier">{{ sale.cashierName }}</td>
-              <td class="col-note">{{ sale.customerNote || '—' }}</td>
+              <th scope="col">Hora</th>
+              <th scope="col">Identificador</th>
+              <th scope="col">Total</th>
+              <th scope="col">Método de Pago</th>
+              <th scope="col">Estado</th>
+              <th scope="col">Responsable</th>
+              <th scope="col">Nota / Detalle</th>
+              <th scope="col">Acción</th>
             </tr>
-          }
-        </tbody>
-      </nz-table>
+          </thead>
+          <tbody>
+            @for (sale of recentTable.data; track sale.id) {
+              <tr>
+                <td class="col-time">{{ sale.createdAt | date: 'HH:mm:ss' }}</td>
+                <td class="col-id">
+                  <a
+                    [routerLink]="['/sales', sale.id]"
+                    class="sale-tag-link"
+                    [attr.aria-label]="'Ver detalle de venta #' + sale.saleNumber"
+                  >
+                    #{{ sale.saleNumber }}
+                  </a>
+                </td>
+                <td class="col-total">
+                  <app-money-display
+                    [amountString]="sale.totalAmount"
+                    [currency]="sale.currency"
+                    size="md"
+                  ></app-money-display>
+                </td>
+                <td>
+                  <app-payment-method-badge [method]="sale.primaryPaymentMethod"></app-payment-method-badge>
+                </td>
+                <td>
+                  <app-payment-status-badge status="REGISTERED"></app-payment-status-badge>
+                </td>
+                <td class="col-cashier">{{ sale.cashierName || '—' }}</td>
+                <td class="col-note">{{ sale.customerNote || '—' }}</td>
+                <td class="col-action">
+                  <a
+                    [routerLink]="['/sales', sale.id]"
+                    class="btn-table-action"
+                    [attr.aria-label]="'Ver detalle de venta #' + sale.saleNumber"
+                  >
+                    <span nz-icon nzType="eye" aria-hidden="true"></span>
+                    <span>Detalle</span>
+                  </a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </nz-table>
+      </div>
+
+      <!-- Mobile Semantic Row List (No floating cards) -->
+      <div class="mobile-sales-list mobile-only">
+        @for (sale of recentSales(); track sale.id) {
+          <div class="mobile-sale-row">
+            <div class="sale-row-primary">
+              <a
+                [routerLink]="['/sales', sale.id]"
+                class="sale-tag-link"
+                [attr.aria-label]="'Ver detalle de venta #' + sale.saleNumber"
+              >
+                #{{ sale.saleNumber }}
+              </a>
+              <span class="col-time">{{ sale.createdAt | date: 'HH:mm:ss' }}</span>
+            </div>
+            <div class="sale-row-body">
+              <app-money-display
+                [amountString]="sale.totalAmount"
+                [currency]="sale.currency"
+                size="md"
+              ></app-money-display>
+              <app-payment-method-badge [method]="sale.primaryPaymentMethod"></app-payment-method-badge>
+            </div>
+            <div class="sale-row-meta">
+              <span class="col-cashier">{{ sale.cashierName || '—' }}</span>
+              <app-payment-status-badge status="REGISTERED"></app-payment-status-badge>
+            </div>
+            <div class="sale-row-action">
+              <a
+                [routerLink]="['/sales', sale.id]"
+                class="mobile-card-action"
+                [attr.aria-label]="'Ver detalle de venta #' + sale.saleNumber"
+              >
+                <span>Ver detalle</span>
+                <span nz-icon nzType="arrow-right" aria-hidden="true"></span>
+              </a>
+            </div>
+          </div>
+        }
       </div>
     } @else {
-      <div class="activity-empty-state desktop-only">
-        <span class="empty-title">La jornada todavía no tiene ventas</span>
-        <span class="empty-copy">La actividad reciente aparecerá aquí después del primer registro.</span>
-        <a routerLink="/sales/new" class="empty-action">Registrar primera venta</a>
-      </div>
+      <!-- Empty State for Sessions with No Sales Yet -->
+      <app-empty-state
+        icon="shopping-cart"
+        title="La jornada todavía no tiene ventas"
+        message="La actividad reciente aparecerá aquí conforme se registren transacciones en la caja."
+        actionLabel="Registrar primera venta"
+        actionRouterLink="/sales/new"
+      ></app-empty-state>
     }
-
-    <!-- Mobile Rows View (No floating cards) -->
-    <div class="mobile-sales-list mobile-only">
-      @for (sale of recentSales(); track sale.id) {
-        <div class="mobile-sale-row">
-          <div class="sale-row-primary">
-            <span class="sale-tag">#{{ sale.saleNumber }}</span>
-            <span class="col-time">{{ sale.createdAt | date: 'HH:mm:ss' }}</span>
-          </div>
-          <div class="sale-row-body">
-            <app-money-display [amountString]="sale.totalAmount" [currency]="sale.currency" size="md"></app-money-display>
-            <app-payment-method-badge [method]="sale.primaryPaymentMethod"></app-payment-method-badge>
-          </div>
-          <div class="sale-row-meta">
-            <span class="col-cashier">{{ sale.cashierName }}</span>
-            <app-payment-status-badge status="REGISTERED"></app-payment-status-badge>
-          </div>
-        </div>
-      } @empty {
-        <div class="activity-empty-state">
-          <span class="empty-title">Aún no hay ventas hoy</span>
-          <span class="empty-copy">Empieza la jornada registrando una venta.</span>
-        </div>
-      }
-    </div>
   </div>
 </div>
