@@ -1,28 +1,23 @@
-# ADR-008 â€” Supabase Auth for the Angular web app (identity/session only)
+# ADR-009 — Supabase Auth for the Angular web app (identity/session only)
+
 Status: Accepted (AUTH-002).
 
-Decision: add `@supabase/supabase-js` (MIT, actively maintained) to `apps/web` as the
-sole client for identity/session in staging and production. Confined to a dedicated
-`core/auth/` boundary; no other file imports the package directly.
+## Decision
 
-Why: Angular has no built-in auth client, and hand-rolling token storage/refresh is
-exactly the class of bug Supabase Auth already solves (session persistence, refresh,
-cross-tab sign-out). It replaces nothing proprietary â€” normalization, matching,
-anti-fraud and reconciliation logic are untouched (ADR-007).
+Use `@supabase/supabase-js` as the sole browser client for identity and session handling in staging and production. Keep it confined to `core/auth/`; product features do not import Supabase directly.
 
-Boundaries (frozen, see `.agent/tasks/AUTH-002-SUPABASE-WEB.md`):
-- Supabase Auth is identity/session only. FastAPI remains authoritative for
-  tenant/RBAC decisions (`docs/security/PERMISSIONS.md`); the browser never derives
-  role/permission from the Supabase session.
-- Only the Supabase URL and publishable (anon) key ever reach the browser â€” never a
-  service-role key.
-- Development is unaffected: `environment.ts` ships `supabaseUrl`/`supabasePublishableKey`
-  empty, so the auth boundary reports permanently unauthenticated and the existing
-  deterministic `X-Development-User-Id` header flow keeps working exactly as before.
-- Staging/production get real values via `environment.staging.ts` /
-  `environment.production.ts`, swapped at build time through Angular
-  `fileReplacements` (see `angular.json`). Those files ship with empty placeholders â€”
-  the deployment pipeline must populate them from the real project's credentials.
-  Nobody should invent or commit real project values there.
+Angular has no built-in auth client, and hand-rolling token storage, refresh, password recovery, and cross-tab sign-out would recreate security-sensitive behavior already provided by Supabase Auth. This decision does not move normalization, matching, anti-fraud, reconciliation, tenant, or RBAC logic out of FastAPI.
 
-Consequence: the Supabase client participates in bootstrap because the auth guard/interceptor run before first navigation. The 1.5MB initial-bundle warning budget remains intentionally unchanged so authentication cost stays visible as a performance signal; the 2.5MB error ceiling is unchanged. Bundle optimization/lazy-loading must be handled explicitly rather than by silently widening the warning threshold.
+## Boundaries
+
+- Supabase Auth is identity/session only. FastAPI remains authoritative for tenant/RBAC and financial authorization (`docs/security/PERMISSIONS.md`).
+- Only the Supabase URL and browser-safe publishable key reach the browser; never a secret/service-role key.
+- Development can keep the deterministic `X-Development-User-Id` path when Supabase is unconfigured.
+- Staging/production receive real values through deployment-time environment configuration; no live credentials are committed.
+- Password recovery uses `resetPasswordForEmail()` with a redirect back to `/login?recovery=1`, then `updateUser({ password })` after Supabase establishes the recovery session.
+- Recovery UI must always return a generic success message so the browser does not reveal whether an email address belongs to an account.
+- The recovery redirect URL must be present in the Supabase Auth redirect allow-list for each deployed environment.
+
+## Consequences
+
+The Supabase client participates in application bootstrap because the auth guard and interceptor run before first protected navigation. The 1.5 MB initial-bundle warning budget remains intentionally unchanged so authentication cost stays visible as a performance signal; the 2.5 MB error ceiling is unchanged. Bundle optimization or lazy-loading must be handled explicitly instead of silently widening the warning threshold.
