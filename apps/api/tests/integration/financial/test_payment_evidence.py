@@ -283,18 +283,14 @@ async def test_full_evidence_presigned_upload_flow_with_minio(
         assert audit is not None
         assert audit.after_json["storage_key"] == final_key
 
-        # 6. Verify OutboxEvent
+        # 6. Finalization must not enqueue the retired Render OCR pipeline.
         outbox = await business_session.scalar(
             select(OutboxEventRecord).where(
                 OutboxEventRecord.aggregate_id == evidence_id,
                 OutboxEventRecord.event_type == "evidence.uploaded",
             )
         )
-        assert outbox is not None
-        assert outbox.payload["evidence_id"] == str(evidence_id)
-        assert outbox.payload["payment_id"] == payment_id
-        assert outbox.payload["business_id"] == str(env.business.id)
-        assert outbox.payload["storage_key"] == final_key
+        assert outbox is None
 
         # 7. Operational reads required by the Sale and Payment detail screens.
         payment_read = await client.get(f"/api/v1/payments/{payment_id}", headers=headers)

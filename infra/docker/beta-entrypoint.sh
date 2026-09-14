@@ -10,11 +10,9 @@ cd /app
 
 recon-worker run &
 outbox_pid=$!
-recon-worker consume-evidence &
-ocr_pid=$!
 
 shutdown() {
-  kill "$outbox_pid" "$ocr_pid" 2>/dev/null || true
+  kill "$outbox_pid" 2>/dev/null || true
 }
 trap shutdown EXIT INT TERM
 

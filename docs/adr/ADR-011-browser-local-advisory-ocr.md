@@ -1,6 +1,6 @@
 # ADR-011 — Browser-local advisory OCR
 
-Status: Accepted.
+Status: Superseded by ADR-012.
 
 ## Context
 

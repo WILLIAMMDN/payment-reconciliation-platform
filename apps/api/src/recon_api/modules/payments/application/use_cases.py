@@ -21,10 +21,7 @@ from recon_api.modules.financial_controls.domain.errors import (
     CurrencyMismatchError,
     ShiftNotOpenError,
 )
-from recon_api.modules.financial_controls.infrastructure.models import (
-    AuditEventRecord,
-    OutboxEventRecord,
-)
+from recon_api.modules.financial_controls.infrastructure.models import AuditEventRecord
 from recon_api.modules.payments.application.duplicate_detection import BasicDuplicateDetector
 from recon_api.modules.payments.application.ports import StoragePort
 from recon_api.modules.payments.domain.entities import Payment, PaymentAllocation, PaymentEvidence
@@ -424,33 +421,18 @@ class FinalizePaymentEvidence:
 
         body = evidence_response(evidence)
 
-        self._session.add_all(
-            [
-                AuditEventRecord(
-                    business_id=business_id,
-                    actor_user_id=actor_user_id,
-                    entity_type="PaymentEvidence",
-                    entity_id=evidence.id,
-                    action="PAYMENT_EVIDENCE_UPLOADED",
-                    occurred_at=now,
-                    request_id=request_id,
-                    before_json=None,
-                    after_json=body,
-                ),
-                OutboxEventRecord(
-                    business_id=business_id,
-                    event_type="evidence.uploaded",
-                    aggregate_type="PaymentEvidence",
-                    aggregate_id=evidence.id,
-                    payload={
-                        "evidence_id": str(evidence.id),
-                        "payment_id": str(payment.id),
-                        "business_id": str(business_id),
-                        "storage_key": evidence.storage_key,
-                    },
-                    occurred_at=now,
-                ),
-            ]
+        self._session.add(
+            AuditEventRecord(
+                business_id=business_id,
+                actor_user_id=actor_user_id,
+                entity_type="PaymentEvidence",
+                entity_id=evidence.id,
+                action="PAYMENT_EVIDENCE_UPLOADED",
+                occurred_at=now,
+                request_id=request_id,
+                before_json=None,
+                after_json=body,
+            )
         )
         await BasicDuplicateDetector(self._session).reevaluate_payment(
             business_id=business_id,

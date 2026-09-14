@@ -67,9 +67,10 @@ The Compose worker runs `recon-worker run` directly as the container process, so
 ## Local Docker Compose runtime
 
 The local runtime contains PostgreSQL, MinIO, Redis 7.4, a one-shot `migrations` service, and the
-long-running `worker`. Redis persists development data in the `redis_data` volume with append-only
-files enabled. The worker image installs the locked production dependency set with `uv`, runs as a
-non-root user, and contains no development test or lint tools.
+long-running outbox `worker`. Redis persists development data in the `redis_data` volume with
+append-only files enabled. The worker image installs the locked production dependency set with
+`uv`, runs as a non-root user, and contains no development test or lint tools, Tesseract binary,
+or OCR trained-data models.
 
 Startup ordering is enforced by Compose:
 
@@ -134,30 +135,13 @@ Configuration is environment-backed:
 | `OUTBOX_MAX_CONSECUTIVE_ERRORS` | `10` |
 | `LOG_LEVEL` | `INFO` |
 
-## Evidence OCR consumer
+## Retired evidence OCR consumer
 
-`recon-worker consume-evidence` is a separate process from the generic outbox
-dispatcher. It consumes `evidence.uploaded` from `recon:events` with Redis
-consumer group `recon:ocr`. New work uses `XREADGROUP`; stale pending work is
-recovered with `XAUTOCLAIM`; a message is acknowledged with `XACK` only after a
-terminal database commit or an idempotent terminal-state observation. Events of
-other types are no-ops for this group and are acknowledged.
+The former `recon-worker consume-evidence` command, Compose `ocr-worker`, Render
+sidecar process, Tesseract packages, and OCR settings are retired. Evidence
+finalization no longer emits `evidence.uploaded`, so the generic dispatcher has no
+new OCR trigger to publish.
 
-The processor first commits `PaymentEvidence=PROCESSING` and one unique
-`payment_evidence_extractions` row. It then locks that evidence while reading the
-private final object using server credentials, verifies SHA-256 again, runs local
-Tesseract (`spa+eng`), and applies deterministic normalization. A crash leaves a
-recoverable `PROCESSING` row. A redelivery after the result commit observes
-`EXTRACTED` or `FAILED` and can be acknowledged without a second result.
-
-Field confidence is the rounded arithmetic mean of the non-negative Tesseract
-word confidences participating in the matched line. Overall confidence is the
-rounded mean of detected-field confidences; no detected fields yields zero.
-Amounts are normalized as decimal strings. OCR never changes Payment from
-`RECORDED` and never represents authoritative confirmation of funds.
-
-The Compose `ocr-worker` service uses the same image as the dispatcher, with
-Tesseract 5 and the English/Spanish language packs installed. It additionally
-depends on healthy MinIO. Relevant settings are `OCR_CONSUMER_GROUP` (default
-`recon:ocr`), `OCR_CONSUMER_NAME`, `OCR_RECLAIM_IDLE_MS`, `OCR_READ_BLOCK_MS`,
-`TESSERACT_LANGUAGES` (default `spa+eng`), and `TESSERACT_TIMEOUT_SECONDS`.
+Historical outbox and extraction rows are preserved. The normalized extraction read
+endpoint continues to serve existing records, but no Render runtime downloads or
+decodes evidence for OCR. See ADR-012 for the online OCR boundary.

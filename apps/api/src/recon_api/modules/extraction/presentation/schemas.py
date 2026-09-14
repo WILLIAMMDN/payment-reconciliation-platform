@@ -1,7 +1,6 @@
 """Public normalized extraction response schemas."""
 
 from datetime import datetime
-from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -38,7 +37,7 @@ class EvidenceExtractionRead(BaseModel):
 
     evidence_id: UUID
     status: ExtractionStatus
-    engine: Literal["tesseract"]
+    engine: str = Field(min_length=1, max_length=64)
     engine_version: str
     fields: NormalizedFieldsRead
     overall_confidence: int | None = Field(default=None, ge=0, le=100)

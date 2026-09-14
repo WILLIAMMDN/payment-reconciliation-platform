@@ -1,7 +1,8 @@
 # Evidence, Digital Payment & OCR API Contract — Vertical Slice 02
 
-Status: VS02-001 ingestion contract extended by VS02-002 asynchronous extraction,
-VS02-004 append-only human review, and VS02-005 conservative duplicate detection.
+Status: VS02-001 ingestion contract extended by VS02-002 historical extraction,
+VS02-004 append-only human review, VS02-005 conservative duplicate detection, and
+ADR-012 retirement of OCR from the Render runtime.
 
 This contract defines the public HTTP boundary for digital payment recording, evidence upload intent, and evidence finalization. It guarantees that funds confirmation and OCR extraction remain strictly separate from payment and evidence ingestion (**Financial Invariant: Evidence analyzed != funds confirmed**).
 
@@ -92,7 +93,6 @@ Angular (Web Client)              FastAPI (recon-api)                  MinIO / S
        │                                  │ 8. Atomic DB Transaction:          │
        │                                  │    - insert PaymentEvidence        │
        │                                  │    - Audit: PAYMENT_EVIDENCE_UPLOADED
-       │                                  │    - Outbox: evidence.uploaded     │
        │                                  │    - complete IdempotencyKey       │
        │ 9. 201 PaymentEvidenceRead       │                                    │
        │<─────────────────────────────────┤                                    │
@@ -240,18 +240,23 @@ Angular (Web Client)              FastAPI (recon-api)                  MinIO / S
 - **Authorization**: `view_payment` (allowed for OWNER, ADMIN, WORKER)
 - Returns evidence belonging to the Payment and active Business, ordered by creation.
 - A missing or cross-Business Payment returns `404 payment_not_found` without an existence leak.
-- Evidence status follows `UPLOADED → PROCESSING → EXTRACTED | FAILED`; a valid human
-  review transitions eligible terminal evidence to `REVIEWED`.
+- New evidence returns immediately as `UPLOADED`; Render does not start an OCR
+  transition. Historical `PROCESSING`, `EXTRACTED`, `FAILED`, and `REVIEWED` rows
+  remain valid and readable.
 
 ### 3.5 Read Normalized Extraction
 
 - **Path**: `GET /api/v1/payments/{payment_id}/evidence/{evidence_id}/extraction`
+- **Compatibility**: retained for historical normalized extraction records; it is not
+  part of the new Sale/Payment/evidence fast-path.
 - **Headers**: `X-Business-Id` (validated membership context)
 - **Authorization**: `view_payment` (allowed for OWNER, ADMIN, WORKER)
 - A missing/cross-Business Payment or evidence returns a tenant-safe `404`.
 - If no durable extraction exists yet, returns `404 extraction_not_found`.
 - Response fields are `evidence_id`, `status`, `engine`, `engine_version`, `fields`,
   `overall_confidence`, `error_code`, `created_at`, and `completed_at`.
+- `engine` is a bounded provider identifier so the endpoint can read both historical
+  `tesseract` rows and results from the external online OCR integration.
 - `fields` contains `payment_method`, `amount`, `currency`, `operation_code`,
   `recipient`, and `occurred_at`. A detected field is `{value, confidence}`; an
   undetected field is `null`. Monetary values are exact decimal strings.
@@ -377,44 +382,34 @@ the same key replays the exact response. A changed payload with that key returns
 
 ---
 
-## 5. Transactional Integrity, Audit & Outbox
+## 5. Transactional Integrity and Audit
 
 When evidence finalization succeeds:
 1. One database transaction commits:
    - `PaymentEvidence` row inserted with status `UPLOADED`;
    - `AuditEventRecord` persisted with action `PAYMENT_EVIDENCE_UPLOADED`;
-   - `OutboxEventRecord` persisted with event type `evidence.uploaded`;
    - Idempotency key completed with status `201` and response snapshot.
-2. **Outbox Payload**:
-```json
-{
-  "evidence_id": "018f01b5-fbbb-780a-80ba-45bb21b758d1",
-  "payment_id": "018f01b5-d2f5-780a-80ba-45bb21b758d9",
-  "business_id": "018f01b5-5fc8-7d9d-a062-4e1ed10de327",
-  "storage_key": "business/018f01b5-5fc8-7d9d-a062-4e1ed10de327/payments/018f01b5-d2f5-780a-80ba-45bb21b758d9/evidence/018f01b5-faaa-780a-80ba-45bb21b758d0"
-}
-```
-*Guarantees*: No binary content, base64 data, or temporary presigned URLs are written to the database, audit log, or outbox.
+2. No `evidence.uploaded` event is emitted and no Render OCR work is enqueued.
+
+*Guarantees*: No binary content, base64 data, or temporary presigned URLs are
+written to the database, audit log, or outbox.
 
 ---
 
-## 6. Asynchronous OCR and Normalization
+## 6. Online OCR boundary and historical compatibility
 
-The outbox dispatcher publishes `evidence.uploaded` to `recon:events`. A separate
-Redis consumer group, `recon:ocr`, durably moves evidence through
-`UPLOADED → PROCESSING → EXTRACTED | FAILED`. It reads only the immutable final
-`storage_key`, downloads with server-side credentials, and verifies SHA-256 again
-before invoking local Tesseract with `spa+eng`.
+Online OCR belongs behind a Supabase Edge Function that integrates with OCR.space.
+That integration is delivered separately from this API/runtime change. Render does
+not download evidence for extraction, invoke Tesseract, preprocess images, or consume
+an OCR queue.
 
-One `payment_evidence_extractions` row is permitted per evidence. Redis delivery
-is at-least-once; row locking and the database unique constraint make redelivery
-idempotent. Pending messages are recovered with `XAUTOCLAIM`, and `XACK` occurs
-only after a terminal commit or safe terminal-state observation.
+The existing `payment_evidence_extractions` table and normalized extraction endpoint
+remain unchanged so historical results stay readable. Existing evidence states and
+review/audit records are not migrated or deleted. New Sale and Payment creation and
+evidence finalization do not depend on extraction completion or mandatory polling.
 
-Successful and permanent failed results produce `extraction.completed` with only
-`business_id`, `payment_id`, `evidence_id`, `extraction_id`, and `status`. Raw OCR
-text never enters Redis/outbox. OCR updates evidence analysis state only: Payment
-remains `RECORDED`; neither OCR nor normalized fields confirm funds.
+Any external OCR result remains evidence analysis only: Payment stays `RECORDED`, and
+neither OCR nor normalized fields confirm funds.
 
 ---
 

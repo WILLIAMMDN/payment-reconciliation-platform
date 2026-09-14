@@ -26,14 +26,19 @@ Angular 22, standalone components, TypeScript strict, Signals para estado local/
 Capacitor para cámara, filesystem/share y empaquetado. Plugin Kotlin propio sólo para notification listener o APIs Android específicas.
 
 ## Flujo evidencia
-Cliente → app → presigned upload → S3/MinIO → evento outbox → worker OCR → extracción normalizada → reglas → reconciliation engine → estado/explicación.
+Cliente → app → presigned upload → S3/MinIO → finalización y auditoría en FastAPI.
 
-En VS02-005, finalización de evidencia, finalización OCR y revisión humana invocan el
-mismo servicio aplicativo de detección básica dentro de su transacción actual. SHA se
-evalúa al finalizar el artefacto; las reglas de campos se evalúan al completar extracción
-y se reevalúan tras `evidence.reviewed`. Un advisory transaction lock por Business más
-la identidad única del par hace converger entregas at-least-once y consumidores
-concurrentes sin polling ni una segunda infraestructura Redis.
+El OCR online se ejecuta fuera de Render: cliente/flujo online → Supabase Edge
+Function → OCR.space. La integración que persiste el resultado normalizado se entrega
+por separado. Crear una venta, registrar un pago y finalizar evidencia no esperan OCR
+ni requieren polling.
+
+En VS02-005, la finalización de evidencia evalúa SHA y la revisión humana reevalúa las
+reglas de campos mediante el mismo servicio aplicativo de detección básica. El pipeline
+histórico también lo invocaba al completar extracción. La integración online separada
+debe conservar esa llamada transaccional cuando persista resultados normalizados. Un
+advisory transaction lock por Business más la identidad única del par hace converger
+entregas concurrentes sin una segunda infraestructura Redis.
 
 ## Flujo de reconciliación y detección de anomalías (VS03-001)
 Reconciliación de turno genera snapshots append-preserved inmutables bajo demanda:
@@ -47,13 +52,14 @@ PaymentProviderAdapter abstrae Yape/Plin/bancos/importadores/futuras APIs.
 ## Eventos internos iniciales
 - sale.created
 - payment.recorded
-- evidence.uploaded
-- extraction.completed
 - evidence.reviewed
 - payment.possible_duplicate_detected
 - reconciliation.requested
 - anomaly.detected
 - cash_close.completed
+
+`evidence.uploaded` y `extraction.completed` pueden existir en el historial, pero el
+fast-path nuevo no los produce para iniciar OCR en Render.
 
 ## Escalamiento
 No Kafka/Kubernetes/Temporal en Sprint 0. Temporal se evalúa cuando workflows durables/compensaciones superen la capacidad del patrón outbox + worker.

@@ -1,5 +1,8 @@
 # Verified beta deployment state
 
+Historical snapshot. ADR-012 supersedes the OCR runtime described below; that change
+does not itself deploy or mutate the environment recorded here.
+
 - Render API URL: `https://payment-reconciliation-beta-api.onrender.com`
 - Render deploy is live.
 - Alembic database revision: `0012_reconciliation_anomalies`.

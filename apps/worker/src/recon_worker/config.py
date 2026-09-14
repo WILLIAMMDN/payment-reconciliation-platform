@@ -42,6 +42,9 @@ class WorkerSettings(BaseSettings):
         default=10, ge=1, validation_alias="OUTBOX_MAX_CONSECUTIVE_ERRORS"
     )
     log_level: LogLevel = "INFO"
+
+    # Legacy extraction settings remain parseable for historical tooling, but the
+    # production WorkerRuntime and CLI do not consume them.
     s3_endpoint_url: str = Field(default="http://localhost:9000")
     s3_region: str = Field(default="us-east-1")
     s3_bucket: str = Field(default="payment-evidence")

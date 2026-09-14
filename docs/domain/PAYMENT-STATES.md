@@ -5,6 +5,10 @@ PAYMENT-SPEC-002. Digital-payment transitions remain outside this decision.
 
 ## Evidence status
 
+New evidence finalization returns `UPLOADED` immediately. Under ADR-012, Render no
+longer initiates the OCR transitions below; they remain valid for historical records
+and for normalized results written by the separate online OCR integration.
+
 ```text
 UPLOADED → PROCESSING → EXTRACTED ───────────────→ REVIEWED
                           FAILED (eligible OCR) ─→ REVIEWED

@@ -2395,7 +2395,8 @@ components:
           $ref: '#/components/schemas/ExtractionStatus'
         engine:
           type: string
-          const: tesseract
+          maxLength: 64
+          minLength: 1
           title: Engine
         engine_version:
           type: string
