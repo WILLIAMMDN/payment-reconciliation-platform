@@ -68,7 +68,9 @@ export class LocalEvidenceOcrService implements OnDestroy {
     return (
       typeof Worker !== 'undefined' &&
       typeof WebAssembly !== 'undefined' &&
-      typeof createImageBitmap !== 'undefined'
+      typeof document !== 'undefined' &&
+      typeof URL !== 'undefined' &&
+      typeof URL.createObjectURL === 'function'
     );
   }
 
@@ -193,10 +195,14 @@ export class LocalEvidenceOcrService implements OnDestroy {
   }
 
   private prepareImage(file: File): Promise<PreparedImage> {
-    if (typeof OffscreenCanvas === 'undefined') {
+    if (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap === 'undefined') {
       return this.prepareImageOnMainThread(file);
     }
 
+    return this.prepareImageInWorker(file).catch(() => this.prepareImageOnMainThread(file));
+  }
+
+  private prepareImageInWorker(file: File): Promise<PreparedImage> {
     const worker = this.getPreprocessWorker();
     const id = this.preprocessRequestId;
     this.preprocessRequestId += 1;
@@ -251,44 +257,65 @@ export class LocalEvidenceOcrService implements OnDestroy {
 
   private async prepareImageOnMainThread(file: File): Promise<PreparedImage> {
     const decodeStartedAt = performance.now();
-    const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const image = await this.loadHtmlImage(file);
     const decodeMs = performance.now() - decodeStartedAt;
     const preprocessStartedAt = performance.now();
-    try {
-      const scale = Math.min(1, OCR_MAX_DIMENSION / Math.max(bitmap.width, bitmap.height));
-      const width = Math.max(1, Math.round(bitmap.width * scale));
-      const height = Math.max(1, Math.round(bitmap.height * scale));
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const context = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
-      if (!context) throw new Error('canvas_context_unavailable');
-      context.drawImage(bitmap, 0, 0, width, height);
-      const imageData = context.getImageData(0, 0, width, height);
-      const pixels = imageData.data;
-      for (let index = 0; index < pixels.length; index += 4) {
-        const gray = Math.round(
-          pixels[index] * 0.299 + pixels[index + 1] * 0.587 + pixels[index + 2] * 0.114
-        );
-        const contrasted = Math.max(0, Math.min(255, Math.round((gray - 128) * OCR_CONTRAST + 128)));
-        pixels[index] = contrasted;
-        pixels[index + 1] = contrasted;
-        pixels[index + 2] = contrasted;
-        pixels[index + 3] = 255;
-      }
-      context.putImageData(imageData, 0, 0);
-      const blob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((result) => (result ? resolve(result) : reject()), 'image/png');
-      });
-      return {
-        blob,
-        width,
-        height,
-        decodeMs,
-        preprocessMs: performance.now() - preprocessStartedAt,
-      };
-    } finally {
-      bitmap.close();
+
+    const scale = Math.min(1, OCR_MAX_DIMENSION / Math.max(image.naturalWidth, image.naturalHeight));
+    const width = Math.max(1, Math.round(image.naturalWidth * scale));
+    const height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
+    if (!context) throw new Error('canvas_context_unavailable');
+
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(image, 0, 0, width, height);
+    const imageData = context.getImageData(0, 0, width, height);
+    const pixels = imageData.data;
+    for (let index = 0; index < pixels.length; index += 4) {
+      const gray = Math.round(
+        pixels[index] * 0.299 + pixels[index + 1] * 0.587 + pixels[index + 2] * 0.114
+      );
+      const contrasted = Math.max(
+        0,
+        Math.min(255, Math.round((gray - 128) * OCR_CONTRAST + 128))
+      );
+      pixels[index] = contrasted;
+      pixels[index + 1] = contrasted;
+      pixels[index + 2] = contrasted;
+      pixels[index + 3] = 255;
     }
+    context.putImageData(imageData, 0, 0);
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((result) => (result ? resolve(result) : reject()), 'image/png');
+    });
+
+    return {
+      blob,
+      width,
+      height,
+      decodeMs,
+      preprocessMs: performance.now() - preprocessStartedAt,
+    };
+  }
+
+  private loadHtmlImage(file: File): Promise<HTMLImageElement> {
+    const objectUrl = URL.createObjectURL(file);
+    return new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.decoding = 'async';
+      image.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(image);
+      };
+      image.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        reject(new Error('image_decode_failed'));
+      };
+      image.src = objectUrl;
+    });
   }
 }
