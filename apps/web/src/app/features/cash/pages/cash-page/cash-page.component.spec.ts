@@ -241,9 +241,12 @@ describe('CashPageComponent', () => {
     expect(btnProvision).not.toBeNull();
     expect(btnProvision?.textContent).toContain('Configurar sede y caja operativa');
 
-    const initSpy = vi.spyOn(shiftContext, 'initShiftForBusiness').mockReturnValue(of(null));
+    const initSpy = vi.spyOn(shiftContext, 'refreshShiftForBusiness').mockReturnValue(of(null));
     component.provisionBranchAndRegister();
-    expect(initSpy).toHaveBeenCalledWith(true);
+    expect(initSpy).toHaveBeenCalledWith(
+      DEFAULT_APP_CONFIG.devContext.defaultBusinessId,
+      true
+    );
   });
 
   it('should render mobile movements flat list with reversible actions and neutral reversal copy', async () => {
@@ -274,4 +277,3 @@ describe('CashPageComponent', () => {
     expect(reversalRow?.textContent).not.toContain('#');
   });
 });
-

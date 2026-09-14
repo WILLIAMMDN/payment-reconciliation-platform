@@ -91,6 +91,7 @@ describe('BusinessContextService', () => {
 
     const mockShift = {
       reset: vi.fn(),
+      initShiftForBusiness: vi.fn().mockReturnValue(of(null)),
       loadCurrentShift: vi.fn().mockReturnValue(of(null)),
     };
     const mockStore = {
@@ -403,6 +404,7 @@ describe('BusinessContextService', () => {
       expect(req.request.headers.get('X-Business-Id')).toBe('biz-2');
       req.flush(sampleWorkerResponse);
 
+      expect(shiftContext.initShiftForBusiness).toHaveBeenCalledWith('biz-2', false);
       expect(service.bootstrapStatus()).toBe('ready');
       expect(service.activeBusinessId()).toBe('biz-2');
       expect(service.role()).toBe('WORKER');
@@ -637,6 +639,7 @@ describe('BusinessContextService', () => {
       const req = httpMock.expectOne('/api/v1/businesses/current');
       req.flush(sampleWorkerResponse);
 
+      expect(shiftContext.initShiftForBusiness).toHaveBeenCalledWith('biz-2', false);
       // Frontline permissions granted to worker in payload
       expect(service.hasPermission('create_sale')).toBe(true);
       expect(service.hasPermission('open_shift')).toBe(true);
@@ -655,6 +658,7 @@ describe('BusinessContextService', () => {
       const req = httpMock.expectOne('/api/v1/businesses/current');
       req.flush(sampleOwnerResponse);
 
+      expect(shiftContext.initShiftForBusiness).toHaveBeenCalledWith('biz-1', true);
       expect(service.hasPermission('view_financial_audit')).toBe(true);
       expect(service.hasPermission('reverse_cash_movement')).toBe(true);
       expect(service.hasPermission('create_branch')).toBe(true);

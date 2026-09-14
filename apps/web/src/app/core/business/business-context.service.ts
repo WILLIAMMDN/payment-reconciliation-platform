@@ -2,12 +2,14 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import {
   Observable,
+  Subject,
   catchError,
   finalize,
   map,
   of,
   shareReplay,
   switchMap,
+  takeUntil,
   tap,
   throwError,
 } from 'rxjs';
@@ -41,6 +43,7 @@ export class BusinessContextService {
   private readonly reconciliationStore = inject(ReconciliationStore);
 
   private inFlightBootstrap$: Observable<CurrentBusiness | null> | null = null;
+  private readonly businessSelectionInvalidated$ = new Subject<void>();
 
   // Delegated reactive state signals and streams
   readonly bootstrapStatus = this.state.bootstrapStatus;
@@ -178,6 +181,8 @@ export class BusinessContextService {
     this.state.setBootstrapStatus('loading');
     this.state.setErrorMessage(null);
 
+    this.businessSelectionInvalidated$.next();
+
     // INVARIANT: Reset tenant-scoped state to avoid data leakage
     this.sessionStore.clearTenantData();
     this.shiftContext.reset();
@@ -186,8 +191,17 @@ export class BusinessContextService {
     this.state.setActiveBusinessId(businessId);
 
     return this.getCurrentBusiness(businessId).pipe(
-      tap((current) => {
+      switchMap((current) => {
         this.state.setActiveBusiness(current);
+        const canProvision =
+          current.permissions.includes('create_branch') &&
+          current.permissions.includes('create_register');
+
+        return this.shiftContext
+          .initShiftForBusiness(current.id, canProvision)
+          .pipe(map(() => current));
+      }),
+      tap(() => {
         this.state.setBootstrapStatus('ready');
       }),
       catchError((err: unknown) => {
@@ -205,7 +219,8 @@ export class BusinessContextService {
         }
 
         return throwError(() => err);
-      })
+      }),
+      takeUntil(this.businessSelectionInvalidated$)
     );
   }
 

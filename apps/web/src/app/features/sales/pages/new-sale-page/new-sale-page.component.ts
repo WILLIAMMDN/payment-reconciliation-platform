@@ -190,7 +190,10 @@ export class NewSalePageComponent {
   );
 
   constructor() {
-    this.shiftContext.initShiftForBusiness(this.canProvision()).subscribe();
+    const businessId = this.businessContext.activeBusinessId();
+    if (businessId) {
+      this.shiftContext.initShiftForBusiness(businessId, this.canProvision()).subscribe();
+    }
   }
 
   setQuickAmount(amount: number): void {
