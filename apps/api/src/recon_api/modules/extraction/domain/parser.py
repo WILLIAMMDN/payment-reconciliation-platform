@@ -23,7 +23,7 @@ _METHOD_PATTERNS = (
 )
 _AMOUNT_PATTERN = re.compile(
     r"(?:(?:s\s*/|pen|importe|monto)\s*[:\-]?\s*)"
-    r"(?P<whole>[0-9]{1,9})[.,](?P<fraction>[0-9]{2})(?![0-9])",
+    r"(?P<whole>[0-9]{1,9})(?:[.,](?P<fraction>[0-9]{2}))?(?![0-9])",
     re.IGNORECASE,
 )
 _OPERATION_PATTERN = re.compile(
@@ -38,6 +38,18 @@ _RECIPIENT_PATTERN = re.compile(
 _DATE_TIME_PATTERN = re.compile(
     r"\b(?P<day>0[1-9]|[12][0-9]|3[01])/(?P<month>0[1-9]|1[0-2])/"
     r"(?P<year>20[0-9]{2})\s+(?P<hour>[01][0-9]|2[0-3]):(?P<minute>[0-5][0-9])\b"
+)
+_TEXT_MONTHS = {
+    "ene": 1, "feb": 2, "mar": 3, "abr": 4, "may": 5, "jun": 6,
+    "jul": 7, "ago": 8, "sep": 9, "sept": 9, "oct": 10, "nov": 11, "dic": 12,
+}
+_TEXT_DATE_TIME_PATTERN = re.compile(
+    r"\b(?P<day>0?[1-9]|[12][0-9]|3[01])\s+"
+    r"(?P<month_name>ene|feb|mar|abr|may|jun|jul|ago|sep|sept|oct|nov|dic)\.?\s+"
+    r"(?P<year>20[0-9]{2})\s*(?:\|\s*)?"
+    r"(?P<hour>0?[1-9]|1[0-2]):(?P<minute>[0-5][0-9])\s*"
+    r"(?P<ampm>[ap])\.?\s*m\.?\b",
+    re.IGNORECASE,
 )
 
 
@@ -103,8 +115,9 @@ def normalize_receipt(document: OcrDocument) -> NormalizedExtraction:
             amount_match = _AMOUNT_PATTERN.search(folded)
             if amount_match:
                 amount_confidence = _confidence(tokens, amount_match.group(0))
+                fraction = amount_match.group("fraction") or "00"
                 fields["amount"] = NormalizedField(
-                    value=f"{amount_match.group('whole')}.{amount_match.group('fraction')}",
+                    value=f"{amount_match.group('whole')}.{fraction}",
                     confidence=amount_confidence,
                 )
                 fields["currency"] = NormalizedField(
@@ -134,21 +147,34 @@ def normalize_receipt(document: OcrDocument) -> NormalizedExtraction:
 
         if fields["occurred_at"] is None:
             date_match = _DATE_TIME_PATTERN.search(folded)
-            if date_match:
+            text_date_match = None if date_match else _TEXT_DATE_TIME_PATTERN.search(folded)
+            active_date_match = date_match or text_date_match
+            if active_date_match:
                 try:
+                    if date_match:
+                        month = int(active_date_match.group("month"))
+                        hour = int(active_date_match.group("hour"))
+                    else:
+                        month = _TEXT_MONTHS[active_date_match.group("month_name").lower()]
+                        hour = int(active_date_match.group("hour"))
+                        ampm = active_date_match.group("ampm").lower()
+                        if ampm == "p" and hour != 12:
+                            hour += 12
+                        elif ampm == "a" and hour == 12:
+                            hour = 0
                     value = datetime(
-                        int(date_match.group("year")),
-                        int(date_match.group("month")),
-                        int(date_match.group("day")),
-                        int(date_match.group("hour")),
-                        int(date_match.group("minute")),
+                        int(active_date_match.group("year")),
+                        month,
+                        int(active_date_match.group("day")),
+                        hour,
+                        int(active_date_match.group("minute")),
                     ).isoformat()
-                except ValueError:
+                except (KeyError, ValueError):
                     pass
                 else:
                     fields["occurred_at"] = NormalizedField(
                         value=value,
-                        confidence=_confidence(tokens, date_match.group(0)),
+                        confidence=_confidence(tokens, active_date_match.group(0)),
                     )
 
     confidences = [field.confidence for field in fields.values() if field is not None]

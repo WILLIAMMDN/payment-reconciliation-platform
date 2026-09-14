@@ -33,6 +33,7 @@ import {
 } from '../../domain/ocr-presentation';
 import { isReviewEligible } from '../../domain/evidence-review';
 import { LocalOcrStatusComponent } from '../local-ocr-status/local-ocr-status.component';
+import { LocalOcrStateService } from '../../data-access/local-ocr-state.service';
 
 export type OcrCardState =
   | 'idle'
@@ -59,6 +60,7 @@ export class OcrResultCardComponent implements OnInit {
   private readonly businessContext = inject(BusinessContextService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly localOcrState = inject(LocalOcrStateService);
 
   @Input({ required: true }) paymentId!: string;
   @Input() initialEvidenceId?: string;
@@ -71,6 +73,8 @@ export class OcrResultCardComponent implements OnInit {
   readonly extraction = signal<EvidenceExtractionRead | null>(null);
   readonly safeErrorMessage = signal<string | null>(null);
   readonly isPollingActive = signal<boolean>(false);
+  readonly localSession = computed(() => this.localOcrState.getForPayment(this.paymentId));
+  readonly hasLocalSuggestion = computed(() => this.localSession()?.status === 'suggestion');
 
   private pollTimerId: ReturnType<typeof setTimeout> | null = null;
   private pollCount = 0;

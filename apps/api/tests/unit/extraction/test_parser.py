@@ -42,6 +42,24 @@ def test_normalizes_yape_amount_operation_and_local_timestamp() -> None:
     assert result.overall_confidence == 92
 
 
+def test_normalizes_real_yape_whole_amount_and_textual_timestamp() -> None:
+    result = normalize_receipt(
+        _document(
+            "Yape",
+            "S/ 25",
+            "05 abr. 2024 | 11:31 p. m.",
+            "Nro. de operacion 26101992",
+            confidence=93,
+        )
+    )
+
+    fields = result.fields_as_json()
+    assert fields["amount"] == {"value": "25.00", "confidence": 93}
+    assert fields["currency"] == {"value": "PEN", "confidence": 93}
+    assert fields["operation_code"] == {"value": "26101992", "confidence": 93}
+    assert fields["occurred_at"] == {"value": "2024-04-05T23:31:00", "confidence": 93}
+
+
 def test_does_not_invent_financial_fields_from_unlabelled_noise() -> None:
     result = normalize_receipt(_document("ticket 123456789", "50.00", "gracias"))
 

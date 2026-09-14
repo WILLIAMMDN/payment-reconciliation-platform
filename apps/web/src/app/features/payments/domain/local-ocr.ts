@@ -99,6 +99,15 @@ interface AmountCandidate {
 
 function normalizeExactAmount(raw: string): string | null {
   const compact = raw.replace(/\s/g, '');
+
+  // Wallet receipts such as Yape commonly render whole-sol amounts as `S/ 25`
+  // instead of `S/ 25.00`. An explicit currency marker makes this safe to
+  // normalize without guessing from arbitrary numbers elsewhere in the image.
+  if (/^\d{1,12}$/.test(compact)) return `${compact}.00`;
+  if (/^\d{1,3}(?:[.,]\d{3})+$/.test(compact)) {
+    return `${compact.replace(/[.,]/g, '')}.00`;
+  }
+
   const lastComma = compact.lastIndexOf(',');
   const lastDot = compact.lastIndexOf('.');
   const separatorIndex = Math.max(lastComma, lastDot);
@@ -113,7 +122,7 @@ function normalizeExactAmount(raw: string): string | null {
 function extractAmount(text: string): AmountCandidate | null {
   const lines = text.split(/\r?\n/);
   const candidates: AmountCandidate[] = [];
-  const moneyPattern = /(?:\bS\s*\/\s*\.?|\bPEN\b|\bsoles?\b|US\$|\bUSD\b|\$)\s*:?[ \t]*([0-9][0-9., ]*[.,][0-9]{2})/gi;
+  const moneyPattern = /(?:\bS\s*\/\s*\.?|\bPEN\b|\bsoles?\b|US\$|\bUSD\b|\$)\s*:?[ \t]*((?:(?:[0-9]{1,3}(?:[., ][0-9]{3})+)|[0-9]{1,12})(?:[.,][0-9]{2})?)/gi;
 
   for (const line of lines) {
     const normalizedLine = searchable(line);

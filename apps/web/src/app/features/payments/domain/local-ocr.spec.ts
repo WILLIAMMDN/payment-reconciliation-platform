@@ -21,6 +21,23 @@ describe('local evidence OCR parser', () => {
     expect(result.hasCriticalGaps).toBe(false);
   });
 
+  it('normalizes whole-sol Yape amounts shown without decimal cents', () => {
+    const result = parseLocalOcrText(`
+      Yape
+      ¡Te yapearon!
+      S/ 25
+      Amanda Rod*
+      05 abr. 2024 | 11:31 p. m.
+      Nro. de operación 26101992
+    `);
+
+    expect(result.payment_method?.value).toBe('YAPE');
+    expect(result.amount?.value).toBe('25.00');
+    expect(result.currency?.value).toBe('PEN');
+    expect(result.operation_code?.value).toBe('26101992');
+    expect(result.occurred_at?.value).toBe('2024-04-05T23:31:00-05:00');
+  });
+
   it('classifies Plin and supports comma decimal formatting', () => {
     const result = parseLocalOcrText(`
       PLIN

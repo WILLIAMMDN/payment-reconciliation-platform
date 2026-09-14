@@ -68,17 +68,28 @@
   @if (cardState() === 'uploaded') {
     <div class="ocr-state-box state-uploaded" role="status" aria-live="polite">
       <div class="state-icon-col">
-        <span nz-icon nzType="file-text" class="box-icon" aria-hidden="true"></span>
+        <span nz-icon [nzType]="hasLocalSuggestion() ? 'check' : 'file-text'" class="box-icon" aria-hidden="true"></span>
       </div>
       <div class="state-body-col">
-        <h4 class="state-title">Comprobante recibido</h4>
-        <p class="state-desc">
-          El comprobante fue guardado en el servidor y está a la espera de procesamiento por el motor OCR.
-        </p>
-        <div class="polling-indicator">
-          <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
-          <span>Esperando turno de procesamiento...</span>
-        </div>
+        @if (hasLocalSuggestion()) {
+          <h4 class="state-title">Validación del servidor en segundo plano</h4>
+          <p class="state-desc">
+            La lectura local ya está disponible. Puedes continuar; el servidor la contrasta sin bloquear esta venta.
+          </p>
+          <div class="polling-indicator">
+            <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
+            <span>Verificando en segundo plano...</span>
+          </div>
+        } @else {
+          <h4 class="state-title">Comprobante recibido</h4>
+          <p class="state-desc">
+            El comprobante fue guardado en el servidor y está a la espera de procesamiento por el motor OCR.
+          </p>
+          <div class="polling-indicator">
+            <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
+            <span>Esperando turno de procesamiento...</span>
+          </div>
+        }
       </div>
     </div>
   }
@@ -90,14 +101,25 @@
         <span nz-icon nzType="sync" [nzSpin]="true" class="box-icon text-primary" aria-hidden="true"></span>
       </div>
       <div class="state-body-col">
-        <h4 class="state-title">Analizando comprobante...</h4>
-        <p class="state-desc">
-          Extrayendo texto, montos y códigos de operación de la imagen del comprobante.
-        </p>
-        <div class="polling-indicator">
-          <span class="pulse-dot" aria-hidden="true"></span>
-          <span>Lectura óptica en curso...</span>
-        </div>
+        @if (hasLocalSuggestion()) {
+          <h4 class="state-title">Confirmación en segundo plano</h4>
+          <p class="state-desc">
+            Qadra ya mostró la lectura local. El servidor está verificando la evidencia de forma independiente por seguridad.
+          </p>
+          <div class="polling-indicator">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span>No necesitas esperar para continuar.</span>
+          </div>
+        } @else {
+          <h4 class="state-title">Analizando comprobante...</h4>
+          <p class="state-desc">
+            Extrayendo texto, montos y códigos de operación de la imagen del comprobante.
+          </p>
+          <div class="polling-indicator">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            <span>Lectura óptica en curso...</span>
+          </div>
+        }
       </div>
     </div>
   }
