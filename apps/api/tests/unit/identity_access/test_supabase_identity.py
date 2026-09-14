@@ -73,11 +73,14 @@ def test_supabase_identity_accepts_valid_asymmetric_access_token() -> None:
     private_key = generate_private_key(SECP256R1())
     user_id = uuid4()
 
+    claims = _claims(user_id)
+    claims["email"] = " Person@Example.COM "
     current_user = asyncio.run(
-        _provider(private_key.public_key()).authenticate(_token(private_key, _claims(user_id)))
+        _provider(private_key.public_key()).authenticate(_token(private_key, claims))
     )
 
     assert current_user.id == user_id
+    assert current_user.email == "person@example.com"
 
 
 @pytest.mark.parametrize(

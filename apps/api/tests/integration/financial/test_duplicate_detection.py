@@ -662,10 +662,5 @@ async def test_two_concurrent_detectors_create_one_pair(database: Database) -> N
         await verification_session.execute(
             delete(BranchRecord).where(BranchRecord.business_id == business_id)
         )
-        await verification_session.execute(
-            delete(MembershipRecord).where(MembershipRecord.business_id == business_id)
-        )
-        await verification_session.execute(
-            delete(BusinessRecord).where(BusinessRecord.id == business_id)
-        )
-        await verification_session.execute(delete(UserRecord).where(UserRecord.id == env.user.id))
+        # TEAM-API-001 makes memberships non-deletable audit history. Keep the
+        # membership and its business/user anchors after cleaning financial rows.

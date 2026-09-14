@@ -10,7 +10,11 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from recon_api.core.config.settings import get_settings
 from recon_api.core.database.base import Base
 from recon_api.modules.branches.infrastructure.models import BranchRecord
-from recon_api.modules.businesses.infrastructure.models import BusinessRecord, MembershipRecord
+from recon_api.modules.businesses.infrastructure.models import (
+    BusinessInvitationRecord,
+    BusinessRecord,
+    MembershipRecord,
+)
 from recon_api.modules.cash_movements.infrastructure.models import CashMovementRecord
 from recon_api.modules.closing.infrastructure.models import CashCloseRecord
 from recon_api.modules.extraction.infrastructure.models import PaymentEvidenceExtractionRecord
@@ -42,6 +46,7 @@ target_metadata = Base.metadata
 _MAPPED_MODELS = (
     BusinessRecord,
     MembershipRecord,
+    BusinessInvitationRecord,
     UserRecord,
     BranchRecord,
     RegisterRecord,

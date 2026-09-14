@@ -21,5 +21,8 @@ class AuthenticateUser:
     async def execute(self, *, credential: str | None) -> CurrentUser:
         """Return a verified user after idempotently provisioning its local anchor."""
         current_user = await self._identity_provider.authenticate(credential)
-        await self._user_anchors.ensure_exists(user_id=current_user.id)
+        await self._user_anchors.ensure_exists(
+            user_id=current_user.id,
+            email=current_user.email,
+        )
         return current_user

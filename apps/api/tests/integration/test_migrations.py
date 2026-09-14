@@ -15,7 +15,7 @@ from sqlalchemy.pool import NullPool
 pytestmark = pytest.mark.integration
 
 _API_ROOT = Path(__file__).parents[2]
-_HEAD_REVISION = "0012_reconciliation_anomalies"
+_HEAD_REVISION = "0013_team_membership_lifecycle"
 
 
 async def _create_database(database_url: str, database_name: str) -> None:
@@ -118,6 +118,7 @@ def test_migration_chain_step_by_step(
         "0010_business_operating_mode",
         "0011_payment_duplicate_candidates",
         "0012_reconciliation_anomalies",
+        "0013_team_membership_lifecycle",
     ]
 
     asyncio.run(_create_database(integration_database_url, database_name))
@@ -128,6 +129,68 @@ def test_migration_chain_step_by_step(
 
         command.upgrade(config, "head")
         assert asyncio.run(_current_revision(rendered_migration_url)) == _HEAD_REVISION
+    finally:
+        asyncio.run(_drop_database(integration_database_url, database_name))
+
+
+def test_team_migration_backfills_existing_memberships_active(
+    integration_database_url: str,
+) -> None:
+    database_name = f"recon_team_backfill_test_{uuid4().hex}"
+    migration_url = make_url(integration_database_url).set(database=database_name)
+    rendered_migration_url = migration_url.render_as_string(hide_password=False)
+    config = Config(str(_API_ROOT / "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", rendered_migration_url.replace("%", "%%"))
+    user_id = uuid4()
+    business_id = uuid4()
+    membership_id = uuid4()
+
+    async def _insert_pre_team_membership() -> None:
+        engine = create_async_engine(rendered_migration_url, poolclass=NullPool)
+        try:
+            async with engine.begin() as connection:
+                await connection.execute(
+                    text("INSERT INTO users (id) VALUES (:user_id)"), {"user_id": user_id}
+                )
+                await connection.execute(
+                    text(
+                        "INSERT INTO businesses (id, name, operating_mode) "
+                        "VALUES (:business_id, 'Legacy Team', 'TEAM')"
+                    ),
+                    {"business_id": business_id},
+                )
+                await connection.execute(
+                    text(
+                        "INSERT INTO memberships (id, business_id, user_id, role) "
+                        "VALUES (:membership_id, :business_id, :user_id, 'OWNER')"
+                    ),
+                    {
+                        "membership_id": membership_id,
+                        "business_id": business_id,
+                        "user_id": user_id,
+                    },
+                )
+        finally:
+            await engine.dispose()
+
+    async def _membership_status() -> str | None:
+        engine = create_async_engine(rendered_migration_url, poolclass=NullPool)
+        try:
+            async with engine.connect() as connection:
+                result = await connection.scalar(
+                    text("SELECT status FROM memberships WHERE id = :membership_id"),
+                    {"membership_id": membership_id},
+                )
+                return str(result) if result is not None else None
+        finally:
+            await engine.dispose()
+
+    asyncio.run(_create_database(integration_database_url, database_name))
+    try:
+        command.upgrade(config, "0012_reconciliation_anomalies")
+        asyncio.run(_insert_pre_team_membership())
+        command.upgrade(config, "0013_team_membership_lifecycle")
+        assert asyncio.run(_membership_status()) == "ACTIVE"
     finally:
         asyncio.run(_drop_database(integration_database_url, database_name))
 

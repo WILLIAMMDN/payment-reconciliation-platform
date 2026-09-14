@@ -23,9 +23,11 @@ The API accepts a token only when all of these checks pass:
 - `exp` is present and has not elapsed; and
 - `sub` is present and is a UUID.
 
-The verified `sub` becomes `CurrentUser.id`. The API then inserts the minimal local `users`
-record with `ON CONFLICT DO NOTHING`. This provisioning is retry-safe and does not grant a
-membership, business role, permission, or financial authority.
+The verified `sub` becomes `CurrentUser.id`. When present, the verified `email` claim is
+normalized and becomes `CurrentUser.email`. The API then upserts the minimal local `users`
+anchor and its normalized email. This provisioning is retry-safe and does not grant a
+membership, business role, permission, or financial authority. Invitation acceptance requires
+this authenticated email and an exact normalized match with the invitation recipient.
 
 ## Failure contract
 
@@ -48,9 +50,10 @@ The response never reveals token contents or the failing cryptographic/claim che
 
 ## Development and test
 
-`development` and `test` continue to use `X-Development-User-Id: <uuid>`. The header is hidden
-from OpenAPI and rejected by composition in `staging` and `production`; those environments
-require `SUPABASE_PROJECT_URL` and Bearer authentication.
+`development` and `test` continue to use `X-Development-User-Id: <uuid>`. Invitation acceptance
+also uses `X-Development-User-Email` in those environments to emulate the provider-owned email
+claim. Both headers are hidden from OpenAPI and rejected by composition in `staging` and
+`production`; those environments require `SUPABASE_PROJECT_URL` and Bearer authentication.
 
 ## Configuration
 

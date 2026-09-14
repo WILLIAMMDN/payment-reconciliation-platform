@@ -58,6 +58,7 @@ async def test_valid_supabase_identity_anchors_user_before_business_bootstrap(
             "iat": now,
             "iss": _ISSUER,
             "sub": str(user_id),
+            "email": " Authenticated.User@Example.COM ",
         },
         private_key,
         algorithm="ES256",
@@ -114,6 +115,9 @@ async def test_valid_supabase_identity_anchors_user_before_business_bootstrap(
         membership = await session.scalar(
             select(MembershipRecord).where(MembershipRecord.user_id == user_id)
         )
+        user = await session.get(UserRecord, user_id)
     assert anchor_count == 1
     assert membership is not None
     assert membership.role is BusinessRole.OWNER
+    assert user is not None
+    assert user.email == "authenticated.user@example.com"

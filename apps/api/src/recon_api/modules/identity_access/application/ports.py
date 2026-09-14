@@ -27,6 +27,6 @@ class IdentityProvider(Protocol):
 class UserAnchorRepository(Protocol):
     """Persistence boundary for the minimal local user record."""
 
-    async def ensure_exists(self, *, user_id: UUID) -> None:
+    async def ensure_exists(self, *, user_id: UUID, email: str | None = None) -> None:
         """Idempotently create the local user anchor."""
         ...

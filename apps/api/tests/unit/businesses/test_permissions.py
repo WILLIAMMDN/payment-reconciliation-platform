@@ -19,10 +19,11 @@ def test_owner_has_all_operational_and_financial_permissions() -> None:
         assert AuthorizationPolicy.has_permission(BusinessRole.OWNER, perm) is True
 
 
-def test_admin_has_all_operational_and_financial_permissions() -> None:
+def test_admin_has_operational_and_financial_permissions_but_cannot_manage_members() -> None:
     for perm in Permission:
-        assert has_permission(BusinessRole.ADMIN, perm) is True
-        assert AuthorizationPolicy.has_permission(BusinessRole.ADMIN, perm) is True
+        expected = perm is not Permission.MANAGE_MEMBERS
+        assert has_permission(BusinessRole.ADMIN, perm) is expected
+        assert AuthorizationPolicy.has_permission(BusinessRole.ADMIN, perm) is expected
 
 
 @pytest.mark.parametrize(
@@ -55,6 +56,7 @@ def test_worker_allowed_permissions(permission: Permission) -> None:
         Permission.CREATE_REGISTER,
         Permission.REVERSE_CASH_MOVEMENT,
         Permission.VIEW_FINANCIAL_AUDIT,
+        Permission.MANAGE_MEMBERS,
     ],
 )
 def test_worker_denied_permissions(permission: Permission) -> None:

@@ -1,7 +1,8 @@
 # Canonical Permission Matrix & Access Control Specification
 
 Status: Frozen by **AUTHZ-001**, extended by **VS02-004** for human evidence review,
-and corrected by **FLOW-STABILIZATION-001-API** for operational Sale and Payment reads.
+corrected by **FLOW-STABILIZATION-001-API** for operational Sale and Payment reads,
+and extended by **TEAM-API-001** for team governance.
 
 This document defines the formal authorization policy, role definitions, permission matrix, operational enforcement, and denial semantics for the platform.
 
@@ -26,6 +27,7 @@ The platform models multi-tenant authorization through explicit business members
 3. **Multi-Tenant Business Isolation**: Authorization is strictly evaluated within the active validated `BusinessContext`. Privileges in Business A never grant access to Business B.
 4. **Autonomous Solo Operator (*"Trabajo solo"*)**: An `OWNER` can execute every operational and financial capability directly. The platform never requires an artificial `WORKER` account to run daily sales or shifts.
 5. **Team Delegation (*"Tengo equipo"*)**: In multi-user stores, `WORKER` users independently open shifts, record sales, take cash payments, record authorized operational movements, and close their own shifts without administrative bottlenecking.
+6. **Identity and Membership Lifecycle**: One authentication account represents one person. Memberships are never physically deleted; `INACTIVE` memberships cannot establish `BusinessContext`. Invitations grant only `ADMIN` or `WORKER`, persist only a one-way token hash, and require a normalized authenticated-email match for acceptance.
 
 ---
 
@@ -47,6 +49,7 @@ Allowed values:
 | `view_shift` | `ALLOW` | `ALLOW` | `ALLOW` | All roles need visibility into shift state (e.g., active shift on register) to operate and supervise. |
 | `view_sale` | `ALLOW` | `ALLOW` | `ALLOW` | Sale history and Sale detail are operational views required by daily cashier work. They expose immutable Sale facts, not financial audit snapshots. |
 | `view_payment` | `ALLOW` | `ALLOW` | `ALLOW` | Payment history, Payment detail, allocation, evidence status, extraction, and duplicate-candidate reads are operational views. They do not expose audit before/after snapshots. |
+| `manage_members` | `ALLOW` | `DENY` | `DENY` | Invitations, member listing, role changes, and membership activation are ownership governance. OWNER memberships are immutable and cannot be deactivated. |
 | **Financial Actions (Enforced in FIN-001 / FIN-002 / VS02)** | | | | |
 | `create_sale` | `ALLOW` | `ALLOW` | `ALLOW` | Recording commercial sales obligations is a core cashier activity, also executable by owners/admins. |
 | `create_cash_payment` | `ALLOW` | `ALLOW` | `ALLOW` | Receiving physical cash and recording payment tender is performed at the point of sale. |

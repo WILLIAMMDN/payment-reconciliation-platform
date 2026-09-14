@@ -12,7 +12,11 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recon_api.core.database.boundary import Database
-from recon_api.modules.businesses.domain.enums import BusinessOperatingMode, BusinessRole
+from recon_api.modules.businesses.domain.enums import (
+    BusinessOperatingMode,
+    BusinessRole,
+    MembershipStatus,
+)
 from recon_api.modules.businesses.infrastructure.models import BusinessRecord, MembershipRecord
 from recon_api.modules.financial_controls.application.service import complete_command
 from recon_api.modules.financial_controls.domain.errors import (
@@ -144,6 +148,7 @@ class CreateBusiness:
             business_id=business.id,
             user_id=command.actor_user_id,
             role=BusinessRole.OWNER,
+            status=MembershipStatus.ACTIVE,
         )
         session.add(membership)
 

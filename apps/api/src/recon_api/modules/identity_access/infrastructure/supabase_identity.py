@@ -9,7 +9,7 @@ from jwt import PyJWKClient
 from jwt.exceptions import PyJWKClientError, PyJWTError
 
 from recon_api.modules.identity_access.application.ports import IdentityCredentialSource
-from recon_api.modules.identity_access.domain.entities import CurrentUser
+from recon_api.modules.identity_access.domain.entities import CurrentUser, normalize_email
 from recon_api.modules.identity_access.domain.errors import AuthenticationRequiredError
 
 _ALLOWED_ASYMMETRIC_ALGORITHMS = ("ES256", "RS256")
@@ -98,4 +98,6 @@ class SupabaseIdentityProvider:
             raise AuthenticationRequiredError(
                 message="The Supabase access token subject is not a UUID."
             ) from exc
-        return CurrentUser(id=user_id)
+        email_claim = claims.get("email")
+        email = normalize_email(email_claim) if isinstance(email_claim, str) else None
+        return CurrentUser(id=user_id, email=email or None)

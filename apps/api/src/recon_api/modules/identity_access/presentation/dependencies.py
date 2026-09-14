@@ -13,7 +13,7 @@ from recon_api.modules.identity_access.application.ports import (
     IdentityProvider,
     UserAnchorRepository,
 )
-from recon_api.modules.identity_access.domain.entities import CurrentUser
+from recon_api.modules.identity_access.domain.entities import CurrentUser, normalize_email
 from recon_api.modules.identity_access.infrastructure.repositories import (
     SqlAlchemyUserAnchorRepository,
 )
@@ -45,6 +45,10 @@ async def get_current_user(
         str | None,
         Header(alias="X-Development-User-Id", include_in_schema=False),
     ] = None,
+    development_user_email: Annotated[
+        str | None,
+        Header(alias="X-Development-User-Email", include_in_schema=False),
+    ] = None,
 ) -> CurrentUser:
     """Authenticate the request through the replaceable identity boundary."""
     if identity_provider.credential_source is IdentityCredentialSource.AUTHORIZATION_HEADER:
@@ -52,4 +56,8 @@ async def get_current_user(
         return await AuthenticateUser(identity_provider, user_anchors).execute(
             credential=credential
         )
-    return await identity_provider.authenticate(development_user_id)
+    current_user = await identity_provider.authenticate(development_user_id)
+    if development_user_email is None:
+        return current_user
+    normalized_email = normalize_email(development_user_email)
+    return CurrentUser(id=current_user.id, email=normalized_email or None)

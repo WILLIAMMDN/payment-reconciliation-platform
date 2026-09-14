@@ -11,6 +11,22 @@ class BusinessRole(StrEnum):
     WORKER = "WORKER"
 
 
+class MembershipStatus(StrEnum):
+    """Whether a membership may currently authorize business requests."""
+
+    ACTIVE = "ACTIVE"
+    INACTIVE = "INACTIVE"
+
+
+class InvitationStatus(StrEnum):
+    """Lifecycle states for a one-time business invitation."""
+
+    PENDING = "PENDING"
+    ACCEPTED = "ACCEPTED"
+    REVOKED = "REVOKED"
+    EXPIRED = "EXPIRED"
+
+
 class BusinessOperatingMode(StrEnum):
     """Product operating context, intentionally separate from authorization roles."""
 

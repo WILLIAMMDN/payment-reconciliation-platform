@@ -18,6 +18,7 @@ class Permission(StrEnum):
     VIEW_SHIFT = "view_shift"
     VIEW_SALE = "view_sale"
     VIEW_PAYMENT = "view_payment"
+    MANAGE_MEMBERS = "manage_members"
 
     # Financial permissions (enforced in FIN-001 / FIN-002 / VS02)
     CREATE_SALE = "create_sale"
@@ -53,6 +54,7 @@ ROLE_PERMISSIONS: Final[dict[BusinessRole, frozenset[Permission]]] = {
             Permission.VIEW_SHIFT,
             Permission.VIEW_SALE,
             Permission.VIEW_PAYMENT,
+            Permission.MANAGE_MEMBERS,
             Permission.CREATE_SALE,
             Permission.CREATE_CASH_PAYMENT,
             Permission.CREATE_DIGITAL_PAYMENT,

@@ -127,6 +127,240 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/team/invitations:
+    post:
+      tags:
+      - team
+      summary: Create a business invitation
+      operationId: create_invitation_api_v1_team_invitations_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationCreateRequest'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationCreateResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - team
+      summary: List business invitations
+      operationId: list_invitations_api_v1_team_invitations_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvitationResponse'
+                title: Response List Invitations Api V1 Team Invitations Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/team/invitations/{invitation_id}/revoke:
+    post:
+      tags:
+      - team
+      summary: Revoke a pending business invitation
+      operationId: revoke_invitation_api_v1_team_invitations__invitation_id__revoke_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: invitation_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Invitation Id
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/team/members:
+    get:
+      tags:
+      - team
+      summary: List business members
+      operationId: list_members_api_v1_team_members_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MemberResponse'
+                title: Response List Members Api V1 Team Members Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/team/members/{membership_id}:
+    patch:
+      tags:
+      - team
+      summary: Change a non-OWNER member role or status
+      operationId: change_member_api_v1_team_members__membership_id__patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: membership_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Membership Id
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberChangeRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/invitations/{token}:
+    get:
+      tags:
+      - invitations
+      summary: Preview an invitation using its bearer token
+      operationId: preview_invitation_api_v1_invitations__token__get
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 32
+          maxLength: 256
+          title: Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationPreviewResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/invitations/{token}/accept:
+    post:
+      tags:
+      - invitations
+      summary: Accept an invitation as the authenticated matching email
+      operationId: accept_invitation_api_v1_invitations__token__accept_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 32
+          maxLength: 256
+          title: Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/branches:
     post:
       tags:
@@ -2450,6 +2684,249 @@ components:
       type: object
       title: HealthResponse
       description: Liveness response.
+    InvitationCreateRequest:
+      properties:
+        email:
+          type: string
+          maxLength: 320
+          minLength: 3
+          title: Email
+        role:
+          $ref: '#/components/schemas/BusinessRole'
+      additionalProperties: false
+      type: object
+      required:
+      - email
+      - role
+      title: InvitationCreateRequest
+    InvitationCreateResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        business_id:
+          type: string
+          format: uuid
+          title: Business Id
+        email:
+          type: string
+          title: Email
+        role:
+          $ref: '#/components/schemas/BusinessRole'
+        status:
+          $ref: '#/components/schemas/InvitationStatus'
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+        accepted_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Accepted At
+        revoked_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Revoked At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        token:
+          type: string
+          minLength: 32
+          title: Token
+          description: One-time bearer token returned only when the invitation is
+            created.
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - business_id
+      - email
+      - role
+      - status
+      - expires_at
+      - accepted_at
+      - revoked_at
+      - created_at
+      - updated_at
+      - token
+      title: InvitationCreateResponse
+    InvitationPreviewResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        business_id:
+          type: string
+          format: uuid
+          title: Business Id
+        business_name:
+          type: string
+          title: Business Name
+        role:
+          $ref: '#/components/schemas/BusinessRole'
+        status:
+          $ref: '#/components/schemas/InvitationStatus'
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+        masked_email:
+          type: string
+          title: Masked Email
+          description: Recipient email with all but its first and last local-part
+            characters masked.
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - business_id
+      - business_name
+      - role
+      - status
+      - expires_at
+      - masked_email
+      title: InvitationPreviewResponse
+      description: Public, unauthenticated projection that never exposes the full
+        recipient email.
+    InvitationResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        business_id:
+          type: string
+          format: uuid
+          title: Business Id
+        email:
+          type: string
+          title: Email
+        role:
+          $ref: '#/components/schemas/BusinessRole'
+        status:
+          $ref: '#/components/schemas/InvitationStatus'
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+        accepted_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Accepted At
+        revoked_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Revoked At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - business_id
+      - email
+      - role
+      - status
+      - expires_at
+      - accepted_at
+      - revoked_at
+      - created_at
+      - updated_at
+      title: InvitationResponse
+    InvitationStatus:
+      type: string
+      enum:
+      - PENDING
+      - ACCEPTED
+      - REVOKED
+      - EXPIRED
+      title: InvitationStatus
+      description: Lifecycle states for a one-time business invitation.
+    MemberChangeRequest:
+      properties:
+        role:
+          anyOf:
+          - $ref: '#/components/schemas/BusinessRole'
+          - type: 'null'
+        status:
+          anyOf:
+          - $ref: '#/components/schemas/MembershipStatus'
+          - type: 'null'
+      additionalProperties: false
+      type: object
+      title: MemberChangeRequest
+    MemberResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        business_id:
+          type: string
+          format: uuid
+          title: Business Id
+        user_id:
+          type: string
+          format: uuid
+          title: User Id
+        email:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Email
+        role:
+          $ref: '#/components/schemas/BusinessRole'
+        status:
+          $ref: '#/components/schemas/MembershipStatus'
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - business_id
+      - user_id
+      - email
+      - role
+      - status
+      - created_at
+      - updated_at
+      title: MemberResponse
+    MembershipStatus:
+      type: string
+      enum:
+      - ACTIVE
+      - INACTIVE
+      title: MembershipStatus
+      description: Whether a membership may currently authorize business requests.
     NormalizedFieldsRead:
       properties:
         payment_method:
@@ -2738,6 +3215,7 @@ components:
       - view_shift
       - view_sale
       - view_payment
+      - manage_members
       - create_sale
       - create_cash_payment
       - create_digital_payment

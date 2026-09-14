@@ -4,7 +4,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from recon_api.modules.businesses.domain.enums import BusinessOperatingMode, BusinessRole
+from recon_api.modules.businesses.domain.enums import (
+    BusinessOperatingMode,
+    BusinessRole,
+    MembershipStatus,
+)
 from recon_api.modules.identity_access.domain.entities import CurrentUser
 
 
@@ -30,6 +34,8 @@ class Membership:
     user_id: UUID
     role: BusinessRole
     created_at: datetime
+    status: MembershipStatus = MembershipStatus.ACTIVE
+    updated_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)

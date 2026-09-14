@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from recon_api.modules.businesses.domain.entities import Business, BusinessContext, Membership
+from recon_api.modules.businesses.domain.enums import MembershipStatus
 from recon_api.modules.businesses.infrastructure.models import BusinessRecord, MembershipRecord
 from recon_api.modules.identity_access.domain.entities import CurrentUser
 
@@ -26,6 +27,7 @@ class SqlAlchemyBusinessContextRepository:
             .where(
                 BusinessRecord.id == business_id,
                 MembershipRecord.user_id == user_id,
+                MembershipRecord.status == MembershipStatus.ACTIVE,
             )
         )
         row = (await self._session.execute(statement)).one_or_none()
@@ -44,7 +46,10 @@ class SqlAlchemyBusinessContextRepository:
         statement = (
             select(BusinessRecord, MembershipRecord)
             .join(MembershipRecord, MembershipRecord.business_id == BusinessRecord.id)
-            .where(MembershipRecord.user_id == user_id)
+            .where(
+                MembershipRecord.user_id == user_id,
+                MembershipRecord.status == MembershipStatus.ACTIVE,
+            )
             .order_by(BusinessRecord.name, BusinessRecord.id)
         )
         rows = (await self._session.execute(statement)).all()
@@ -77,5 +82,7 @@ class SqlAlchemyBusinessContextRepository:
             business_id=record.business_id,
             user_id=record.user_id,
             role=record.role,
+            status=record.status,
             created_at=record.created_at,
+            updated_at=record.updated_at,
         )

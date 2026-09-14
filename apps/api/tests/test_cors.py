@@ -16,7 +16,9 @@ def test_cors_preflight_allowed_origin() -> None:
         headers={
             "Origin": "http://localhost:4200",
             "Access-Control-Request-Method": "GET",
-            "Access-Control-Request-Headers": "X-Business-Id,X-Development-User-Id",
+            "Access-Control-Request-Headers": (
+                "X-Business-Id,X-Development-User-Id,X-Development-User-Email"
+            ),
         },
     )
 
@@ -24,6 +26,10 @@ def test_cors_preflight_allowed_origin() -> None:
     assert response.headers.get("access-control-allow-origin") == "http://localhost:4200"
     assert response.headers.get("access-control-allow-credentials") == "true"
     assert "x-business-id" in response.headers.get("access-control-allow-headers", "").lower()
+    assert (
+        "x-development-user-email"
+        in response.headers.get("access-control-allow-headers", "").lower()
+    )
 
 
 def test_cors_disallows_unconfigured_origin() -> None:

@@ -48,7 +48,7 @@ class _StaticSigningKeys:
 class _RecordingUserAnchors:
     user_ids: set[UUID] = field(default_factory=set)
 
-    async def ensure_exists(self, *, user_id: UUID) -> None:
+    async def ensure_exists(self, *, user_id: UUID, email: str | None = None) -> None:
         self.user_ids.add(user_id)
 
 
