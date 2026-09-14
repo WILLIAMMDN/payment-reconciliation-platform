@@ -17,9 +17,12 @@ import {
   PaymentRead,
 } from './payments-http.models';
 import { PaymentsApiService } from './payments-api.service';
-import { SalesApiService } from '../../sales/data-access/sales-api.service';
-import { SaleRead } from '../../sales/data-access/sales-http.models';
 import { InMemorySessionStore } from '../../../core/session/in-memory-session.store';
+import {
+  OperationalFeedService,
+  OperationalFeedSnapshot,
+} from '../../../core/operations/operational-feed.service';
+import { ResidentRead, ResidentReadOptions } from '../../../core/cache/resident-resource';
 import { generateIdempotencyKey } from '../../../core/idempotency/idempotency';
 import { CashRepository } from '../../cash/data-access/cash.repository';
 
@@ -28,26 +31,58 @@ import { CashRepository } from '../../cash/data-access/cash.repository';
 })
 export class HttpPaymentsRepository extends PaymentsRepository {
   private readonly paymentsApi = inject(PaymentsApiService);
-  private readonly salesApi = inject(SalesApiService);
   private readonly store = inject(InMemorySessionStore);
   private readonly cashRepo = inject(CashRepository);
+  private readonly feed = inject(OperationalFeedService);
+
+  /** Feed version already projected into `store.payments`. */
+  private projectedVersion = -1;
 
   override getPayments(): Signal<readonly Payment[]> {
     return this.store.payments;
   }
 
+  override ensurePaymentsLoaded(
+    options: ResidentReadOptions = {}
+  ): ResidentRead<readonly Payment[]> {
+    const read = this.feed.read(options);
+
+    if (read.servedFromCache) {
+      // Resident snapshot is renderable right now.
+      this.project(this.feed.current());
+    }
+
+    return {
+      freshness: read.freshness,
+      servedFromCache: read.servedFromCache,
+      revalidating: read.revalidating,
+      settled: read.settled.then((snapshot) =>
+        snapshot === null ? null : this.project(snapshot)
+      ),
+    };
+  }
+
   override async loadPayments(): Promise<readonly Payment[]> {
-    const [paymentsList, salesList] = await Promise.all([
-      firstValueFrom(this.paymentsApi.listPayments()),
-      firstValueFrom(this.salesApi.listSales()).catch(() => [] as readonly SaleRead[]),
-    ]);
-    const salesMap = new Map<string, string>();
-    for (const s of salesList) {
-      if (s.id && s.sale_number) {
-        salesMap.set(s.id, s.sale_number);
+    return this.project(await this.feed.load());
+  }
+
+  /**
+   * Project a raw server snapshot into the resident `Payment` list.
+   * Re-projection is skipped when the snapshot has not changed.
+   */
+  private project(snapshot: OperationalFeedSnapshot): readonly Payment[] {
+    if (this.projectedVersion === snapshot.version) {
+      return this.store.payments();
+    }
+
+    const saleNumbersById = new Map<string, string>();
+    for (const sale of snapshot.sales) {
+      if (sale.id && sale.sale_number) {
+        saleNumbersById.set(sale.id, sale.sale_number);
       }
     }
-    const payments: Payment[] = paymentsList.map((read) => ({
+
+    const payments: Payment[] = snapshot.payments.map((read) => ({
       id: read.id,
       amount: read.amount,
       amountString: read.amount,
@@ -60,8 +95,12 @@ export class HttpPaymentsRepository extends PaymentsRepository {
       createdByUserId: read.created_by_user_id,
       duplicateStatus: read.duplicate_status,
       saleId: read.allocation?.sale_id,
-      saleNumber: read.allocation?.sale_id ? salesMap.get(read.allocation.sale_id) : undefined,
+      saleNumber: read.allocation?.sale_id
+        ? saleNumbersById.get(read.allocation.sale_id)
+        : undefined,
     }));
+
+    this.projectedVersion = snapshot.version;
     this.store.payments.set(payments);
     return payments;
   }
@@ -111,8 +150,10 @@ export class HttpPaymentsRepository extends PaymentsRepository {
       reference: method === 'CASH' ? 'Pago en efectivo registrado' : 'Pago digital registrado',
     };
 
-    // Prepend to local session list
+    // Prepend to the resident list so the payment shows immediately, and mark
+    // the shared feed stale so the next read revalidates against the server.
     this.store.payments.update((prev) => [payment, ...prev]);
+    this.feed.markStale();
 
     // Only cash impacts physical drawer position
     if (method === 'CASH') {

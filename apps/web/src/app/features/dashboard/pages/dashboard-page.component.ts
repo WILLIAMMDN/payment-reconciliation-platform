@@ -28,6 +28,7 @@ import {
   parseExactMoneyToBigInt,
 } from '../../../shared/domain/money';
 import { getApiErrorMessage } from '../../../core/errors/api-error-mapper';
+import { ResidentReadOptions } from '../../../core/cache/resident-resource';
 
 @Component({
   selector: 'app-dashboard-page',
@@ -62,8 +63,16 @@ export class DashboardPageComponent implements OnInit {
   readonly currentShift = this.shiftContext.currentShift;
   readonly noRegisterAssigned = this.shiftContext.noRegisterAssigned;
 
+  /** Full-page loading. Only ever true when there is nothing renderable yet. */
   readonly isLoading = signal<boolean>(false);
+  /** Silent background revalidation over already renderable data. */
+  readonly isRevalidating = signal<boolean>(false);
+  /** Blocking error: the cold load failed and there is nothing to show. */
   readonly errorMessage = signal<string | null>(null);
+  /** Non-blocking notice: resident data is shown but could not be refreshed. */
+  readonly staleNotice = signal<string | null>(null);
+
+  readonly isBusy = computed(() => this.isLoading() || this.isRevalidating());
 
   readonly todaySalesCount = computed(() => this.allSales().length);
 
@@ -94,24 +103,82 @@ export class DashboardPageComponent implements OnInit {
   readonly recentSales = computed(() => this.allSales().slice(0, 5));
 
   ngOnInit(): void {
-    void this.loadDashboardData();
+    void this.syncDashboardData();
   }
 
+  /** Explicit user refresh: always revalidate against the server. */
   async loadDashboardData(): Promise<void> {
-    this.isLoading.set(true);
-    this.errorMessage.set(null);
-    try {
-      await Promise.all([
-        this.salesRepo.loadSales(),
-        this.paymentsRepo.loadPayments(),
-        this.cashRepo.refreshCashPosition(),
-      ]);
-    } catch (err: unknown) {
-      this.errorMessage.set(
-        getApiErrorMessage(err, 'No pudimos actualizar todos los datos operativos del panel')
-      );
-    } finally {
-      this.isLoading.set(false);
-    }
+    await this.syncDashboardData({ force: true });
   }
+
+  /**
+   * Stale-while-revalidate entry point for the panel.
+   *
+   * Returning to the Dashboard reuses the resident sales, payments and cash
+   * position of the active business, so the page paints immediately and only
+   * revalidates in the background. The full-page loading state is reserved for
+   * the case where there is genuinely nothing to render.
+   */
+  private async syncDashboardData(options: ResidentReadOptions = {}): Promise<void> {
+    const reads = [
+      this.salesRepo.ensureSalesLoaded(options),
+      this.paymentsRepo.ensurePaymentsLoaded(options),
+      this.cashRepo.ensureCashPosition(options),
+    ];
+
+    const hasRenderableData = reads.every((read) => read.servedFromCache);
+    const revalidating = reads.some((read) => read.revalidating);
+
+    if (!revalidating) {
+      // Everything resident and fresh: nothing to do, nothing to flash.
+      this.errorMessage.set(null);
+      this.staleNotice.set(null);
+      return;
+    }
+
+    if (hasRenderableData) {
+      this.isRevalidating.set(true);
+    } else {
+      this.isLoading.set(true);
+      this.errorMessage.set(null);
+      this.staleNotice.set(null);
+    }
+
+    const failure = await settleAll(reads.map((read) => read.settled));
+
+    this.isLoading.set(false);
+    this.isRevalidating.set(false);
+
+    if (failure === null) {
+      this.errorMessage.set(null);
+      this.staleNotice.set(null);
+      return;
+    }
+
+    if (hasRenderableData) {
+      // INVARIANT: a failed silent refresh never discards data the operator is
+      // already reading. It is surfaced as a notice, not as an empty screen.
+      this.staleNotice.set(
+        getApiErrorMessage(
+          failure,
+          'No pudimos actualizar el panel. Estás viendo la última información disponible'
+        )
+      );
+      return;
+    }
+
+    this.errorMessage.set(
+      getApiErrorMessage(failure, 'No pudimos actualizar todos los datos operativos del panel')
+    );
+  }
+}
+
+/**
+ * Await every read without letting the first rejection hide the others, and
+ * report the first failure (if any).
+ */
+async function settleAll(pending: readonly Promise<unknown>[]): Promise<unknown | null> {
+  const results = await Promise.allSettled(pending);
+  const rejected = results.find((result) => result.status === 'rejected');
+  return rejected === undefined ? null : (rejected as PromiseRejectedResult).reason;
 }

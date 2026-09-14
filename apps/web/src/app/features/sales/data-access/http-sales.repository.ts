@@ -4,10 +4,15 @@ import { firstValueFrom } from 'rxjs';
 import { SalesRepository } from './sales.repository';
 import { CreateSaleDto, Sale } from '../domain/sale.model';
 import { SalesApiService } from './sales-api.service';
-import { PaymentsApiService } from '../../payments/data-access/payments-api.service';
+import { SaleRead } from './sales-http.models';
 import { PaymentMethod, PaymentRead } from '../../payments/data-access/payments-http.models';
 import { ShiftContextService } from '../../../core/shifts/shift-context.service';
 import { InMemorySessionStore } from '../../../core/session/in-memory-session.store';
+import {
+  OperationalFeedService,
+  OperationalFeedSnapshot,
+} from '../../../core/operations/operational-feed.service';
+import { ResidentRead, ResidentReadOptions } from '../../../core/cache/resident-resource';
 import { generateIdempotencyKey } from '../../../core/idempotency/idempotency';
 import { isValidMoneyString } from '../../../shared/domain/money';
 
@@ -16,50 +21,39 @@ import { isValidMoneyString } from '../../../shared/domain/money';
 })
 export class HttpSalesRepository extends SalesRepository {
   private readonly salesApi = inject(SalesApiService);
-  private readonly paymentsApi = inject(PaymentsApiService);
   private readonly shiftContext = inject(ShiftContextService);
   private readonly store = inject(InMemorySessionStore);
+  private readonly feed = inject(OperationalFeedService);
+
+  /** Feed version already projected into `store.sales`. */
+  private projectedVersion = -1;
 
   override getSales(): Signal<readonly Sale[]> {
     return this.store.sales;
   }
 
-  override async loadSales(): Promise<readonly Sale[]> {
-    const [salesList, paymentsList] = await Promise.all([
-      firstValueFrom(this.salesApi.listSales()),
-      firstValueFrom(this.paymentsApi.listPayments()),
-    ]);
+  override ensureSalesLoaded(
+    options: ResidentReadOptions = {}
+  ): ResidentRead<readonly Sale[]> {
+    const read = this.feed.read(options);
 
-    const paymentsBySale = new Map<string, PaymentRead[]>();
-    for (const payment of paymentsList) {
-      const saleId = payment.allocation?.sale_id;
-      if (saleId) {
-        const existing = paymentsBySale.get(saleId) ?? [];
-        existing.push(payment);
-        paymentsBySale.set(saleId, existing);
-      }
+    if (read.servedFromCache) {
+      // Resident snapshot is renderable right now.
+      this.project(this.feed.current());
     }
 
-    const sales: Sale[] = salesList.map((read) => {
-      const related = paymentsBySale.get(read.id) ?? [];
-      return {
-        id: read.id,
-        saleNumber: read.sale_number,
-        totalAmount: read.total_amount,
-        currency: read.currency,
-        status: (read.status as 'RECORDED') ?? 'RECORDED',
-        createdAt: read.created_at,
-        occurredAt: read.occurred_at,
-        branchId: read.branch_id,
-        registerId: read.register_id,
-        shiftId: read.shift_id,
-        createdByUserId: read.created_by_user_id,
-        primaryPaymentMethod: related.length > 0 ? (related[0].method as PaymentMethod) : null,
-        paymentIds: related.map((p) => p.id),
-      };
-    });
-    this.store.sales.set(sales);
-    return sales;
+    return {
+      freshness: read.freshness,
+      servedFromCache: read.servedFromCache,
+      revalidating: read.revalidating,
+      settled: read.settled.then((snapshot) =>
+        snapshot === null ? null : this.project(snapshot)
+      ),
+    };
+  }
+
+  override async loadSales(): Promise<readonly Sale[]> {
+    return this.project(await this.feed.load());
   }
 
   override async getSaleById(saleId: string): Promise<Sale> {
@@ -90,7 +84,8 @@ export class HttpSalesRepository extends SalesRepository {
       throw new Error('El turno de caja no está abierto. Debes abrir caja primero.');
     }
 
-    const branchId = this.shiftContext.activeBranchId() ?? this.shiftContext.activeRegister()?.branch_id;
+    const branchId =
+      this.shiftContext.activeBranchId() ?? this.shiftContext.activeRegister()?.branch_id;
     if (!branchId) {
       throw new Error('No hay una sede activa configurada para registrar la venta.');
     }
@@ -134,9 +129,56 @@ export class HttpSalesRepository extends SalesRepository {
       customerNote: dto.customerNote,
     };
 
-    // Prepend to local reactive list for display in session
+    // Prepend to the resident list so the new sale is visible immediately, and
+    // mark the shared feed stale so the next visit revalidates against the
+    // server instead of trusting this optimistic entry forever.
     this.store.sales.update((prev) => [sale, ...prev]);
+    this.feed.markStale();
 
     return sale;
+  }
+
+  /**
+   * Project a raw server snapshot into the resident `Sale` list.
+   * Re-projection is skipped when the snapshot has not changed, so navigating
+   * back to a page does not needlessly replace the array the views render.
+   */
+  private project(snapshot: OperationalFeedSnapshot): readonly Sale[] {
+    if (this.projectedVersion === snapshot.version) {
+      return this.store.sales();
+    }
+
+    const paymentsBySale = new Map<string, PaymentRead[]>();
+    for (const payment of snapshot.payments) {
+      const saleId = payment.allocation?.sale_id;
+      if (saleId) {
+        const existing = paymentsBySale.get(saleId) ?? [];
+        existing.push(payment);
+        paymentsBySale.set(saleId, existing);
+      }
+    }
+
+    const sales: Sale[] = snapshot.sales.map((read: SaleRead) => {
+      const related = paymentsBySale.get(read.id) ?? [];
+      return {
+        id: read.id,
+        saleNumber: read.sale_number,
+        totalAmount: read.total_amount,
+        currency: read.currency,
+        status: (read.status as 'RECORDED') ?? 'RECORDED',
+        createdAt: read.created_at,
+        occurredAt: read.occurred_at,
+        branchId: read.branch_id,
+        registerId: read.register_id,
+        shiftId: read.shift_id,
+        createdByUserId: read.created_by_user_id,
+        primaryPaymentMethod: related.length > 0 ? (related[0].method as PaymentMethod) : null,
+        paymentIds: related.map((p) => p.id),
+      };
+    });
+
+    this.projectedVersion = snapshot.version;
+    this.store.sales.set(sales);
+    return sales;
   }
 }

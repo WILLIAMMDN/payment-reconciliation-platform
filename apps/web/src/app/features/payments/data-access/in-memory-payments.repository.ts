@@ -1,4 +1,5 @@
 import { Injectable, Signal, inject } from '@angular/core';
+import { ResidentRead } from '../../../core/cache/resident-resource';
 import { PaymentsRepository } from './payments.repository';
 import { Payment } from '../domain/payment.model';
 import { InMemorySessionStore } from '../../../core/session/in-memory-session.store';
@@ -32,6 +33,16 @@ export class InMemoryPaymentsRepository extends PaymentsRepository {
 
   override getPayments(): Signal<readonly Payment[]> {
     return this.store.payments;
+  }
+
+  override ensurePaymentsLoaded(): ResidentRead<readonly Payment[]> {
+    // Seeded in memory: always resident, never a network read.
+    return {
+      freshness: 'fresh',
+      servedFromCache: true,
+      revalidating: false,
+      settled: Promise.resolve(null),
+    };
   }
 
   override async loadPayments(): Promise<readonly Payment[]> {

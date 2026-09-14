@@ -11,7 +11,19 @@ import { CashCloseApiService } from './cash-close-api.service';
 import { CashMovementsApiService } from './cash-movements-api.service';
 import { ShiftContextService } from '../../../core/shifts/shift-context.service';
 import { InMemorySessionStore } from '../../../core/session/in-memory-session.store';
+import { ActiveBusinessState } from '../../../core/business/active-business-state.service';
+import {
+  ResidentRead,
+  ResidentReadOptions,
+  ResidentResource,
+} from '../../../core/cache/resident-resource';
 import { generateIdempotencyKey } from '../../../core/idempotency/idempotency';
+
+/**
+ * The drawer position moves with every cash operation, so it is kept resident
+ * for a shorter window than the operational lists.
+ */
+export const CASH_POSITION_TTL_MS = 15_000;
 
 @Injectable({
   providedIn: 'root',
@@ -21,6 +33,7 @@ export class HttpCashRepository extends CashRepository {
   private readonly movementsApi = inject(CashMovementsApiService);
   private readonly shiftContext = inject(ShiftContextService);
   private readonly store = inject(InMemorySessionStore);
+  private readonly businessState = inject(ActiveBusinessState);
 
   private readonly positionSignal = signal<CashPositionRead | null>(null);
   private readonly activeCloseSignal = signal<CashCloseRead | null>(null);
@@ -32,6 +45,10 @@ export class HttpCashRepository extends CashRepository {
     const close = this.activeCloseSignal();
     return close?.shift_id === this.shiftContext.currentShift()?.id ? close : null;
   });
+
+  private readonly positionResource = new ResidentResource<CashPositionRead | null>(
+    CASH_POSITION_TTL_MS
+  );
 
   override getCashPosition(): Signal<CashPositionRead | null> {
     return this.residentPosition;
@@ -65,12 +82,53 @@ export class HttpCashRepository extends CashRepository {
     );
   }
 
-  override async refreshCashPosition(): Promise<CashPositionRead | null> {
-    const shift = this.shiftContext.currentShift();
-    if (shift && shift.status === 'OPEN') {
-      return firstValueFrom(this.loadCashPosition(shift.id));
+  override ensureCashPosition(
+    options: ResidentReadOptions = {}
+  ): ResidentRead<CashPositionRead | null> {
+    const shift = this.openShiftId();
+    if (shift === null) {
+      // No open shift: there is no drawer position to fetch, so the read is
+      // already satisfied and must not hold a page in a loading state.
+      return {
+        freshness: 'fresh',
+        servedFromCache: true,
+        revalidating: false,
+        settled: Promise.resolve(null),
+      };
     }
-    return null;
+
+    const tenantKey = this.positionTenantKey(shift);
+    return this.positionResource.read(
+      tenantKey,
+      () => firstValueFrom(this.loadCashPosition(shift)),
+      options
+    );
+  }
+
+  override async refreshCashPosition(): Promise<CashPositionRead | null> {
+    const shift = this.openShiftId();
+    if (shift === null) {
+      return null;
+    }
+    // `reload` (not `load`): a refresh that follows a cash mutation must never
+    // resolve with a response that was requested before the mutation.
+    return this.positionResource.reload(this.positionTenantKey(shift), () =>
+      firstValueFrom(this.loadCashPosition(shift))
+    );
+  }
+
+  private openShiftId(): string | null {
+    const shift = this.shiftContext.currentShift();
+    return shift && shift.status === 'OPEN' ? shift.id : null;
+  }
+
+  /**
+   * INVARIANT: a drawer position belongs to one business and one shift.
+   * Keying on both means a business switch or a new shift can never reuse a
+   * previous position.
+   */
+  private positionTenantKey(shiftId: string): string {
+    return `${this.businessState.activeBusinessId() ?? 'none'}::${shiftId}`;
   }
 
   override async closeShift(
@@ -92,6 +150,10 @@ export class HttpCashRepository extends CashRepository {
 
     if (this.shiftContext.currentShift()?.id === response.shift_id) {
       this.activeCloseSignal.set(response);
+      // The drawer is frozen by the close. Guard the invalidation with the
+      // current shift id so a late response from a previous tenant cannot
+      // invalidate the newly selected business context.
+      this.positionResource.invalidate();
       this.shiftContext.markClosed(
         response.closed_at,
         response.closed_by_user_id,

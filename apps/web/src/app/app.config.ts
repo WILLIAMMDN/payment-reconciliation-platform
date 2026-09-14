@@ -1,5 +1,5 @@
 import { ApplicationConfig, isDevMode, provideZonelessChangeDetection } from '@angular/core';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { provideRouter, withComponentInputBinding, withPreloading } from '@angular/router';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideServiceWorker } from '@angular/service-worker';
@@ -66,6 +66,7 @@ import {
 } from '@ant-design/icons-angular/icons';
 
 import { routes } from './app.routes';
+import { PrimaryRoutesPreloadStrategy } from './core/routing/primary-routes-preload.strategy';
 import { businessContextInterceptor } from './core/interceptors/business-context.interceptor';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
 import { SalesRepository } from './features/sales/data-access/sales.repository';
@@ -137,7 +138,13 @@ const icons = [
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZonelessChangeDetection(),
-    provideRouter(routes, withComponentInputBinding()),
+    provideRouter(
+      routes,
+      withComponentInputBinding(),
+      // Fetch the chunks an operator almost always opens next (Dashboard,
+      // Ventas/Nueva venta, Pagos, Caja) once the app is stable and idle.
+      withPreloading(PrimaryRoutesPreloadStrategy)
+    ),
     provideAnimationsAsync(),
     provideHttpClient(withInterceptors([authInterceptor, businessContextInterceptor])),
     provideServiceWorker('ngsw-worker.js', {

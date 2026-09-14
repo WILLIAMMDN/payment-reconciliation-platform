@@ -10,6 +10,7 @@ import { PaymentMethodBadgeComponent } from '../../../../shared/ui/payment-metho
 import { PaymentStatusBadgeComponent } from '../../../../shared/ui/payment-status-badge/payment-status-badge.component';
 import { PaymentMethod } from '../../../payments/domain/payment.model';
 import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
+import { ResidentReadOptions } from '../../../../core/cache/resident-resource';
 
 import { formatBigIntToExactMoney, parseExactMoneyToBigInt } from '../../../../shared/domain/money';
 
@@ -34,18 +35,38 @@ export class SalesListPageComponent implements OnInit {
 
   readonly allSales = this.salesRepo.getSales();
   readonly selectedFilter = signal<'ALL' | PaymentMethod>('ALL');
+  /** Full-page loading. Only when there is nothing resident to render. */
   readonly isLoading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
 
   ngOnInit(): void {
-    void this.loadSales();
+    void this.syncSales();
   }
 
+  /** Explicit user refresh: always revalidate against the server. */
   async loadSales(): Promise<void> {
-    this.isLoading.set(true);
-    this.errorMessage.set(null);
+    await this.syncSales({ force: true });
+  }
+
+  /**
+   * Reuses the resident sales of the active business so navigating back to the
+   * list paints immediately, revalidating only when missing or stale.
+   */
+  private async syncSales(options: ResidentReadOptions = {}): Promise<void> {
+    const read = this.salesRepo.ensureSalesLoaded(options);
+    if (!read.revalidating) {
+      this.errorMessage.set(null);
+      return;
+    }
+
+    if (!read.servedFromCache) {
+      this.isLoading.set(true);
+      this.errorMessage.set(null);
+    }
+
     try {
-      await this.salesRepo.loadSales();
+      await read.settled;
+      this.errorMessage.set(null);
     } catch (err: unknown) {
       this.errorMessage.set(getApiErrorMessage(err, 'Error al consultar el historial de ventas'));
     } finally {

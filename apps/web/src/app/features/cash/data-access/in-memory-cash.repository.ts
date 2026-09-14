@@ -1,5 +1,6 @@
 import { Injectable, Signal, inject, signal } from '@angular/core';
 import { Observable, of } from 'rxjs';
+import { ResidentRead } from '../../../core/cache/resident-resource';
 import { CashRepository } from './cash.repository';
 import {
   CashCloseRead,
@@ -88,6 +89,16 @@ export class InMemoryCashRepository extends CashRepository {
     };
     this.activeCloseSignal.set(close);
     return of(close);
+  }
+
+  override ensureCashPosition(): ResidentRead<CashPositionRead | null> {
+    // Seeded in memory: always resident, never a network read.
+    return {
+      freshness: 'fresh',
+      servedFromCache: true,
+      revalidating: false,
+      settled: Promise.resolve(null),
+    };
   }
 
   override async refreshCashPosition(): Promise<CashPositionRead | null> {

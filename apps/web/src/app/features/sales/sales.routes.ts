@@ -1,8 +1,10 @@
 import { Routes } from '@angular/router';
+import { PRELOAD_PRIMARY_ROUTE } from '../../core/routing/primary-routes-preload.strategy';
 
 export const SALES_ROUTES: Routes = [
   {
     path: '',
+    data: PRELOAD_PRIMARY_ROUTE,
     loadComponent: () =>
       import('./pages/sales-list-page/sales-list-page.component').then(
         (m) => m.SalesListPageComponent
@@ -10,6 +12,7 @@ export const SALES_ROUTES: Routes = [
   },
   {
     path: 'new',
+    data: PRELOAD_PRIMARY_ROUTE,
     loadComponent: () =>
       import('./pages/new-sale-page/new-sale-page.component').then(
         (m) => m.NewSalePageComponent
