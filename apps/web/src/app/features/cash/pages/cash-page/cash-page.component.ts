@@ -171,8 +171,6 @@ export class CashPageComponent {
         this.cashRepo.loadCashClose(shift.id).subscribe();
       }
     });
-      }
-    });
   }
 
   provisionBranchAndRegister(): void {
