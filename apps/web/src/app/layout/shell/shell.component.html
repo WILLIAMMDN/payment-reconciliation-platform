@@ -283,17 +283,27 @@
           </ul>
         </div>
 
-        <!-- Section: Gestión (ONLY for roles with view_financial_audit) -->
-        @if (canViewReports()) {
+        <!-- Section: Gestión (for roles with view_financial_audit or manage_members) -->
+        @if (canViewReports() || canManageMembers()) {
           <div class="drawer-section" data-testid="drawer-section-management">
             <span class="drawer-section-title">Gestión y Control</span>
             <ul class="drawer-nav-list">
-              <li class="drawer-nav-item">
-                <a routerLink="/reports" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-reports">
-                  <span nz-icon nzType="bar-chart" class="drawer-nav-icon" aria-hidden="true"></span>
-                  <span>Reportes y auditoría financiera</span>
-                </a>
-              </li>
+              @if (canViewReports()) {
+                <li class="drawer-nav-item">
+                  <a routerLink="/reports" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-reports">
+                    <span nz-icon nzType="bar-chart" class="drawer-nav-icon" aria-hidden="true"></span>
+                    <span>Reportes y auditoría financiera</span>
+                  </a>
+                </li>
+              }
+              @if (canManageMembers()) {
+                <li class="drawer-nav-item">
+                  <a routerLink="/team" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-team">
+                    <span nz-icon nzType="team" class="drawer-nav-icon" aria-hidden="true"></span>
+                    <span>Equipo y miembros</span>
+                  </a>
+                </li>
+              }
             </ul>
           </div>
         }

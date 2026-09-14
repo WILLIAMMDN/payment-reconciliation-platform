@@ -1,0 +1,200 @@
+<div class="invite-viewport">
+  <div class="invite-container" data-testid="invite-acceptance-card">
+    <!-- Header with Brand Icon -->
+    <header class="invite-header">
+      <div class="brand-badge" aria-hidden="true">
+        <span nz-icon nzType="team" aria-hidden="true"></span>
+      </div>
+      <h1 class="invite-title">Invitación de equipo</h1>
+      <p class="invite-subtitle">Plataforma Qadra de gestión comercial y de caja</p>
+    </header>
+
+    <!-- LOADING STATE -->
+    @if (isLoading()) {
+      <div class="invite-state" role="status" aria-live="polite" data-testid="invite-loading">
+        <span nz-icon nzType="sync" [nzSpin]="true" class="state-spinner" aria-hidden="true"></span>
+        <p class="state-msg">Validando invitación…</p>
+      </div>
+    }
+
+    <!-- PREVIEW ERROR (e.g. 404 / Invalid token) -->
+    @else if (previewError()) {
+      <div class="error-card" role="alert" data-testid="invite-preview-error">
+        <span nz-icon nzType="exclamation-circle" class="error-icon" aria-hidden="true"></span>
+        <h2 class="error-title">Invitación no disponible</h2>
+        <p class="error-desc">{{ previewError() }}</p>
+        <div class="error-actions">
+          <a routerLink="/login" class="btn-secondary w-full" data-testid="btn-error-go-login">
+            Ir a inicio de sesión
+          </a>
+        </div>
+      </div>
+    }
+
+    <!-- PREVIEW LOADED SUCCESSFULLY -->
+    @else if (preview(); as data) {
+      <div class="invite-body">
+        <!-- Business & Intended Role Preview -->
+        <div class="preview-box" data-testid="invite-preview-box">
+          <div class="preview-hero">
+            <span class="preview-label">Has sido invitado a unirte a:</span>
+            <h2 class="preview-business-name" data-testid="invite-business-name">{{ data.businessName }}</h2>
+          </div>
+
+          <div class="preview-details-list">
+            <div class="preview-item">
+              <span class="item-label">Rol asignado</span>
+              <div class="item-value" data-testid="invite-role">
+                @if (data.role === 'ADMIN') {
+                  <span class="role-badge role-admin">
+                    <span nz-icon nzType="safety-certificate" aria-hidden="true"></span>
+                    <span>Administrador</span>
+                  </span>
+                } @else {
+                  <span class="role-badge role-worker">
+                    <span nz-icon nzType="user" aria-hidden="true"></span>
+                    <span>Cajero</span>
+                  </span>
+                }
+              </div>
+            </div>
+
+            <div class="preview-item">
+              <span class="item-label">Correo destinatario</span>
+              <span class="item-value font-mono" data-testid="invite-masked-email">{{ data.maskedEmail }}</span>
+            </div>
+
+            @if (data.expiresAt) {
+              <div class="preview-item">
+                <span class="item-label">Válida hasta</span>
+                <span class="item-value" data-testid="invite-expires-at">
+                  {{ data.expiresAt | date:'dd/MM/yyyy HH:mm' }}
+                </span>
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- SPECIAL STATUS NOTICES (REVOKED, EXPIRED, ALREADY ACCEPTED) -->
+        @if (isRevoked()) {
+          <div class="status-callout callout-danger" role="alert" data-testid="invite-revoked-banner">
+            <span nz-icon nzType="stop" class="callout-icon" aria-hidden="true"></span>
+            <div class="callout-content">
+              <strong>Invitación revocada</strong>
+              <p>Esta invitación fue cancelada por el dueño del negocio. Solicita un nuevo enlace si requieres acceso.</p>
+            </div>
+          </div>
+        } @else if (isExpired()) {
+          <div class="status-callout callout-warning" role="alert" data-testid="invite-expired-banner">
+            <span nz-icon nzType="clock-circle" class="callout-icon" aria-hidden="true"></span>
+            <div class="callout-content">
+              <strong>Invitación expirada</strong>
+              <p>El plazo de validez de esta invitación ha vencido. Solicita una nueva invitación al administrador.</p>
+            </div>
+          </div>
+        } @else if (isAlreadyAccepted()) {
+          <div class="status-callout callout-info" role="status" data-testid="invite-already-accepted-banner">
+            <span nz-icon nzType="check-circle" class="callout-icon" aria-hidden="true"></span>
+            <div class="callout-content">
+              <strong>Invitación ya aceptada</strong>
+              <p>Esta invitación ya fue utilizada previamente para unirse a este negocio.</p>
+            </div>
+          </div>
+        }
+
+        <!-- ACCEPT ERROR BANNER -->
+        @if (acceptErrorMessage()) {
+          <div class="status-callout callout-danger" role="alert" data-testid="invite-accept-error">
+            <span nz-icon nzType="exclamation-circle" class="callout-icon" aria-hidden="true"></span>
+            <div class="callout-content">
+              <strong>No se pudo aceptar</strong>
+              <p>{{ acceptErrorMessage() }}</p>
+            </div>
+          </div>
+        }
+
+        <!-- SUCCESS MESSAGE -->
+        @if (acceptSuccess()) {
+          <div class="status-callout callout-success" role="status" data-testid="invite-success-banner">
+            <span nz-icon nzType="check-circle" class="callout-icon" aria-hidden="true"></span>
+            <div class="callout-content">
+              <strong>¡Te has unido con éxito!</strong>
+              <p>Cargando el entorno de {{ data.businessName }}…</p>
+            </div>
+          </div>
+        }
+
+        <!-- AUTHENTICATED VS UNAUTHENTICATED ACTION REGION -->
+        @if (!acceptSuccess() && canAccept()) {
+          <!-- CASE A: UNAUTHENTICATED USER -->
+          @if (!isAuthenticated()) {
+            <div class="auth-required-box" data-testid="unauth-box">
+              <p class="auth-notice">
+                Para aceptar esta invitación y comenzar a operar en <strong>{{ data.businessName }}</strong>, ingresa con tu cuenta o regístrate.
+              </p>
+
+              <div class="action-buttons-stack">
+                <a
+                  routerLink="/login"
+                  [queryParams]="{ returnUrl: returnUrl() }"
+                  class="btn-primary w-full"
+                  data-testid="btn-login-with-return"
+                >
+                  <span nz-icon nzType="unlock" aria-hidden="true"></span>
+                  <span>Iniciar sesión</span>
+                </a>
+
+                <a
+                  routerLink="/login"
+                  [queryParams]="{ returnUrl: returnUrl(), mode: 'signup' }"
+                  class="btn-secondary w-full"
+                  data-testid="btn-register-with-return"
+                >
+                  <span nz-icon nzType="user-add" aria-hidden="true"></span>
+                  <span>Crear cuenta</span>
+                </a>
+              </div>
+            </div>
+          }
+
+          <!-- CASE B: AUTHENTICATED USER -->
+          @else {
+            <div class="auth-accept-box" data-testid="auth-accept-box">
+              <div class="connected-user-meta">
+                <span class="connected-label">Conectado como:</span>
+                <span class="connected-email" data-testid="current-user-email">{{ currentUser()?.email }}</span>
+              </div>
+
+              <div class="action-buttons-stack">
+                <button
+                  type="button"
+                  class="btn-primary w-full"
+                  (click)="acceptInvitation()"
+                  [disabled]="isAccepting()"
+                  data-testid="btn-accept-invite"
+                >
+                  @if (isAccepting()) {
+                    <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+                    <span>Aceptando invitación…</span>
+                  } @else {
+                    <span nz-icon nzType="check" aria-hidden="true"></span>
+                    <span>Aceptar invitación y unirse</span>
+                  }
+                </button>
+
+                <button
+                  type="button"
+                  class="btn-text-action"
+                  (click)="signOutAndSwitch()"
+                  data-testid="btn-switch-account"
+                >
+                  ¿No eres tú? Iniciar sesión con otra cuenta
+                </button>
+              </div>
+            </div>
+          }
+        }
+      </div>
+    }
+  </div>
+</div>

@@ -22,6 +22,7 @@ import {
   CheckOutline,
   PlusCircleOutline,
   ShopOutline,
+  TeamOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { ShellComponent } from './shell.component';
@@ -140,6 +141,7 @@ describe('ShellComponent', () => {
           CheckOutline,
           PlusCircleOutline,
           ShopOutline,
+          TeamOutline,
         ]),
         { provide: BusinessContextService, useValue: mockBusinessService },
       ],
@@ -374,6 +376,21 @@ describe('ShellComponent', () => {
       btn.click();
 
       expect(applySpy).toHaveBeenCalled();
+    });
+
+    it('should include Equipo navigation item when user holds manage_members capability', () => {
+      mockPermissions.set([...defaultOwnerBusiness.permissions, 'manage_members']);
+      fixture.detectChanges();
+
+      expect(component.canManageMembers()).toBe(true);
+      const navItems = component.desktopNavItems();
+      expect(navItems.some((item) => item.path === '/team' && item.label === 'Equipo')).toBe(true);
+
+      const el = fixture.nativeElement as HTMLElement;
+      const teamDesktopLink = Array.from(el.querySelectorAll('.desktop-sidebar a.nav-link')).find(
+        (a) => a.textContent?.includes('Equipo')
+      );
+      expect(teamDesktopLink).toBeTruthy();
     });
   });
 });

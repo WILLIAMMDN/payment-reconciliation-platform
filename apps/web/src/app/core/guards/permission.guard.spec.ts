@@ -175,4 +175,32 @@ describe('permissionGuard', () => {
       expect(mockRouter.createUrlTree).toHaveBeenCalledWith(['/dashboard']);
     });
   });
+
+  describe('Team Management manage_members capability enforcement', () => {
+    it('allows access to /team when current business permissions include manage_members (OWNER)', () => {
+      mockBusinessContext.hasPermission.mockImplementation((perm: string) => perm === 'manage_members');
+
+      const guardFn = permissionGuard('manage_members');
+      const result = TestBed.runInInjectionContext(() =>
+        guardFn(dummyRoute, dummyState)
+      );
+
+      expect(result).toBe(true);
+      expect(mockMessage.warning).not.toHaveBeenCalled();
+      expect(mockRouter.createUrlTree).not.toHaveBeenCalled();
+    });
+
+    it('denies access to /team and redirects to /dashboard when manage_members is missing (ADMIN/WORKER)', () => {
+      mockBusinessContext.hasPermission.mockReturnValue(false);
+
+      const guardFn = permissionGuard('manage_members');
+      const result = TestBed.runInInjectionContext(() =>
+        guardFn(dummyRoute, dummyState)
+      );
+
+      expect(result).toBe('/dashboard');
+      expect(mockRouter.createUrlTree).toHaveBeenCalledWith(['/dashboard']);
+      expect(mockMessage.warning).toHaveBeenCalledWith('No tienes acceso a esta sección.');
+    });
+  });
 });

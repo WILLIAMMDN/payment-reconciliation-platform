@@ -107,4 +107,26 @@ describe('businessContextInterceptor', () => {
     expect(req.request.headers.has('X-Development-User-Id')).toBe(false);
     req.flush({});
   });
+
+  it('should NOT attach X-Business-Id to public preview GET /api/v1/invitations/:token', () => {
+    activeState.setActiveBusinessId('active-biz-456');
+
+    http.get('/api/v1/invitations/test-token-123').subscribe();
+
+    const req = httpMock.expectOne('/api/v1/invitations/test-token-123');
+    expect(req.request.headers.has('X-Business-Id')).toBe(false);
+    expect(req.request.headers.get('X-Development-User-Id')).toBe('00000000-0000-0000-0000-000000000002');
+    req.flush({});
+  });
+
+  it('should NOT attach X-Business-Id to accept POST /api/v1/invitations/:token/accept', () => {
+    activeState.setActiveBusinessId('active-biz-456');
+
+    http.post('/api/v1/invitations/test-token-123/accept', {}).subscribe();
+
+    const req = httpMock.expectOne('/api/v1/invitations/test-token-123/accept');
+    expect(req.request.headers.has('X-Business-Id')).toBe(false);
+    expect(req.request.headers.get('X-Development-User-Id')).toBe('00000000-0000-0000-0000-000000000002');
+    req.flush({});
+  });
 });

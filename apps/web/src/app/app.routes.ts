@@ -1,4 +1,4 @@
-import { Routes } from '@angular/router';
+﻿import { Routes } from '@angular/router';
 import { ShellComponent } from './layout/shell/shell.component';
 import { permissionGuard } from './core/guards/permission.guard';
 import { authGuard } from './core/guards/auth.guard';
@@ -13,6 +13,13 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/auth/signup-page/signup-page.component').then(
         (m) => m.SignupPageComponent
+      ),
+  },
+  {
+    path: 'invite/:token',
+    loadComponent: () =>
+      import('./features/team/pages/invite-acceptance/invite-acceptance.component').then(
+        (m) => m.InviteAcceptanceComponent
       ),
   },
   {
@@ -57,7 +64,12 @@ export const routes: Routes = [
             (m) => m.REPORTS_ROUTES
           ),
       },
-
+      {
+        path: 'team',
+        canActivate: [permissionGuard('manage_members')],
+        loadChildren: () =>
+          import('./features/team/team.routes').then((m) => m.TEAM_ROUTES),
+      },
     ],
   },
   {
@@ -72,3 +84,4 @@ export const routes: Routes = [
     redirectTo: '404',
   },
 ];
+

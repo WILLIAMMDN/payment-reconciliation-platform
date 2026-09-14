@@ -21,18 +21,23 @@ export const businessContextInterceptor: HttpInterceptorFn = (req, next) => {
     return next(req);
   }
 
-  // Bootstrap endpoints that must NOT receive X-Business-Id:
+  // Bootstrap endpoints & public invitation endpoints that must NOT receive X-Business-Id:
   // - POST /api/v1/businesses
   // - GET  /api/v1/businesses
+  // - GET /api/v1/invitations/:token
+  // - POST /api/v1/invitations/:token/accept
   // (GET /api/v1/businesses/current requires X-Business-Id)
   const isBusinessesCollection =
     req.url.endsWith('/businesses') || req.url.endsWith('/businesses/');
-  const isBootstrapEndpoint =
-    isBusinessesCollection && (req.method === 'GET' || req.method === 'POST');
+  const isPublicInvitation =
+    req.url.includes('/invitations/') && !req.url.includes('/businesses/');
+  const isTenantAgnosticEndpoint =
+    (isBusinessesCollection && (req.method === 'GET' || req.method === 'POST')) ||
+    isPublicInvitation;
 
   const headersToAdd: Record<string, string> = {};
 
-  if (!isBootstrapEndpoint && !req.headers.has('X-Business-Id')) {
+  if (!isTenantAgnosticEndpoint && !req.headers.has('X-Business-Id')) {
     const activeBusinessId = activeBusinessState.activeBusinessId();
     if (activeBusinessId) {
       headersToAdd['X-Business-Id'] = activeBusinessId;

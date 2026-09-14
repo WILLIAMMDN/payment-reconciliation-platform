@@ -91,6 +91,10 @@ export class ShellComponent {
     this.businessService.hasPermission('close_shift')
   );
 
+  readonly canManageMembers = computed(() =>
+    this.businessService.hasPermission('manage_members')
+  );
+
   readonly roleBadgeText = computed(() => {
     switch (this.role()) {
       case 'OWNER':
@@ -126,6 +130,10 @@ export class ShellComponent {
 
     if (this.canViewReports()) {
       items.push({ label: 'Reportes', path: '/reports', icon: 'bar-chart' });
+    }
+
+    if (this.canManageMembers()) {
+      items.push({ label: 'Equipo', path: '/team', icon: 'team' });
     }
 
     return items;

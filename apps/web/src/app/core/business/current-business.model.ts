@@ -25,7 +25,8 @@ export type Permission =
   | 'reverse_cash_movement'
   | 'declare_observed_cash'
   | 'close_shift'
-  | 'view_financial_audit';
+  | 'view_financial_audit'
+  | 'manage_members';
 
 /**
  * A business available to the authenticated user via GET /api/v1/businesses.

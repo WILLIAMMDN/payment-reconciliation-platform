@@ -1,0 +1,614 @@
+<div class="team-page-container" data-testid="team-page">
+  <!-- Page Header -->
+  <header class="team-header">
+    <div class="header-titles">
+      <h1 class="page-title">Equipo y Accesos</h1>
+      <p class="page-subtitle">
+        Gestiona las personas con acceso a este negocio y sus permisos operativos.
+      </p>
+    </div>
+
+    <div class="header-actions">
+      <button
+        type="button"
+        class="btn-primary"
+        (click)="openInviteModal()"
+        data-testid="btn-open-invite-modal"
+      >
+        <span nz-icon nzType="user-add" aria-hidden="true"></span>
+        <span>Invitar miembro</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Error Banner -->
+  @if (errorMessage()) {
+    <div class="alert-banner alert-error" role="alert">
+      <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
+      <span class="alert-text">{{ errorMessage() }}</span>
+      <button type="button" class="btn-text-retry" (click)="loadData()">Reintentar</button>
+    </div>
+  }
+
+  <!-- Segmented Navigation Tabs -->
+  <nav class="team-tabs" aria-label="Secciones del equipo">
+    <button
+      type="button"
+      class="tab-button"
+      [class.active-tab]="activeTab() === 'members'"
+      (click)="setTab('members')"
+      data-testid="tab-members"
+    >
+      <span nz-icon nzType="team" aria-hidden="true"></span>
+      <span>Miembros activos ({{ membersCount() }})</span>
+    </button>
+    <button
+      type="button"
+      class="tab-button"
+      [class.active-tab]="activeTab() === 'invitations'"
+      (click)="setTab('invitations')"
+      data-testid="tab-invitations"
+    >
+      <span nz-icon nzType="mail" aria-hidden="true"></span>
+      <span>Invitaciones ({{ invitationsCount() }})</span>
+      @if (pendingInvitationsCount() > 0) {
+        <span class="pending-counter" aria-label="Invitaciones pendientes">{{ pendingInvitationsCount() }}</span>
+      }
+    </button>
+  </nav>
+
+  <!-- Main Content Area -->
+  <main class="team-content">
+    <!-- Loading State -->
+    @if (isLoading()) {
+      <div class="state-container state-loading" role="status" aria-live="polite">
+        <span nz-icon nzType="sync" [nzSpin]="true" class="state-icon" aria-hidden="true"></span>
+        <p class="state-text">Cargando información del equipo…</p>
+      </div>
+    }
+
+    <!-- TAB 1: MEMBERS -->
+    @else if (activeTab() === 'members') {
+      @if (members().length === 0) {
+        <div class="state-container state-empty">
+          <span nz-icon nzType="usergroup-delete" class="state-icon" aria-hidden="true"></span>
+          <h2 class="empty-title">No hay miembros registrados</h2>
+          <p class="empty-desc">Comienza invitando a un administrador o cajero para operar juntos.</p>
+          <button type="button" class="btn-primary" (click)="openInviteModal()">
+            <span nz-icon nzType="user-add" aria-hidden="true"></span>
+            <span>Invitar primer miembro</span>
+          </button>
+        </div>
+      } @else {
+        <div class="table-card">
+          <div class="table-responsive">
+            <table class="data-table" data-testid="members-table">
+              <thead>
+                <tr>
+                  <th scope="col">Miembro</th>
+                  <th scope="col">Rol</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col" class="text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (member of members(); track member.id) {
+                  <tr [attr.data-testid]="'member-row-' + member.id">
+                    <td class="col-identity">
+                      <div class="member-identity">
+                        <div class="avatar-box" aria-hidden="true">
+                          {{ member.email.charAt(0).toUpperCase() }}
+                        </div>
+                        <div class="identity-meta">
+                          @if (member.fullName) {
+                            <span class="member-name">{{ member.fullName }}</span>
+                          }
+                          <span class="member-email" [attr.data-testid]="'member-email-' + member.id">{{ member.email }}</span>
+                        </div>
+                      </div>
+                    </td>
+
+                    <td class="col-role" [attr.data-testid]="'member-role-' + member.id">
+                      @if (member.role === 'OWNER') {
+                        <span class="role-badge role-owner">
+                          <span nz-icon nzType="crown" aria-hidden="true"></span>
+                          <span>Propietario (Protegido)</span>
+                        </span>
+                      } @else if (member.role === 'ADMIN') {
+                        <span class="role-badge role-admin">
+                          <span nz-icon nzType="safety-certificate" aria-hidden="true"></span>
+                          <span>Administrador</span>
+                        </span>
+                      } @else {
+                        <span class="role-badge role-worker">
+                          <span nz-icon nzType="user" aria-hidden="true"></span>
+                          <span>Cajero</span>
+                        </span>
+                      }
+                    </td>
+
+                    <td class="col-status" [attr.data-testid]="'member-status-' + member.id">
+                      @if (member.status === 'ACTIVE') {
+                        <span class="status-badge status-active">
+                          <span class="status-dot-active" aria-hidden="true"></span>
+                          <span>Activo</span>
+                        </span>
+                      } @else {
+                        <span class="status-badge status-inactive">
+                          <span class="status-dot-inactive" aria-hidden="true"></span>
+                          <span>Inactivo</span>
+                        </span>
+                      }
+                    </td>
+
+                    <td class="col-actions text-right">
+                      @if (member.role === 'OWNER') {
+                        <span class="protected-label" title="La cuenta propietaria no puede ser modificada">
+                          <span nz-icon nzType="lock" aria-hidden="true"></span>
+                          <span>Cuenta principal</span>
+                        </span>
+                      } @else {
+                        <div class="action-buttons-group">
+                          <!-- Role Toggle Button -->
+                          @if (member.role === 'WORKER') {
+                            <button
+                              type="button"
+                              class="btn-secondary"
+                              (click)="changeRole(member, 'ADMIN')"
+                              [disabled]="updatingMemberId() === member.id"
+                              [attr.data-testid]="'btn-change-role-' + member.id"
+                              title="Promover a Administrador"
+                            >
+                              <span nz-icon nzType="arrow-up" aria-hidden="true"></span>
+                              <span>Hacer Admin</span>
+                            </button>
+                          } @else if (member.role === 'ADMIN') {
+                            <button
+                              type="button"
+                              class="btn-secondary"
+                              (click)="changeRole(member, 'WORKER')"
+                              [disabled]="updatingMemberId() === member.id"
+                              [attr.data-testid]="'btn-change-role-' + member.id"
+                              title="Cambiar rol a Cajero"
+                            >
+                              <span nz-icon nzType="arrow-down" aria-hidden="true"></span>
+                              <span>Hacer Cajero</span>
+                            </button>
+                          }
+
+                          <!-- Status Toggle: Deactivate or Reactivate -->
+                          @if (member.status === 'ACTIVE') {
+                            <button
+                              type="button"
+                              class="btn-danger-outline"
+                              (click)="openDeactivateModal(member)"
+                              [disabled]="updatingMemberId() === member.id"
+                              [attr.data-testid]="'btn-deactivate-' + member.id"
+                              title="Desactivar acceso al negocio"
+                            >
+                              <span nz-icon nzType="pause-circle" aria-hidden="true"></span>
+                              <span>Desactivar</span>
+                            </button>
+                          } @else {
+                            <button
+                              type="button"
+                              class="btn-success-outline"
+                              (click)="reactivateMember(member)"
+                              [disabled]="updatingMemberId() === member.id"
+                              [attr.data-testid]="'btn-reactivate-' + member.id"
+                              title="Reactivar acceso al negocio"
+                            >
+                              <span nz-icon nzType="play-circle" aria-hidden="true"></span>
+                              <span>Reactivar</span>
+                            </button>
+                          }
+                        </div>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+    }
+
+    <!-- TAB 2: INVITATIONS -->
+    @else if (activeTab() === 'invitations') {
+      @if (invitations().length === 0) {
+        <div class="state-container state-empty">
+          <span nz-icon nzType="mail" class="state-icon" aria-hidden="true"></span>
+          <h2 class="empty-title">No hay invitaciones registradas</h2>
+          <p class="empty-desc">Las invitaciones generadas para nuevos colaboradores aparecerán aquí.</p>
+          <button type="button" class="btn-primary" (click)="openInviteModal()">
+            <span nz-icon nzType="user-add" aria-hidden="true"></span>
+            <span>Generar nueva invitación</span>
+          </button>
+        </div>
+      } @else {
+        <div class="table-card">
+          <div class="table-responsive">
+            <table class="data-table" data-testid="invitations-table">
+              <thead>
+                <tr>
+                  <th scope="col">Correo invitado</th>
+                  <th scope="col">Rol asignado</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">Expira</th>
+                  <th scope="col" class="text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (invitation of invitations(); track invitation.id) {
+                  <tr [attr.data-testid]="'invitation-row-' + invitation.id">
+                    <td class="col-identity">
+                      <span class="member-email font-medium">{{ invitation.email }}</span>
+                    </td>
+
+                    <td class="col-role">
+                      @if (invitation.role === 'ADMIN') {
+                        <span class="role-badge role-admin">Administrador</span>
+                      } @else {
+                        <span class="role-badge role-worker">Cajero</span>
+                      }
+                    </td>
+
+                    <td class="col-status">
+                      @if (invitation.status === 'PENDING') {
+                        <span class="status-badge status-pending">Pendiente</span>
+                      } @else if (invitation.status === 'ACCEPTED') {
+                        <span class="status-badge status-accepted">Aceptada</span>
+                      } @else if (invitation.status === 'REVOKED') {
+                        <span class="status-badge status-revoked">Revocada</span>
+                      } @else {
+                        <span class="status-badge status-expired">Expirada</span>
+                      }
+                    </td>
+
+                    <td class="col-date">
+                      @if (invitation.expiresAt) {
+                        <span>{{ invitation.expiresAt | date:'dd/MM/yyyy HH:mm' }}</span>
+                      } @else {
+                        <span>—</span>
+                      }
+                    </td>
+
+                    <td class="col-actions text-right">
+                      @if (invitation.status === 'PENDING') {
+                        <button
+                          type="button"
+                          class="btn-danger-outline btn-sm"
+                          (click)="openRevokeModal(invitation)"
+                          [attr.data-testid]="'btn-revoke-invite-' + invitation.id"
+                        >
+                          <span nz-icon nzType="stop" aria-hidden="true"></span>
+                          <span>Revocar</span>
+                        </button>
+                      } @else {
+                        <span class="action-muted">—</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      }
+    }
+  </main>
+</div>
+
+<!-- ========================================================================= -->
+<!-- MODAL: CREAR INVITACIÓN -->
+<!-- ========================================================================= -->
+@if (isInviteModalOpen()) {
+  <div class="modal-backdrop">
+    <div
+      class="modal-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-invite-title"
+      data-testid="invite-modal"
+    >
+      <header class="modal-header">
+        <h2 id="modal-invite-title" class="modal-title">
+          @if (!createdInviteResult()) {
+            Invitar miembro al equipo
+          } @else {
+            Invitación generada con éxito
+          }
+        </h2>
+        <button
+          type="button"
+          class="btn-close"
+          (click)="closeInviteModal()"
+          aria-label="Cerrar modal"
+        >
+          <span nz-icon nzType="close" aria-hidden="true"></span>
+        </button>
+      </header>
+
+      <div class="modal-body">
+        <!-- FORM VIEW -->
+        @if (!createdInviteResult()) {
+          @if (inviteErrorMessage()) {
+            <div class="alert-banner alert-error mb-4" role="alert">
+              <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
+              <span>{{ inviteErrorMessage() }}</span>
+            </div>
+          }
+
+          <form (ngSubmit)="submitInvite()" id="invite-form" novalidate>
+            <div class="form-group">
+              <label for="invite-email-input" class="form-label">
+                Correo electrónico del invitado <span class="required-star">*</span>
+              </label>
+              <input
+                id="invite-email-input"
+                name="email"
+                type="email"
+                class="form-input"
+                placeholder="colaborador@negocio.com"
+                [ngModel]="inviteEmail()"
+                (ngModelChange)="inviteEmail.set($event)"
+                required
+                autocomplete="off"
+                data-testid="invite-email-input"
+              />
+              <span class="field-hint">Se generará un enlace de acceso para este correo.</span>
+            </div>
+
+            <fieldset class="form-group">
+              <legend class="form-label">Rol a asignar <span class="required-star">*</span></legend>
+              <div class="role-selector-options">
+                <label class="role-option" [class.selected]="inviteRole() === 'WORKER'">
+                  <input
+                    type="radio"
+                    name="role"
+                    value="WORKER"
+                    [checked]="inviteRole() === 'WORKER'"
+                    (change)="inviteRole.set('WORKER')"
+                    data-testid="invite-role-worker"
+                  />
+                  <div class="option-details">
+                    <span class="option-title">Cajero / Operador</span>
+                    <span class="option-desc">Puede registrar ventas, cobrar en caja y declarar cierres diarios.</span>
+                  </div>
+                </label>
+
+                <label class="role-option" [class.selected]="inviteRole() === 'ADMIN'">
+                  <input
+                    type="radio"
+                    name="role"
+                    value="ADMIN"
+                    [checked]="inviteRole() === 'ADMIN'"
+                    (change)="inviteRole.set('ADMIN')"
+                    data-testid="invite-role-admin"
+                  />
+                  <div class="option-details">
+                    <span class="option-title">Administrador</span>
+                    <span class="option-desc">Acceso a reportes, conciliación financiera y supervisión operativa.</span>
+                  </div>
+                </label>
+              </div>
+            </fieldset>
+          </form>
+        }
+
+        <!-- SUCCESS / ONE-TIME LINK VIEW -->
+        @else {
+          <div class="invite-success-view">
+            <div class="warning-callout" data-testid="one-time-warning">
+              <span nz-icon nzType="warning" class="callout-icon" aria-hidden="true"></span>
+              <div class="callout-body">
+                <strong class="callout-title">Importante: Enlace de visualización única</strong>
+                <p class="callout-text">
+                  Por seguridad, este enlace de invitación no volverá a mostrarse. Cópialo ahora y envíaselo al miembro invitado.
+                </p>
+              </div>
+            </div>
+
+            <div class="form-group mt-4">
+              <label for="one-time-url-display" class="form-label">Enlace de invitación</label>
+              <div class="copy-input-group">
+                <input
+                  id="one-time-url-display"
+                  type="text"
+                  readonly
+                  class="form-input copy-input"
+                  [value]="createdInviteResult()?.inviteUrl || createdInviteResult()?.token"
+                  data-testid="one-time-invite-url"
+                  (focus)="$any($event.target).select()"
+                />
+                <button
+                  type="button"
+                  class="btn-primary btn-copy"
+                  (click)="copyInviteLink()"
+                  data-testid="btn-copy-invite-url"
+                >
+                  @if (copyFeedback()) {
+                    <span nz-icon nzType="check" aria-hidden="true"></span>
+                    <span>¡Copiado!</span>
+                  } @else {
+                    <span nz-icon nzType="copy" aria-hidden="true"></span>
+                    <span>Copiar</span>
+                  }
+                </button>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+
+      <footer class="modal-footer">
+        @if (!createdInviteResult()) {
+          <button
+            type="button"
+            class="btn-secondary"
+            (click)="closeInviteModal()"
+            [disabled]="isCreatingInvite()"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            form="invite-form"
+            class="btn-primary"
+            [disabled]="isCreatingInvite() || !inviteEmail()"
+            data-testid="btn-submit-invite"
+          >
+            @if (isCreatingInvite()) {
+              <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+              <span>Generando…</span>
+            } @else {
+              <span nz-icon nzType="send" aria-hidden="true"></span>
+              <span>Generar invitación</span>
+            }
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="btn-primary w-full"
+            (click)="closeInviteModal()"
+            data-testid="btn-close-invite-modal"
+          >
+            Entendido, cerrar
+          </button>
+        }
+      </footer>
+    </div>
+  </div>
+}
+
+<!-- ========================================================================= -->
+<!-- MODAL: CONFIRMAR DESACTIVACIÓN (DESTRUCTIVE REMOVAL) -->
+<!-- ========================================================================= -->
+@if (memberToDeactivate(); as member) {
+  <div class="modal-backdrop">
+    <div
+      class="modal-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-deactivate-title"
+      data-testid="deactivate-confirm-modal"
+    >
+      <header class="modal-header">
+        <h2 id="modal-deactivate-title" class="modal-title text-danger">
+          <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
+          <span>Confirmar desactivación</span>
+        </h2>
+        <button
+          type="button"
+          class="btn-close"
+          (click)="closeDeactivateModal()"
+          aria-label="Cerrar modal"
+        >
+          <span nz-icon nzType="close" aria-hidden="true"></span>
+        </button>
+      </header>
+
+      <div class="modal-body">
+        <p class="modal-confirm-msg">
+          ¿Estás seguro de que deseas desactivar el acceso de <strong>{{ member.email }}</strong>?
+        </p>
+        <p class="modal-confirm-warning">
+          El usuario perderá de inmediato el acceso a los turnos de caja, registro de ventas y reportes de este negocio. Podrás reactivarlo en cualquier momento.
+        </p>
+      </div>
+
+      <footer class="modal-footer">
+        <button
+          type="button"
+          class="btn-secondary"
+          (click)="closeDeactivateModal()"
+          [disabled]="isDeactivating()"
+          data-testid="btn-cancel-deactivate"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn-danger"
+          (click)="executeDeactivation()"
+          [disabled]="isDeactivating()"
+          data-testid="btn-confirm-deactivate"
+        >
+          @if (isDeactivating()) {
+            <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+            <span>Desactivando…</span>
+          } @else {
+            <span nz-icon nzType="stop" aria-hidden="true"></span>
+            <span>Confirmar desactivación</span>
+          }
+        </button>
+      </footer>
+    </div>
+  </div>
+}
+
+<!-- ========================================================================= -->
+<!-- MODAL: CONFIRMAR REVOCACIÓN DE INVITACIÓN -->
+<!-- ========================================================================= -->
+@if (invitationToRevoke(); as invitation) {
+  <div class="modal-backdrop">
+    <div
+      class="modal-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-revoke-title"
+      data-testid="revoke-confirm-modal"
+    >
+      <header class="modal-header">
+        <h2 id="modal-revoke-title" class="modal-title text-danger">
+          <span nz-icon nzType="stop" aria-hidden="true"></span>
+          <span>Revocar invitación</span>
+        </h2>
+        <button
+          type="button"
+          class="btn-close"
+          (click)="closeRevokeModal()"
+          aria-label="Cerrar modal"
+        >
+          <span nz-icon nzType="close" aria-hidden="true"></span>
+        </button>
+      </header>
+
+      <div class="modal-body">
+        <p class="modal-confirm-msg">
+          ¿Deseas revocar la invitación enviada a <strong>{{ invitation.email }}</strong>?
+        </p>
+        <p class="modal-confirm-warning">
+          El enlace de acceso dejará de ser válido inmediatamente y no podrá ser utilizado para unirse al negocio.
+        </p>
+      </div>
+
+      <footer class="modal-footer">
+        <button
+          type="button"
+          class="btn-secondary"
+          (click)="closeRevokeModal()"
+          [disabled]="isRevoking()"
+          data-testid="btn-cancel-revoke"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn-danger"
+          (click)="executeRevoke()"
+          [disabled]="isRevoking()"
+          data-testid="btn-confirm-revoke"
+        >
+          @if (isRevoking()) {
+            <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+            <span>Revocando…</span>
+          } @else {
+            <span>Revocar invitación</span>
+          }
+        </button>
+      </footer>
+    </div>
+  </div>
+}

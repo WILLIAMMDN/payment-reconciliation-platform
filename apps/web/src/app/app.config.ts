@@ -49,6 +49,20 @@ import {
   ReconciliationOutline,
   UnorderedListOutline,
   WarningOutline,
+  TeamOutline,
+  UserAddOutline,
+  MailOutline,
+  UserOutline,
+  CrownOutline,
+  SafetyCertificateOutline,
+  ArrowUpOutline,
+  ArrowDownOutline,
+  PauseCircleOutline,
+  PlayCircleOutline,
+  CopyOutline,
+  SendOutline,
+  StopOutline,
+  UsergroupDeleteOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { routes } from './app.routes';
@@ -104,6 +118,20 @@ const icons = [
   ReconciliationOutline,
   UnorderedListOutline,
   WarningOutline,
+  TeamOutline,
+  UserAddOutline,
+  MailOutline,
+  UserOutline,
+  CrownOutline,
+  SafetyCertificateOutline,
+  ArrowUpOutline,
+  ArrowDownOutline,
+  PauseCircleOutline,
+  PlayCircleOutline,
+  CopyOutline,
+  SendOutline,
+  StopOutline,
+  UsergroupDeleteOutline,
 ];
 
 export const appConfig: ApplicationConfig = {
