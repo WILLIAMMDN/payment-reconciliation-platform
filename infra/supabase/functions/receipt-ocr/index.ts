@@ -18,10 +18,11 @@ function readTimeoutMs(): number {
 }
 
 function readAllowedOrigins(): readonly string[] {
-  return readEnv('OCR_ALLOWED_ORIGINS')
+  const configured = readEnv('OCR_ALLOWED_ORIGINS')
     .split(',')
     .map((origin) => origin.trim())
     .filter((origin) => origin.length > 0);
+  return configured.length > 0 ? configured : ['https://qadra.web.app'];
 }
 
 /** Structured, image-free and secret-free access log. */

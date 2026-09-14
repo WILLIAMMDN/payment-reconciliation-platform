@@ -32,7 +32,8 @@ export class FastReceiptOcrService {
   private readonly authSession = inject(AuthSessionService);
   private readonly localOcr = inject(LocalEvidenceOcrService);
 
-  private readonly sessions = signal<ReadonlyMap<string, FastOcrSession>>(new Map());
+  private readonly storagePrefix = 'qadra-fast-ocr:';
+  private readonly sessions = signal<ReadonlyMap<string, FastOcrSession>>(this.restoreSessions());
 
   getSession(paymentId: string): FastOcrSession | undefined {
     return this.sessions().get(paymentId);
@@ -42,6 +43,7 @@ export class FastReceiptOcrService {
     const next = new Map(this.sessions());
     next.delete(paymentId);
     this.sessions.set(next);
+    this.removePersistedSession(paymentId);
   }
 
   /**
@@ -57,7 +59,8 @@ export class FastReceiptOcrService {
   async processReceipt(paymentId: string, file: File): Promise<FastOcrSession> {
     const totalStartedAt = performance.now();
 
-    // 1. Mark as reading
+    // 1. Mark as reading and discard any stale result for this payment.
+    this.removePersistedSession(paymentId);
     this.updateSession(paymentId, {
       paymentId,
       status: 'reading',
@@ -189,5 +192,42 @@ export class FastReceiptOcrService {
     const next = new Map(this.sessions());
     next.set(paymentId, session);
     this.sessions.set(next);
+
+    if (session.status === 'found' || session.status === 'review' || session.status === 'unreadable') {
+      this.persistSession(session);
+    }
+  }
+
+  private restoreSessions(): ReadonlyMap<string, FastOcrSession> {
+    const restored = new Map<string, FastOcrSession>();
+    try {
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const key = sessionStorage.key(i);
+        if (!key?.startsWith(this.storagePrefix)) continue;
+        const raw = sessionStorage.getItem(key);
+        if (!raw) continue;
+        const session = JSON.parse(raw) as FastOcrSession;
+        if (session?.paymentId) restored.set(session.paymentId, session);
+      }
+    } catch {
+      // Session storage is an optimization only; OCR still works without it.
+    }
+    return restored;
+  }
+
+  private persistSession(session: FastOcrSession): void {
+    try {
+      sessionStorage.setItem(`${this.storagePrefix}${session.paymentId}`, JSON.stringify(session));
+    } catch {
+      // Ignore storage restrictions/private mode failures.
+    }
+  }
+
+  private removePersistedSession(paymentId: string): void {
+    try {
+      sessionStorage.removeItem(`${this.storagePrefix}${paymentId}`);
+    } catch {
+      // Ignore storage restrictions/private mode failures.
+    }
   }
 }

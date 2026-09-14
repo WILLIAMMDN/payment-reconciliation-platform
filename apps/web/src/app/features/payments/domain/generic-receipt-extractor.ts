@@ -86,9 +86,9 @@ export function extractGenericReceipt(payload: ReceiptOcrPayload): ExtractedRece
   const amountCandidate = extractAmount(text, lines);
   const currencyCandidate = extractCurrency(text, amountCandidate);
   const opCandidate = extractOperationCode(text, lines, payload.words);
-  const dateCandidate = extractOccurredAt(text, lines);
-  const counterpartyCandidate = extractCounterparty(text, lines, payload.words);
-  const methodCandidate = extractPaymentMethod(text, lines);
+  const dateCandidate = extractOccurredAt(text);
+  const counterpartyCandidate = extractCounterparty(text, lines);
+  const methodCandidate = extractPaymentMethod(text);
 
   // Calculate overall confidence and gaps
   const hasGaps = !amountCandidate || !opCandidate;
@@ -289,7 +289,7 @@ function cleanOpCode(raw: string): string | undefined {
 /**
  * Extracts occurred_at timestamp or date string.
  */
-function extractOccurredAt(text: string, lines: readonly string[]): ExtractedCandidate<string> | undefined {
+function extractOccurredAt(text: string): ExtractedCandidate<string> | undefined {
   // Pattern 1: Date + time: 14/09/2026 12:30 (:00)? (am|pm)?
   const fullDateTimeRegex =
     /\b([0-3]?[0-9][/-][0-1]?[0-9][/-](?:20)?[0-9]{2})\s+(?:a\s+las\s+)?([0-2]?[0-9]:[0-5][0-9](?::[0-5][0-9])?(?:\s*[ap]\.?m\.?)?)/i;
@@ -347,8 +347,7 @@ function normalizeDateString(raw: string): string | undefined {
  */
 function extractCounterparty(
   text: string,
-  lines: readonly string[],
-  words?: readonly ReceiptOcrWord[]
+  lines: readonly string[]
 ): ExtractedCandidate<string> | undefined {
   // Pattern 1: Labeled: "Para: Juan Perez", "Destino: Comercial S.A.", "Enviaste a Carlos"
   // Note: Match only single-line text without matching newline characters
@@ -396,7 +395,7 @@ function cleanName(raw: string): string | undefined {
 /**
  * Extracts payment method / banking institution when explicitly mentioned.
  */
-function extractPaymentMethod(text: string, lines: readonly string[]): ExtractedCandidate<string> | undefined {
+function extractPaymentMethod(text: string): ExtractedCandidate<string> | undefined {
   const upper = text.toUpperCase();
 
   if (/\b(?:YAPE|YAPEASTE)\b/.test(upper)) {

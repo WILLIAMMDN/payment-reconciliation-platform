@@ -31,7 +31,6 @@ import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
 import { LocalEvidenceOcrService } from '../../data-access/local-evidence-ocr.service';
 import { LocalOcrStateService } from '../../data-access/local-ocr-state.service';
 import { FastReceiptOcrService } from '../../data-access/fast-receipt-ocr.service';
-import { LocalOcrStatusComponent } from '../../ui/local-ocr-status/local-ocr-status.component';
 
 export type EvidenceUploadState =
   | 'idle'
@@ -203,8 +202,7 @@ export class PaymentDetailPageComponent implements OnInit {
 
   async processEvidenceUpload(
     file: File,
-    source: EvidenceCaptureSource,
-    analyzeLocally = true
+    source: EvidenceCaptureSource
   ): Promise<void> {
     const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
     let mimeType = file.type;
@@ -360,8 +358,7 @@ export class PaymentDetailPageComponent implements OnInit {
     } else {
       await this.processEvidenceUpload(
         this.selectedEvidenceFile,
-        this.selectedCaptureSource,
-        false
+        this.selectedCaptureSource
       );
     }
   }

@@ -1,6 +1,6 @@
 # Receipt OCR Gateway Contract
 
-Status: Accepted by **OCR-SPACE-001**. See `docs/adr/ADR-012-ocr-space-edge-gateway.md`.
+Status: Accepted by **OCR-SPACE-001**. See `docs/adr/ADR-013-ocr-space-edge-gateway.md`.
 
 `receipt-ocr` is a Supabase Edge Function that exposes OCR.space engine 2 to the browser. It is a
 text-extraction gateway only. It does not classify Yape, Plin or bank receipts, does not read

@@ -46,7 +46,6 @@ import { FastReceiptOcrService } from '../../../payments/data-access/fast-receip
 describe('Fast OCR Flow Integration (imagen -> mock receipt-ocr -> campos visibles)', () => {
   let component: NewSalePageComponent;
   let fixture: ComponentFixture<NewSalePageComponent>;
-  let salesRepo: SalesRepository;
   let paymentsRepo: PaymentsRepository;
   let shiftContext: ShiftContextService;
   let connectivity: ConnectivityService;
@@ -170,8 +169,6 @@ describe('Fast OCR Flow Integration (imagen -> mock receipt-ocr -> campos visibl
         },
       ],
     }).compileComponents();
-
-    salesRepo = TestBed.inject(SalesRepository);
     paymentsRepo = TestBed.inject(PaymentsRepository);
     shiftContext = TestBed.inject(ShiftContextService);
     connectivity = TestBed.inject(ConnectivityService);

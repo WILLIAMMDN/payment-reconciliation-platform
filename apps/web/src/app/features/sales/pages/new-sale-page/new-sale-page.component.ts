@@ -33,7 +33,6 @@ import { APP_CONFIG } from '../../../../core/config/app-config.token';
 import { LocalEvidenceOcrService } from '../../../payments/data-access/local-evidence-ocr.service';
 import { LocalOcrStateService } from '../../../payments/data-access/local-ocr-state.service';
 import { FastReceiptOcrService } from '../../../payments/data-access/fast-receipt-ocr.service';
-import { LocalOcrStatusComponent } from '../../../payments/ui/local-ocr-status/local-ocr-status.component';
 
 export type MutationState = 'idle' | 'loading' | 'success' | 'error';
 export type EvidenceUploadState =
@@ -494,8 +493,7 @@ export class NewSalePageComponent {
 
   async processEvidenceUpload(
     file: File,
-    source: EvidenceCaptureSource,
-    analyzeLocally = true
+    source: EvidenceCaptureSource
   ): Promise<void> {
     const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
     if (!allowedMimeTypes.includes(file.type)) {
@@ -659,8 +657,7 @@ export class NewSalePageComponent {
       // Si falla subida, solicita nuevo upload intent y reintenta la subida
       await this.processEvidenceUpload(
         this.selectedEvidenceFile,
-        this.selectedCaptureSource,
-        false
+        this.selectedCaptureSource
       );
     }
   }

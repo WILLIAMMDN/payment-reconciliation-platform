@@ -3,7 +3,7 @@
 Online OCR gateway for payment evidence. The browser uploads a derived JPEG/PNG, the function calls
 OCR.space engine 2 with the server-held key and returns the Qadra-normalized result.
 
-Contract: `docs/api/RECEIPT-OCR-CONTRACT.md`. Rationale: `docs/adr/ADR-012-ocr-space-edge-gateway.md`.
+Contract: `docs/api/RECEIPT-OCR-CONTRACT.md`. Rationale: `docs/adr/ADR-013-ocr-space-edge-gateway.md`.
 
 ## Files
 
