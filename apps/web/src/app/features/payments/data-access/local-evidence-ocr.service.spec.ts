@@ -26,10 +26,42 @@ describe('LocalEvidenceOcrService', () => {
     service.analyze('payment-123', fakeFile);
 
     expect(beginSpy).toHaveBeenCalledWith('payment-123');
-    // In standard jsdom, createImageBitmap / Worker are not fully implemented, so isSupported() returns false
     expect(markUnavailableSpy).toHaveBeenCalledWith('payment-123', 1, null);
     const session = stateService.getForPayment('payment-123');
     expect(session?.status).toBe('unavailable');
+  });
+
+  it('does not require createImageBitmap when browser fallbacks are available', () => {
+    const workerDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
+    const bitmapDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'createImageBitmap');
+    const objectUrlDescriptor = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+
+    Object.defineProperty(globalThis, 'Worker', {
+      configurable: true,
+      value: class WorkerStub {},
+    });
+    Object.defineProperty(globalThis, 'createImageBitmap', {
+      configurable: true,
+      value: undefined,
+    });
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: vi.fn(() => 'blob:test'),
+    });
+
+    try {
+      const supportProbe = service as unknown as { isSupported(): boolean };
+      expect(supportProbe.isSupported()).toBe(true);
+    } finally {
+      if (workerDescriptor) Object.defineProperty(globalThis, 'Worker', workerDescriptor);
+      else Reflect.deleteProperty(globalThis, 'Worker');
+
+      if (bitmapDescriptor) Object.defineProperty(globalThis, 'createImageBitmap', bitmapDescriptor);
+      else Reflect.deleteProperty(globalThis, 'createImageBitmap');
+
+      if (objectUrlDescriptor) Object.defineProperty(URL, 'createObjectURL', objectUrlDescriptor);
+      else Reflect.deleteProperty(URL, 'createObjectURL');
+    }
   });
 
   it('handles ngOnDestroy cleanly without errors', () => {
