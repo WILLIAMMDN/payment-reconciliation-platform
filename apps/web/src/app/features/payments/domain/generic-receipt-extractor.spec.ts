@@ -132,4 +132,93 @@ describe('extractGenericReceipt', () => {
     expect(result.operation_code?.value).toBe('77441122');
     expect(result.hasGaps).toBe(false);
   });
+
+  it.each([
+    ['S/45', 'PEN'],
+    ['S/ 45', 'PEN'],
+    ['S/.45', 'PEN'],
+    ['S/ 45.00', 'PEN'],
+    ['PEN 45', 'PEN'],
+    ['USD 45', 'USD'],
+    ['$45', 'USD'],
+  ])('normalizes the explicit whole currency amount %s', (amountLine, currency) => {
+    const result = extractGenericReceipt({
+      parsedText: `${amountLine}\nOperaci\u00f3n: 19667953`,
+    });
+
+    expect(result.amount?.value).toBe('45.00');
+    expect(result.currency?.value).toBe(currency);
+  });
+
+  it('accepts a whole amount after a strong semantic label', () => {
+    const result = extractGenericReceipt({
+      parsedText: 'Monto: 45\nOperaci\u00f3n: 19667953',
+    });
+
+    expect(result.amount?.value).toBe('45.00');
+  });
+
+  it('extracts an unlabeled masked counterparty adjacent to a whole Yape amount', () => {
+    const result = extractGenericReceipt({
+      parsedText: `
+        \u00a1Yapeaste!
+        S/ 45
+        J*** P****
+        N\u00famero de operaci\u00f3n
+        19667953
+      `,
+    });
+
+    expect(result.payment_method?.value).toBe('YAPE');
+    expect(result.amount?.value).toBe('45.00');
+    expect(result.counterparty?.value).toBe('J*** P****');
+    expect(result.operation_code?.value).toBe('19667953');
+    expect(result.hasGaps).toBe(false);
+  });
+
+  it('extracts an adjacent business counterparty without depending on Yape', () => {
+    const result = extractGenericReceipt({
+      parsedText: `
+        Transferencia exitosa
+        PEN 125
+        COMERCIAL A*** S.A.C.
+        Operaci\u00f3n: 19667953
+      `,
+    });
+
+    expect(result.amount?.value).toBe('125.00');
+    expect(result.counterparty?.value).toBe('COMERCIAL A*** S.A.C.');
+  });
+
+  it('does not interpret an arbitrary standalone integer as an amount', () => {
+    const result = extractGenericReceipt({
+      parsedText: 'COMPROBANTE\n45\nOperaci\u00f3n: 19667953',
+    });
+
+    expect(result.amount).toBeUndefined();
+    expect(result.operation_code?.value).toBe('19667953');
+  });
+
+  it('does not treat operation metadata after an amount as a counterparty', () => {
+    const result = extractGenericReceipt({
+      parsedText: 'S/ 45\nN\u00famero de operaci\u00f3n\n19667953',
+    });
+
+    expect(result.counterparty).toBeUndefined();
+  });
+
+  it.each([
+    'Yape',
+    '14/09/2026 15:30',
+    'Celular: 987 654 321',
+    'C\u00f3digo de seguridad: AB12CD',
+    'Destino: Yape',
+    '19667953',
+  ])('rejects adjacent receipt metadata as a counterparty: %s', (metadataLine) => {
+    const result = extractGenericReceipt({
+      parsedText: `S/ 45\n${metadataLine}`,
+    });
+
+    expect(result.counterparty).toBeUndefined();
+  });
 });

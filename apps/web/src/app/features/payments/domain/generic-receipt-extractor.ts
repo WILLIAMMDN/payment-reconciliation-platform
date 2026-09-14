@@ -76,6 +76,11 @@ const MONTH_MAP: Record<string, string> = {
   diciembre: '12',
 };
 
+const EXPLICIT_CURRENCY_AMOUNT_REGEX =
+  /(?:S\/\.?|USD\b|PEN\b|\$)\s*([0-9]{1,6}(?:[.,][0-9]{2})?)\b(?![.,])/i;
+
+const ADJACENT_COUNTERPARTY_WINDOW = 3;
+
 export function extractGenericReceipt(payload: ReceiptOcrPayload): ExtractedReceiptResult {
   const text = payload.parsedText || '';
   const lines = text
@@ -128,9 +133,8 @@ export function extractGenericReceipt(payload: ReceiptOcrPayload): ExtractedRece
  * Extracts money amount from text.
  */
 function extractAmount(text: string, lines: readonly string[]): ExtractedCandidate<string> | undefined {
-  // 1. Explicit currency prefix pattern: S/ 25.00, S/. 150.50, $ 45.00, USD 100.00
-  const currencyPrefixRegex = /(?:S\/\.?|S\b|\$|USD|PEN)\s*([0-9]{1,6}(?:[.,][0-9]{2}))\b/i;
-  const matchPrefix = currencyPrefixRegex.exec(text);
+  // 1. Explicit currency prefix pattern: S/ 25, S/.45, $45, USD 100.00, PEN 45
+  const matchPrefix = EXPLICIT_CURRENCY_AMOUNT_REGEX.exec(text);
   if (matchPrefix?.[1]) {
     const norm = normalizeAmount(matchPrefix[1]);
     if (norm) {
@@ -138,9 +142,9 @@ function extractAmount(text: string, lines: readonly string[]): ExtractedCandida
     }
   }
 
-  // 2. Action or label words: Monto: 25.00, Total: 100.50, Yapeaste 25.00, Pagaste 50.00
+  // 2. Strong action or label words may carry whole or two-decimal amounts.
   const labelRegex =
-    /(?:\b(?:monto|total|importe|pago|enviaste|yapeaste|plinteaste|pagaste|recibiste)\b[^\d\n]{0,15})([0-9]{1,6}[.,][0-9]{2})\b/i;
+    /(?:\b(?:monto|total|importe|pago|enviaste|yapeaste|plinteaste|pagaste|recibiste)\b[^\d\n]{0,15})([0-9]{1,6}(?:[.,][0-9]{2})?)\b(?![.,])/i;
   const matchLabel = labelRegex.exec(text);
   if (matchLabel?.[1]) {
     const norm = normalizeAmount(matchLabel[1]);
@@ -198,10 +202,10 @@ function extractCurrency(
   text: string,
   amountCandidate?: ExtractedCandidate<string>
 ): ExtractedCandidate<string> {
-  if (/\b(?:USD|d[oó]lares|\$)\b/i.test(text)) {
+  if (/(?:\b(?:USD|d[oó]lares)\b|\$)/i.test(text)) {
     return { value: 'USD', confidence: 95 };
   }
-  if (/\b(?:S\/\.?|PEN|soles)\b/i.test(text)) {
+  if (/(?:S\/\.?|\b(?:PEN|soles)\b)/i.test(text)) {
     return { value: 'PEN', confidence: 95 };
   }
   // Default to PEN if amount exists
@@ -374,7 +378,55 @@ function extractCounterparty(
     }
   }
 
+  // Pattern 3: A nearby unlabeled name after a strong explicit-currency amount.
+  // Keep the window small and reject receipt metadata before accepting a line.
+  for (let i = 0; i < lines.length; i++) {
+    if (!EXPLICIT_CURRENCY_AMOUNT_REGEX.test(lines[i])) {
+      continue;
+    }
+
+    const windowEnd = Math.min(lines.length, i + ADJACENT_COUNTERPARTY_WINDOW + 1);
+    for (let candidateIndex = i + 1; candidateIndex < windowEnd; candidateIndex++) {
+      const candidate = cleanName(lines[candidateIndex]);
+      if (candidate && isPlausibleAdjacentCounterparty(candidate)) {
+        return { value: candidate, confidence: 72, rawText: lines[candidateIndex] };
+      }
+    }
+  }
+
   return undefined;
+}
+
+function isPlausibleAdjacentCounterparty(candidate: string): boolean {
+  if (!/\p{L}/u.test(candidate) || /^[\d\s#.,:/-]+$/.test(candidate)) {
+    return false;
+  }
+
+  if (
+    /^(?:para|destino|destinatario|beneficiario|titular)\b/i.test(candidate) ||
+    /\b(?:yape|plin|bcp|bbva|interbank|scotiabank|banco|transferencia|dep[o\u00f3]sito|efectivo|tarjeta|visa|mastercard)\b/i.test(
+      candidate,
+    ) ||
+    /\b(?:operaci[o\u00f3]n|nro\.?\s*op|referencia|constancia|c[o\u00f3]digo|transacci[o\u00f3]n|seguridad|clave|token|cci)\b/i.test(
+      candidate,
+    ) ||
+    /\b(?:monto|total|importe|pago|enviaste|yapeaste|plinteaste|pagaste|recibiste|comprobante|exitos[oa]|fecha|hora|gracias|detalle|concepto|mensaje|compartir|descargar|guardar|continuar|finalizado|aprobado)\b/i.test(
+      candidate,
+    ) ||
+    /\b(?:tel[e\u00e9]fono|celular|whatsapp)\b/i.test(candidate) ||
+    /(?:\+?51[\s-]*)?9\d{8}\b/.test(candidate) ||
+    /\b(?:[0-3]?\d[/-][0-1]?\d[/-](?:19|20)?\d{2}|[0-2]?\d:[0-5]\d)\b/.test(candidate) ||
+    /\b(?:ene(?:ro)?|feb(?:rero)?|mar(?:zo)?|abr(?:il)?|may(?:o)?|jun(?:io)?|jul(?:io)?|ago(?:sto)?|set(?:iembre)?|sep(?:tiembre)?|oct(?:ubre)?|nov(?:iembre)?|dic(?:iembre)?)\b/i.test(
+      candidate,
+    ) ||
+    /^(?=[A-Z0-9-]{4,20}$)(?=.*[A-Z])(?=.*\d)[A-Z0-9-]+$/.test(candidate)
+  ) {
+    return false;
+  }
+
+  const nameCharacters = candidate.match(/[\p{L}*]/gu)?.length ?? 0;
+  const nameParts = candidate.split(/\s+/).filter((part) => /[\p{L}*]/u.test(part));
+  return nameCharacters >= 3 && (candidate.includes('*') || nameParts.length >= 2);
 }
 
 function cleanName(raw: string): string | undefined {
