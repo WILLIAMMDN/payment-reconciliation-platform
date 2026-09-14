@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+import os
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from decimal import Decimal
@@ -109,6 +110,10 @@ def _app_using_session(session: AsyncSession) -> FastAPI:
 
 @pytest.fixture(autouse=True, scope="module")
 def ensure_minio_bucket() -> None:
+    if os.getenv("RUN_DATABASE_INTEGRATION_TESTS") != "1":
+        pytest.skip(
+            "set RUN_DATABASE_INTEGRATION_TESTS=1 to run PostgreSQL and MinIO integration tests"
+        )
     settings = Settings(environment=Environment.TEST, s3_auto_provision=True)
     adapter = S3CompatibleStorageAdapter(
         endpoint_url=settings.s3_endpoint_url,

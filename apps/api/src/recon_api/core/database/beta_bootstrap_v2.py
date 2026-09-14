@@ -31,7 +31,9 @@ async def bootstrap() -> None:
     engine = create_database_engine(get_settings())
     try:
         async with engine.begin() as connection:
-            version = await connection.scalar(text("select version_num from public.alembic_version"))
+            version = await connection.scalar(
+                text("select version_num from public.alembic_version")
+            )
             if version == "0004_shift_currency_snapshot":
                 def inspect_state(sync_connection):
                     inspector = inspect(sync_connection)
@@ -47,11 +49,15 @@ async def bootstrap() -> None:
                     missing = sorted(REQUIRED_0005_TABLES - names)
                     raise RuntimeError(f"Beta bootstrap refused: missing 0005 tables: {missing}")
                 if POST_0005_TABLES & names:
-                    raise RuntimeError("Beta bootstrap refused: later migration tables already exist")
+                    raise RuntimeError(
+                        "Beta bootstrap refused: later migration tables already exist"
+                    )
                 if "uq_shifts_id_business_id" not in shift_uniques:
                     raise RuntimeError("Beta bootstrap refused: shift tenant constraint is missing")
                 for table_name in sorted(REQUIRED_0005_TABLES):
-                    count = await connection.scalar(text(f"select count(*) from public.{table_name}"))
+                    count = await connection.scalar(
+                        text(f"select count(*) from public.{table_name}")  # noqa: S608
+                    )
                     if count:
                         raise RuntimeError(f"Beta bootstrap refused: {table_name} contains rows")
                 await connection.execute(

@@ -59,7 +59,8 @@ def _missing_0005_tables(metadata: MetaData) -> tuple[Table, Table, Table]:
         CheckConstraint("char_length(key) > 0", name="ck_idempotency_keys_key_not_empty"),
         CheckConstraint(
             "(response_status IS NULL AND response_body IS NULL AND completed_at IS NULL) OR "
-            "(response_status IS NOT NULL AND response_body IS NOT NULL AND completed_at IS NOT NULL)",
+            "(response_status IS NOT NULL AND response_body IS NOT NULL AND "
+            "completed_at IS NOT NULL)",
             name="ck_idempotency_keys_completion_consistent",
         ),
         UniqueConstraint("business_id", "key", name="uq_idempotency_keys_business_id_key"),
@@ -103,7 +104,9 @@ async def bootstrap() -> None:
     try:
         async with engine.begin() as connection:
             metadata = MetaData()
-            await connection.run_sync(metadata.reflect, schema=None, only=["alembic_version", "businesses", "users"])
+            await connection.run_sync(
+                metadata.reflect, schema=None, only=["alembic_version", "businesses", "users"]
+            )
             version_table = metadata.tables["alembic_version"]
             version = await connection.scalar(select(version_table.c.version_num))
             if version == "0004_shift_currency_snapshot":
@@ -115,11 +118,17 @@ async def bootstrap() -> None:
 
                 names, uniques = await connection.run_sync(inspect_state)
                 if POST_0005_TABLES & names:
-                    raise RuntimeError("Beta bootstrap refused: later migration tables already exist")
+                    raise RuntimeError(
+                        "Beta bootstrap refused: later migration tables already exist"
+                    )
                 if not PARTIAL_TABLES.issubset(names):
-                    raise RuntimeError("Beta bootstrap refused: expected partial 0005 tables are missing")
+                    raise RuntimeError(
+                        "Beta bootstrap refused: expected partial 0005 tables are missing"
+                    )
                 if "uq_shifts_id_business_id" not in uniques:
-                    raise RuntimeError("Beta bootstrap refused: shift tenant identity constraint is missing")
+                    raise RuntimeError(
+                        "Beta bootstrap refused: shift tenant identity constraint is missing"
+                    )
                 for table_name in PARTIAL_TABLES:
                     table = Table(table_name, MetaData(), autoload_with=connection.sync_engine)
                     count = await connection.scalar(select(func.count()).select_from(table))

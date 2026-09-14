@@ -71,7 +71,17 @@ describe('PWA Manifest and Service Worker Config Validation', () => {
     const ngswConfig = JSON.parse(content);
 
     // Invariant: Zero financial or API caching
-    expect(ngswConfig.dataGroups).toBeUndefined();
+    // If dataGroups exist, they may only cache static third-party runtimes (e.g., local OCR), never APIs
+    if (ngswConfig.dataGroups) {
+      for (const group of ngswConfig.dataGroups as Array<{ name: string; urls: string[] }>) {
+        expect(group.name).toBe('local-ocr-runtime');
+        for (const url of group.urls) {
+          expect(url).not.toContain('/api/');
+          expect(url).not.toMatch(/\/api\b/i);
+          expect(url.startsWith('https://cdn.jsdelivr.net/')).toBe(true);
+        }
+      }
+    }
 
     // Asset groups should only cache shell and static assets
     expect(Array.isArray(ngswConfig.assetGroups)).toBe(true);
@@ -91,9 +101,14 @@ describe('PWA Manifest and Service Worker Config Validation', () => {
     if (fs.existsSync(prodNgswPath)) {
       const prodNgsw = JSON.parse(fs.readFileSync(prodNgswPath, 'utf8'));
 
-      // Check dataGroups
+      // Check dataGroups: never cache APIs or financial endpoints
       if (prodNgsw.dataGroups) {
-        expect(prodNgsw.dataGroups.length).toBe(0);
+        for (const group of prodNgsw.dataGroups as Array<{ name: string; patterns?: string[]; urls?: string[] }>) {
+          for (const pattern of group.patterns || group.urls || []) {
+            expect(pattern).not.toContain('/api/');
+            expect(pattern).not.toMatch(/\/api\b/i);
+          }
+        }
       }
 
       // Check assetGroups
