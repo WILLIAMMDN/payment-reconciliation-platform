@@ -1,9 +1,11 @@
 import { Routes } from '@angular/router';
+import { PRELOAD_PRIMARY_ROUTE } from '../../core/routing/primary-routes-preload.strategy';
 import { permissionGuard } from '../../core/guards/permission.guard';
 
 export const PAYMENTS_ROUTES: Routes = [
   {
     path: '',
+    data: PRELOAD_PRIMARY_ROUTE,
     loadComponent: () =>
       import('./pages/payments-list-page/payments-list-page.component').then(
         (m) => m.PaymentsListPageComponent

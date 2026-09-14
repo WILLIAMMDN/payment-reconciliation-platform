@@ -2,6 +2,7 @@
 import { ShellComponent } from './layout/shell/shell.component';
 import { permissionGuard } from './core/guards/permission.guard';
 import { authGuard } from './core/guards/auth.guard';
+import { PRELOAD_PRIMARY_ROUTE } from './core/routing/primary-routes-preload.strategy';
 
 export const routes: Routes = [
   {
@@ -34,6 +35,7 @@ export const routes: Routes = [
       },
       {
         path: 'dashboard',
+        data: PRELOAD_PRIMARY_ROUTE,
         loadChildren: () =>
           import('./features/dashboard/dashboard.routes').then(
             (m) => m.DASHBOARD_ROUTES
@@ -41,11 +43,13 @@ export const routes: Routes = [
       },
       {
         path: 'sales',
+        data: PRELOAD_PRIMARY_ROUTE,
         loadChildren: () =>
           import('./features/sales/sales.routes').then((m) => m.SALES_ROUTES),
       },
       {
         path: 'payments',
+        data: PRELOAD_PRIMARY_ROUTE,
         loadChildren: () =>
           import('./features/payments/payments.routes').then(
             (m) => m.PAYMENTS_ROUTES
@@ -53,6 +57,7 @@ export const routes: Routes = [
       },
       {
         path: 'cash',
+        data: PRELOAD_PRIMARY_ROUTE,
         loadChildren: () =>
           import('./features/cash/cash.routes').then((m) => m.CASH_ROUTES),
       },

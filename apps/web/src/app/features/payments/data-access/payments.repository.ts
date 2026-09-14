@@ -1,4 +1,5 @@
 import { Signal } from '@angular/core';
+import { ResidentRead, ResidentReadOptions } from '../../../core/cache/resident-resource';
 import { Payment } from '../domain/payment.model';
 import {
   EvidenceCaptureSource,
@@ -19,6 +20,17 @@ import {
  */
 export abstract class PaymentsRepository {
   abstract getPayments(): Signal<readonly Payment[]>;
+
+  /**
+   * Stale-while-revalidate read. Resident payments for the active business are
+   * rendered immediately; the server is consulted only when the resident copy
+   * is missing or stale.
+   */
+  abstract ensurePaymentsLoaded(
+    options?: ResidentReadOptions
+  ): ResidentRead<readonly Payment[]>;
+
+  /** Unconditional refresh from the server (explicit user action). */
   abstract loadPayments(): Promise<readonly Payment[]>;
 
   abstract getPaymentById(paymentId: string): Promise<PaymentRead>;

@@ -156,16 +156,21 @@ export class CashPageComponent {
   });
 
   constructor() {
-    const businessId = this.businessContext.activeBusinessId();
+    const businessId =
+      this.businessContext.activeBusinessId() ?? this.config.devContext.defaultBusinessId;
     if (!businessId) {
       return;
     }
 
     this.shiftContext.initShiftForBusiness(businessId, this.canProvision()).subscribe((shift) => {
       if (shift?.status === 'OPEN') {
-        this.cashRepo.loadCashPosition(shift.id).subscribe();
+        // Reuse the resident drawer position while it is fresh. Navigation
+        // back to Caja must not re-fetch a value already on screen.
+        void this.cashRepo.ensureCashPosition().settled;
       } else if (shift?.status === 'CLOSED') {
         this.cashRepo.loadCashClose(shift.id).subscribe();
+      }
+    });
       }
     });
   }
@@ -180,7 +185,7 @@ export class CashPageComponent {
       next: (shift) => {
         this.isProvisioning.set(false);
         if (shift && shift.status === 'OPEN') {
-          this.cashRepo.loadCashPosition(shift.id).subscribe();
+          void this.cashRepo.ensureCashPosition().settled;
         }
         this.message.success('Sede y caja operativa inicializadas.');
       },
@@ -228,7 +233,9 @@ export class CashPageComponent {
       this.message.success('Turno de caja abierto exitosamente');
       this.showOpenShiftModal.set(false);
       if (shift) {
-        this.cashRepo.loadCashPosition(shift.id).subscribe();
+        // A newly opened shift is a new cache scope: this always fetches, and
+        // stamps the position so the next visit to Caja reuses it.
+        void this.cashRepo.ensureCashPosition().settled;
       }
     } catch (err: unknown) {
       const msg = getApiErrorMessage(err, 'Error al abrir el turno de caja.');

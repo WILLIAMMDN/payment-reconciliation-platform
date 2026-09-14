@@ -97,9 +97,14 @@ describe('SalesListPageComponent', () => {
     expect(filterButtons).not.toContain('Tarjeta');
   });
 
-  it('displays error banner and retry button when loadSales fails', async () => {
+  it('displays error banner and retry button when the sales refresh fails', async () => {
     const salesRepo = TestBed.inject(SalesRepository);
-    vi.spyOn(salesRepo, 'loadSales').mockRejectedValueOnce(new Error('Network error on sales load'));
+    vi.spyOn(salesRepo, 'ensureSalesLoaded').mockReturnValueOnce({
+      freshness: 'stale',
+      servedFromCache: true,
+      revalidating: true,
+      settled: Promise.reject(new Error('Network error on sales load')),
+    });
 
     await component.loadSales();
     fixture.detectChanges();

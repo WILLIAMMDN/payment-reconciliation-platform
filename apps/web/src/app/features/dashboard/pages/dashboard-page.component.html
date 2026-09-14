@@ -17,10 +17,10 @@
         type="button"
         class="btn-refresh-action"
         (click)="loadDashboardData()"
-        [disabled]="isLoading()"
+        [disabled]="isBusy()"
         aria-label="Actualizar datos del panel operacional"
       >
-        <span nz-icon nzType="reload" [nzSpin]="isLoading()" aria-hidden="true"></span>
+        <span nz-icon nzType="reload" [nzSpin]="isBusy()" aria-hidden="true"></span>
         <span class="btn-refresh-text">Actualizar</span>
       </button>
 
@@ -37,10 +37,22 @@
 
   <!-- Operational Feedback Banners -->
   <div class="dashboard-notices-container">
+    <!-- Full-page loading only when there is nothing resident to render. -->
     @if (isLoading()) {
       <app-notice-banner
         variant="loading"
         message="Cargando información operacional del turno..."
+      ></app-notice-banner>
+    }
+
+    <!-- Resident data stayed on screen but the silent refresh failed. -->
+    @if (staleNotice(); as staleMsg) {
+      <app-notice-banner
+        variant="warning"
+        title="Datos sin actualizar"
+        [message]="staleMsg"
+        actionLabel="Reintentar"
+        (actionClick)="loadDashboardData()"
       ></app-notice-banner>
     }
 

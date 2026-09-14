@@ -11,6 +11,7 @@ import { PaymentStatusBadgeComponent } from '../../../../shared/ui/payment-statu
 import { isDigitalMethod } from '../../domain/payment.model';
 import { OcrResultCardComponent } from '../../ui/ocr-result-card/ocr-result-card.component';
 import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
+import { ResidentReadOptions } from '../../../../core/cache/resident-resource';
 
 import { formatBigIntToExactMoney, parseExactMoneyToBigInt } from '../../../../shared/domain/money';
 
@@ -43,14 +44,33 @@ export class PaymentsListPageComponent implements OnInit {
   readonly isDigitalMethod = isDigitalMethod;
 
   ngOnInit(): void {
-    void this.loadPayments();
+    void this.syncPayments();
   }
 
+  /** Explicit user refresh: always revalidate against the server. */
   async loadPayments(): Promise<void> {
-    this.isLoading.set(true);
-    this.errorMessage.set(null);
+    await this.syncPayments({ force: true });
+  }
+
+  /**
+   * Reuses the resident payments of the active business so navigating back to
+   * the list paints immediately, revalidating only when missing or stale.
+   */
+  private async syncPayments(options: ResidentReadOptions = {}): Promise<void> {
+    const read = this.paymentsRepo.ensurePaymentsLoaded(options);
+    if (!read.revalidating) {
+      this.errorMessage.set(null);
+      return;
+    }
+
+    if (!read.servedFromCache) {
+      this.isLoading.set(true);
+      this.errorMessage.set(null);
+    }
+
     try {
-      await this.paymentsRepo.loadPayments();
+      await read.settled;
+      this.errorMessage.set(null);
     } catch (err: unknown) {
       this.errorMessage.set(getApiErrorMessage(err, 'Error al consultar el historial de pagos'));
     } finally {
