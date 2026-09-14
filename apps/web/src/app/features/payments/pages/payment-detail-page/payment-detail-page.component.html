@@ -224,12 +224,8 @@
           </div>
         }
 
-        @if (uploadState() !== 'idle' && uploadState() !== 'uploaded') {
-          <app-local-ocr-status [paymentId]="p.id"></app-local-ocr-status>
-        }
-
         <!-- Case 1: No Evidence Attached Yet (Flat capture panel) -->
-        @if (evidenceState() === 'loaded' && evidenceList().length === 0 && uploadState() === 'idle') {
+        @if (evidenceState() === 'loaded' && evidenceList().length === 0 && uploadState() === 'idle' && !previewUrl()) {
           <div class="capture-actions-panel" data-testid="no-evidence-capture-box">
             <p class="capture-description">
               Sin comprobante adjunto. Toma una foto del comprobante o sube una imagen para habilitar la extracción y conciliación.
@@ -313,7 +309,7 @@
         }
 
         <div class="ocr-card-container">
-          <app-ocr-result-card [paymentId]="p.id"></app-ocr-result-card>
+          <app-ocr-result-card [paymentId]="p.id" [previewUrl]="previewUrl()"></app-ocr-result-card>
         </div>
       </div>
     }

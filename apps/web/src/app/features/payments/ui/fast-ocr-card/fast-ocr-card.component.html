@@ -1,0 +1,171 @@
+<div class="fast-ocr-container" data-testid="fast-ocr-card">
+  @if (previewUrl) {
+    <div class="evidence-preview-row" data-testid="evidence-preview-row">
+      <div class="thumbnail-wrapper">
+        <img [src]="previewUrl" alt="Vista previa del comprobante" class="evidence-thumbnail" />
+      </div>
+      <div class="thumbnail-meta">
+        <span class="thumbnail-label">Comprobante adjunto</span>
+        <span class="thumbnail-sub">Imagen cargada para análisis</span>
+      </div>
+    </div>
+  }
+
+  <!-- Estado 1: Leyendo comprobante -->
+  @if (status() === 'reading') {
+    <div class="ocr-status-card state-reading" role="status" aria-live="polite" data-testid="state-reading">
+      <div class="status-indicator-col">
+        <span nz-icon nzType="sync" [nzSpin]="true" class="status-spin-icon" aria-hidden="true"></span>
+      </div>
+      <div class="status-content-col">
+        <h4 class="status-title">Leyendo comprobante</h4>
+        <p class="status-desc">
+          Extrayendo datos ópticos del comprobante en segundo plano. Puedes continuar usando la pantalla.
+        </p>
+      </div>
+    </div>
+  }
+
+  <!-- Estado 2: Datos encontrados -->
+  @if (status() === 'found' && result(); as res) {
+    <div class="ocr-status-card state-found" data-testid="state-found">
+      <div class="card-header-row">
+        <div class="header-badge-col">
+          <span class="status-badge status-badge-success" data-testid="fast-ocr-title">
+            <span nz-icon nzType="check-circle" class="badge-icon" aria-hidden="true"></span>
+            <span>Datos encontrados</span>
+          </span>
+        </div>
+        @if (res.overallConfidence > 0) {
+          <span class="confidence-tag" data-testid="overall-confidence-tag">
+            Confianza: {{ res.overallConfidence }}%
+          </span>
+        }
+      </div>
+
+      <div class="extracted-fields-grid" data-testid="extracted-fields-grid">
+        @if (res.payment_method; as method) {
+          <div class="field-item" data-testid="extracted-method">
+            <span class="field-label">Método:</span>
+            <strong class="field-value">{{ formatMethod(method.value) }}</strong>
+          </div>
+        }
+
+        @if (res.amount; as amt) {
+          <div class="field-item" data-testid="extracted-amount">
+            <span class="field-label">Monto:</span>
+            <strong class="field-value amount-highlight">
+              {{ formatAmount(amt.value, res.currency?.value) }}
+            </strong>
+          </div>
+        }
+
+        @if (res.operation_code; as op) {
+          <div class="field-item" data-testid="extracted-operation-code">
+            <span class="field-label">Operación:</span>
+            <span class="field-value font-mono">{{ op.value }}</span>
+          </div>
+        }
+
+        @if (res.occurred_at; as dt) {
+          <div class="field-item" data-testid="extracted-date">
+            <span class="field-label">Fecha y hora:</span>
+            <span class="field-value">{{ dt.value }}</span>
+          </div>
+        }
+
+        @if (res.counterparty; as cp) {
+          <div class="field-item" data-testid="extracted-counterparty">
+            <span class="field-label">Destinatario:</span>
+            <span class="field-value">{{ cp.value }}</span>
+          </div>
+        }
+      </div>
+
+      <p class="financial-advisory-note">
+        Lectura orientativa del comprobante. La lectura no confirma recepción de fondos en cuenta bancaria.
+      </p>
+    </div>
+  }
+
+  <!-- Estado 3: Revisar datos -->
+  @if (status() === 'review' && result(); as res) {
+    <div class="ocr-status-card state-review" data-testid="state-review">
+      <div class="card-header-row">
+        <div class="header-badge-col">
+          <span class="status-badge status-badge-warning">
+            <span nz-icon nzType="exclamation-circle" class="badge-icon" aria-hidden="true"></span>
+            <span>Revisar datos</span>
+          </span>
+        </div>
+        <span class="gaps-notice">Verificación recomendada</span>
+      </div>
+
+      <p class="review-prompt-text">
+        Algunos datos del comprobante requieren revisión o no fueron legibles con suficiente claridad.
+      </p>
+
+      <div class="extracted-fields-grid">
+        <div class="field-item">
+          <span class="field-label">Método:</span>
+          <span class="field-value" [class.empty-field]="!res.payment_method">
+            {{ formatMethod(res.payment_method?.value) }}
+          </span>
+        </div>
+
+        <div class="field-item">
+          <span class="field-label">Monto:</span>
+          <span class="field-value amount-highlight" [class.empty-field]="!res.amount">
+            {{ formatAmount(res.amount?.value, res.currency?.value) }}
+          </span>
+        </div>
+
+        <div class="field-item">
+          <span class="field-label">Operación:</span>
+          <span class="field-value font-mono" [class.empty-field]="!res.operation_code">
+            {{ res.operation_code?.value || 'No detectado' }}
+          </span>
+        </div>
+
+        <div class="field-item">
+          <span class="field-label">Destinatario:</span>
+          <span class="field-value" [class.empty-field]="!res.counterparty">
+            {{ res.counterparty?.value || 'No detectado' }}
+          </span>
+        </div>
+      </div>
+
+      <div class="review-action-row">
+        <button
+          type="button"
+          class="btn-review-cta"
+          (click)="navigateToReview()"
+          data-testid="btn-fast-review"
+        >
+          <span nz-icon nzType="edit" aria-hidden="true"></span>
+          <span>Revisar datos</span>
+        </button>
+      </div>
+
+      <p class="financial-advisory-note">
+        Lectura orientativa del comprobante. La lectura no confirma recepción de fondos en cuenta bancaria.
+      </p>
+    </div>
+  }
+
+  <!-- Estado 4: No se pudo leer -->
+  @if (status() === 'unreadable') {
+    <div class="ocr-status-card state-unreadable" role="alert" data-testid="state-unreadable">
+      <div class="status-indicator-col">
+        <span nz-icon nzType="info-circle" class="unreadable-icon text-muted" aria-hidden="true"></span>
+      </div>
+      <div class="status-content-col">
+        <h4 class="status-title">No se pudo leer</h4>
+        <p class="status-desc">
+          No pudimos leer los datos de este comprobante. Verifica los datos manualmente o intenta con otra foto más nítida.
+        </p>
+        <span class="unreadable-sub">El pago permanece registrado de forma segura.</span>
+      </div>
+    </div>
+  }
+</div>

@@ -71,6 +71,20 @@ export class LocalEvidenceOcrService implements OnDestroy {
     this.queue = run.catch(() => undefined);
   }
 
+  /**
+   * Fallback recognition using local Tesseract.js.
+   * Invoked ONLY if the primary online OCR.space edge function is unavailable
+   * or in future offline mode.
+   */
+  async recognizeFallback(image: Blob | File): Promise<string> {
+    if (!this.isSupported()) {
+      throw new Error('browser_unsupported');
+    }
+    const worker = await this.getOcrWorker();
+    const result = await worker.recognize(image);
+    return result.data.text || '';
+  }
+
   ngOnDestroy(): void {
     this.preprocessWorker?.terminate();
     this.preprocessWorker = null;

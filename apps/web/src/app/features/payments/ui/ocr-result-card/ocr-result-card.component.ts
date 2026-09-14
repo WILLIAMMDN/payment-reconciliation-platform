@@ -34,6 +34,8 @@ import {
 import { isReviewEligible } from '../../domain/evidence-review';
 import { LocalOcrStatusComponent } from '../local-ocr-status/local-ocr-status.component';
 import { LocalOcrStateService } from '../../data-access/local-ocr-state.service';
+import { FastReceiptOcrService } from '../../data-access/fast-receipt-ocr.service';
+import { FastOcrCardComponent } from '../fast-ocr-card/fast-ocr-card.component';
 
 export type OcrCardState =
   | 'idle'
@@ -49,7 +51,7 @@ export type OcrCardState =
 @Component({
   selector: 'app-ocr-result-card',
   standalone: true,
-  imports: [NzIconDirective, LocalOcrStatusComponent],
+  imports: [NzIconDirective, LocalOcrStatusComponent, FastOcrCardComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ocr-result-card.component.html',
   styleUrl: './ocr-result-card.component.css',
@@ -61,12 +63,20 @@ export class OcrResultCardComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly localOcrState = inject(LocalOcrStateService);
+  private readonly fastOcrService = inject(FastReceiptOcrService);
 
   @Input({ required: true }) paymentId!: string;
   @Input() initialEvidenceId?: string;
   @Input() autoStart: boolean = true;
+  @Input() previewUrl?: string | null = null;
 
   readonly isOnline = this.connectivity.isOnline;
+
+  readonly fastOcrSession = computed(() => this.fastOcrService.getSession(this.paymentId));
+  readonly isFastOcrActive = computed(() => {
+    const s = this.fastOcrSession();
+    return s !== undefined && s.status !== 'idle';
+  });
 
   readonly cardState = signal<OcrCardState>('idle');
   readonly evidence = signal<PaymentEvidenceRead | null>(null);
@@ -136,6 +146,12 @@ export class OcrResultCardComponent implements OnInit {
   startTracking(): void {
     this.pollCount = 0;
     this.safeErrorMessage.set(null);
+
+    if (this.isFastOcrActive()) {
+      // Fast direct OCR is managing this payment directly.
+      // Polling is completely skipped in normal online flow!
+      return;
+    }
 
     if (!this.connectivity.isOnline()) {
       this.cardState.set('offline');

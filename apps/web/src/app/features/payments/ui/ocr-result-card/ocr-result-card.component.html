@@ -1,8 +1,15 @@
 <div class="ocr-card-container" data-testid="ocr-result-card">
-  <!-- Status Badge & Header -->
-  <div class="ocr-header-row">
-    <div class="header-status-badge">
-      @if (cardState() === 'load-error') {
+  @if (isFastOcrActive()) {
+    <app-fast-ocr-card
+      [paymentId]="paymentId"
+      [previewUrl]="previewUrl"
+      [evidenceId]="evidence()?.id"
+    ></app-fast-ocr-card>
+  } @else {
+    <!-- Status Badge & Header -->
+    <div class="ocr-header-row">
+      <div class="header-status-badge">
+        @if (cardState() === 'load-error') {
         <span class="ocr-status-indicator status-warning" role="status" data-testid="pill-load-error">
           <span nz-icon nzType="warning" class="status-icon" aria-hidden="true"></span>
           <span>Resultado pendiente de carga</span>
@@ -388,5 +395,6 @@
         </span>
       </div>
     </div>
+  }
   }
 </div>

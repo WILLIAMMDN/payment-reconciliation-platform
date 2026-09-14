@@ -32,6 +32,7 @@ import { MoneyDisplayComponent } from '../../../../shared/ui/money-display/money
 import { APP_CONFIG } from '../../../../core/config/app-config.token';
 import { LocalEvidenceOcrService } from '../../../payments/data-access/local-evidence-ocr.service';
 import { LocalOcrStateService } from '../../../payments/data-access/local-ocr-state.service';
+import { FastReceiptOcrService } from '../../../payments/data-access/fast-receipt-ocr.service';
 import { LocalOcrStatusComponent } from '../../../payments/ui/local-ocr-status/local-ocr-status.component';
 
 export type MutationState = 'idle' | 'loading' | 'success' | 'error';
@@ -53,7 +54,6 @@ export type EvidenceUploadState =
     NzIconDirective,
     OcrResultCardComponent,
     MoneyDisplayComponent,
-    LocalOcrStatusComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './new-sale-page.component.html',
@@ -71,8 +71,10 @@ export class NewSalePageComponent {
   private readonly config = inject(APP_CONFIG, { optional: true });
   private readonly localOcr = inject(LocalEvidenceOcrService);
   private readonly localOcrState = inject(LocalOcrStateService);
+  private readonly fastOcr = inject(FastReceiptOcrService);
 
   readonly isOnline = this.connectivity.isOnline;
+  readonly previewUrl = signal<string | null>(null);
 
   // Shift state
   readonly isShiftOpen = this.shiftContext.isShiftOpen;
@@ -253,7 +255,15 @@ export class NewSalePageComponent {
 
   resetSaleForm(): void {
     const paymentId = this.recordedPayment()?.id;
-    if (paymentId) this.localOcrState.clearPayment(paymentId);
+    if (paymentId) {
+      this.localOcrState.clearPayment(paymentId);
+      this.fastOcr.clearSession(paymentId);
+    }
+    const currentUrl = this.previewUrl();
+    if (currentUrl) {
+      URL.revokeObjectURL(currentUrl);
+      this.previewUrl.set(null);
+    }
     this.createdSaleContext.set(null);
     this.recordedPayment.set(null);
     this.uploadedEvidence.set(null);
@@ -513,9 +523,12 @@ export class NewSalePageComponent {
     this.selectedEvidenceFile = file;
     this.selectedCaptureSource = source;
 
-    if (analyzeLocally) {
-      this.localOcr.analyze(payment.id, file);
-    }
+    // Immediate preview
+    const objectUrl = URL.createObjectURL(file);
+    this.previewUrl.set(objectUrl);
+
+    // Parallel Path B: Fast OCR extraction (does not wait for Path A!)
+    void this.fastOcr.processReceipt(payment.id, file);
 
     if (!this.connectivity.isOnline()) {
       this.evidenceErrorMessage.set('Sin conexión. Para registrar ventas o pagos necesitas volver a estar en línea.');

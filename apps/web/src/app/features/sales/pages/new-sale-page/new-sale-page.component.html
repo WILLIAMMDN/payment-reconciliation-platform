@@ -222,12 +222,7 @@
           data-testid="file-input"
         />
 
-        <!-- Upload State Machine -->
-        @if (evidenceState() !== 'idle' && evidenceState() !== 'uploaded') {
-          <app-local-ocr-status [paymentId]="payment.id"></app-local-ocr-status>
-        }
-
-        @if (evidenceState() === 'idle') {
+        @if (evidenceState() === 'idle' && !previewUrl()) {
           <div class="evidence-actions-box">
             <p class="upload-lead-text">Selecciona una opción para adjuntar el comprobante:</p>
             <div class="upload-options-grid">
@@ -265,62 +260,45 @@
           </div>
         }
 
-        @if (evidenceState() === 'preparing') {
+        @if (evidenceState() === 'preparing' || evidenceState() === 'uploading' || evidenceState() === 'finalizing') {
           <div class="state-progress-card" role="status">
             <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
             <div class="progress-details">
-              <span class="progress-stage-title">Preparando comprobante...</span>
-              <span class="progress-stage-desc">Calculando huella SHA-256 en el navegador con Web Crypto</span>
+              <span class="progress-stage-title">Guardando evidencia original...</span>
+              <span class="progress-stage-desc">Transfiriendo archivo al almacenamiento seguro (S3/MinIO)</span>
             </div>
           </div>
         }
 
-        @if (evidenceState() === 'uploading') {
-          <div class="state-progress-card" role="status">
-            <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
-            <div class="progress-details">
-              <span class="progress-stage-title">Subiendo comprobante...</span>
-              <span class="progress-stage-desc">Transfiriendo archivo directamente al almacenamiento seguro (S3/MinIO)</span>
-            </div>
-          </div>
-        }
-
-        @if (evidenceState() === 'finalizing') {
-          <div class="state-progress-card" role="status">
-            <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
-            <div class="progress-details">
-              <span class="progress-stage-title">Finalizando registro...</span>
-              <span class="progress-stage-desc">Registrando evidencia en el sistema de manera atómica</span>
-            </div>
-          </div>
-        }
-
-        @if (evidenceState() === 'uploaded') {
+        @if (previewUrl() || evidenceState() === 'uploaded') {
           <div class="evidence-post-upload-flow" data-testid="evidence-post-upload-flow">
-            <div class="state-success-card" role="status">
-              <span nz-icon nzType="check-circle" class="success-status-icon" aria-hidden="true"></span>
-              <div class="success-details">
-                <h4 class="success-headline">Comprobante recibido</h4>
-                <p class="success-message">
-                  La evidencia quedó vinculada al pago digital. Seguimiento del análisis en curso:
-                </p>
-                @if (uploadedEvidence(); as evi) {
-                  <details class="evidence-technical-details" data-testid="evidence-technical-details">
-                    <summary class="technical-details-summary">Detalles del archivo</summary>
-                    <div class="evidence-metadata-list">
-                      <span><strong>Hash SHA-256:</strong> <code>{{ evi.sha256 | slice: 0: 20 }}...</code></span>
-                      <span><strong>Tamaño:</strong> {{ evi.size_bytes }} bytes</span>
-                      <span><strong>Origen:</strong> {{ evi.capture_source }}</span>
-                    </div>
-                  </details>
-                }
+            @if (evidenceState() === 'uploaded') {
+              <div class="state-success-card" role="status">
+                <span nz-icon nzType="check-circle" class="success-status-icon" aria-hidden="true"></span>
+                <div class="success-details">
+                  <h4 class="success-headline">Comprobante recibido</h4>
+                  <p class="success-message">
+                    La evidencia quedó vinculada al pago digital.
+                  </p>
+                  @if (uploadedEvidence(); as evi) {
+                    <details class="evidence-technical-details" data-testid="evidence-technical-details">
+                      <summary class="technical-details-summary">Detalles del archivo</summary>
+                      <div class="evidence-metadata-list">
+                        <span><strong>Hash SHA-256:</strong> <code>{{ evi.sha256 | slice: 0: 20 }}...</code></span>
+                        <span><strong>Tamaño:</strong> {{ evi.size_bytes }} bytes</span>
+                        <span><strong>Origen:</strong> {{ evi.capture_source }}</span>
+                      </div>
+                    </details>
+                  }
+                </div>
               </div>
-            </div>
+            }
 
             <!-- Real OCR tracking pipeline card (WEB-VS02-003) -->
             <app-ocr-result-card
               [paymentId]="payment.id"
               [initialEvidenceId]="uploadedEvidence()?.id"
+              [previewUrl]="previewUrl()"
             ></app-ocr-result-card>
           </div>
         }

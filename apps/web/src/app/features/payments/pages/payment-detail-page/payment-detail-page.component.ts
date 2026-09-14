@@ -30,6 +30,7 @@ import { OcrResultCardComponent } from '../../ui/ocr-result-card/ocr-result-card
 import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
 import { LocalEvidenceOcrService } from '../../data-access/local-evidence-ocr.service';
 import { LocalOcrStateService } from '../../data-access/local-ocr-state.service';
+import { FastReceiptOcrService } from '../../data-access/fast-receipt-ocr.service';
 import { LocalOcrStatusComponent } from '../../ui/local-ocr-status/local-ocr-status.component';
 
 export type EvidenceUploadState =
@@ -51,7 +52,6 @@ export type EvidenceUploadState =
     PaymentMethodBadgeComponent,
     PaymentStatusBadgeComponent,
     OcrResultCardComponent,
-    LocalOcrStatusComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './payment-detail-page.component.html',
@@ -67,9 +67,11 @@ export class PaymentDetailPageComponent implements OnInit {
   private readonly transactionTracker = inject(TransactionTrackerService);
   private readonly localOcr = inject(LocalEvidenceOcrService);
   private readonly localOcrState = inject(LocalOcrStateService);
+  private readonly fastOcr = inject(FastReceiptOcrService);
   private readonly finalizeTracker = new IdempotencyTracker();
 
   readonly isOnline = this.connectivity.isOnline;
+  readonly previewUrl = signal<string | null>(null);
 
   readonly paymentId = signal<string>('');
   readonly payment = signal<PaymentRead | null>(null);
@@ -229,9 +231,12 @@ export class PaymentDetailPageComponent implements OnInit {
     this.uploadErrorMessage.set(null);
     this.failedStage = null;
 
-    if (analyzeLocally) {
-      this.localOcr.analyze(this.paymentId(), file);
-    }
+    // Show preview immediately
+    const objectUrl = URL.createObjectURL(file);
+    this.previewUrl.set(objectUrl);
+
+    // Parallel Path B: Fast OCR extraction (does not wait for Path A!)
+    void this.fastOcr.processReceipt(this.paymentId(), file);
 
     if (!this.connectivity.isOnline()) {
       this.uploadErrorMessage.set('Sin conexión. Vuelve a conectarte para subir comprobantes.');

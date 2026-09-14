@@ -1,0 +1,240 @@
+.fast-ocr-container {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+
+.evidence-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background-color: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.thumbnail-wrapper {
+  width: 80px;
+  height: 80px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid #CBD5E1;
+  background-color: #0F172A;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.evidence-thumbnail {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.thumbnail-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.thumbnail-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0F172A;
+}
+
+.thumbnail-sub {
+  font-size: 12px;
+  color: #64748B;
+}
+
+/* Base card styling */
+.ocr-status-card {
+  background-color: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* State 1: Reading */
+.state-reading {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 14px;
+  background-color: #F0F5FF;
+  border-color: #ADC6FF;
+}
+
+.status-spin-icon {
+  font-size: 20px;
+  color: #255DFF;
+  margin-top: 2px;
+}
+
+.status-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #092B00;
+  margin: 0 0 4px 0;
+}
+
+.status-desc {
+  font-size: 13px;
+  color: #334155;
+  margin: 0;
+  line-height: 1.4;
+}
+
+/* State 2 & 3 header row */
+.card-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #F1F5F9;
+  padding-bottom: 10px;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.status-badge-success {
+  background-color: #F6FFED;
+  color: #389E0D;
+  border: 1px solid #B7EB8F;
+}
+
+.status-badge-warning {
+  background-color: #FFFBE6;
+  color: #D48806;
+  border: 1px solid #FFE58F;
+}
+
+.confidence-tag {
+  font-size: 12px;
+  font-weight: 600;
+  color: #255DFF;
+  background-color: #F0F5FF;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid #D6E4FF;
+}
+
+.gaps-notice {
+  font-size: 12px;
+  color: #D48806;
+  font-weight: 500;
+}
+
+.review-prompt-text {
+  font-size: 13px;
+  color: #475569;
+  margin: 0;
+}
+
+/* Fields grid */
+.extracted-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  background-color: #F8FAFC;
+  border: 1px solid #EDF2F7;
+  border-radius: 6px;
+  padding: 12px;
+}
+
+.field-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.field-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748B;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.field-value {
+  font-size: 14px;
+  color: #0F172A;
+}
+
+.amount-highlight {
+  font-size: 16px;
+  font-weight: 700;
+  color: #255DFF;
+}
+
+.font-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.empty-field {
+  color: #94A3B8;
+  font-style: italic;
+}
+
+.btn-review-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: #255DFF;
+  color: #FFFFFF;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.btn-review-cta:hover {
+  background-color: #1B45CC;
+}
+
+.financial-advisory-note {
+  font-size: 11px;
+  color: #64748B;
+  margin: 0;
+  line-height: 1.3;
+}
+
+/* State 4: Unreadable */
+.state-unreadable {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 14px;
+  background-color: #FFFBE6;
+  border-color: #FFE58F;
+}
+
+.unreadable-icon {
+  font-size: 20px;
+  color: #D48806;
+  margin-top: 2px;
+}
+
+.unreadable-sub {
+  font-size: 12px;
+  color: #64748B;
+  margin-top: 4px;
+  display: block;
+}
