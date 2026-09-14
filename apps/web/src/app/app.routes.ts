@@ -9,6 +9,13 @@ export const routes: Routes = [
     loadChildren: () => import('./features/auth/auth.routes').then((m) => m.AUTH_ROUTES),
   },
   {
+    path: 'signup',
+    loadComponent: () =>
+      import('./features/auth/signup-page/signup-page.component').then(
+        (m) => m.SignupPageComponent
+      ),
+  },
+  {
     path: '',
     component: ShellComponent,
     canActivate: [authGuard],

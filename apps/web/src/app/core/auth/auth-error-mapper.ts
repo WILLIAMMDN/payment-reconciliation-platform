@@ -17,6 +17,14 @@ export function getAuthErrorMessage(
     if (code === 'email_not_confirmed') {
       return 'Debes confirmar tu correo antes de iniciar sesión.';
     }
+    if (code === 'user_already_exists') {
+      // Anti-enumeration: does not confirm the email is registered, mirrors
+      // the generic copy used by password-recovery requests.
+      return 'Si esos datos ya están asociados a una cuenta, inicia sesión o recupera tu contraseña.';
+    }
+    if (code === 'weak_password') {
+      return 'La contraseña no cumple los requisitos mínimos de seguridad.';
+    }
     if (code === 'over_request_rate_limit' || status === 429) {
       return 'Demasiados intentos. Espera un momento antes de volver a intentar.';
     }

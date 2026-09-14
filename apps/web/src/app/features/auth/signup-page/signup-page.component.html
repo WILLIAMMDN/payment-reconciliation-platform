@@ -1,0 +1,209 @@
+<div class="auth-shell">
+  @if (isDesktop()) {
+    <div class="desktop-layout">
+      <section class="hero" aria-hidden="true">
+        <div class="hero-photo"></div>
+        <div class="hero-overlay"></div>
+        <div class="hero-content">
+          <div class="hero-top">
+            <img class="hero-logo" src="/assets/auth-login/desktop/logo-inverse.png" alt="Qadra" />
+            <p class="hero-tagline">Tu aliado en cada pago</p>
+          </div>
+
+          <div class="hero-middle">
+            <h2 class="hero-headline">
+              Haz crecer<br />
+              tu negocio<br />
+              <span class="hero-headline-accent">
+                en simple.
+                <img class="hero-underline" src="/assets/auth-login/desktop/lime-underline.svg" alt="" />
+              </span>
+            </h2>
+            <p class="hero-callout">
+              Cobros,<br />
+              ventas y más,<br />
+              desde tu celular.
+            </p>
+          </div>
+
+          <ul class="hero-benefits">
+            <li class="hero-benefit">
+              <img src="/assets/auth-login/desktop/benefit-icon-card.svg" alt="" />
+              <span>Acepta pagos<br />de manera fácil</span>
+            </li>
+            <li class="hero-benefit">
+              <img src="/assets/auth-login/desktop/benefit-icon-chart.svg" alt="" />
+              <span>Controla tus ventas<br />en tiempo real</span>
+            </li>
+            <li class="hero-benefit">
+              <img src="/assets/auth-login/desktop/benefit-icon-users.svg" alt="" />
+              <span>Haz más por<br />tu negocio</span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="auth-panel">
+        <img class="auth-panel-logo" src="/assets/auth-login/desktop/logo-primary.png" alt="Qadra" />
+        <div class="auth-card">
+          <ng-container *ngTemplateOutlet="signupCard"></ng-container>
+        </div>
+        <p class="auth-footer">Un negocio, más posibilidades.</p>
+      </section>
+    </div>
+  } @else {
+    <section class="mobile-form">
+      <div class="mobile-form-card">
+        <ng-container *ngTemplateOutlet="signupCard"></ng-container>
+      </div>
+    </section>
+  }
+</div>
+
+<ng-template #signupCard>
+  @if (view() === 'form') {
+    <header class="auth-header">
+      <h1 class="auth-title">Crear cuenta</h1>
+      <p class="auth-subtitle">Regístrate como persona y empieza a gestionar tu negocio.</p>
+    </header>
+
+    @if (!isAuthConfigured()) {
+      <div class="banner banner-error" role="alert" data-testid="signup-not-configured">
+        <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
+        <span>Autenticación no configurada. Contacta al administrador del sistema.</span>
+      </div>
+    }
+
+    @if (errorMessage()) {
+      <div class="banner banner-error" role="alert" data-testid="signup-error">
+        <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
+        <span>{{ errorMessage() }}</span>
+      </div>
+    }
+
+    <form class="auth-form" (ngSubmit)="submit()" novalidate>
+      <div class="form-group">
+        <label for="signup-email-input" class="form-label">Correo electrónico</label>
+        <div class="input-field">
+          <img class="field-icon" src="/assets/auth-login/desktop/icon-email.svg" alt="" aria-hidden="true" />
+          <input
+            id="signup-email-input"
+            name="email"
+            type="email"
+            placeholder="tucorreo@negocio.com"
+            [ngModel]="email()"
+            (ngModelChange)="email.set($event)"
+            autocomplete="email"
+            required
+            [disabled]="isSubmitting() || !isAuthConfigured()"
+            data-testid="signup-email-input"
+          />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="signup-password-input" class="form-label">Contraseña</label>
+        <div class="input-field">
+          <img class="field-icon" src="/assets/auth-login/desktop/icon-password.svg" alt="" aria-hidden="true" />
+          <input
+            id="signup-password-input"
+            name="password"
+            [type]="isPasswordVisible() ? 'text' : 'password'"
+            placeholder="••••••••"
+            [ngModel]="password()"
+            (ngModelChange)="password.set($event)"
+            autocomplete="new-password"
+            required
+            minlength="8"
+            [disabled]="isSubmitting() || !isAuthConfigured()"
+            data-testid="signup-password-input"
+          />
+          <button
+            type="button"
+            class="visibility-toggle"
+            (click)="togglePasswordVisibility()"
+            [attr.aria-label]="isPasswordVisible() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+            [attr.aria-pressed]="isPasswordVisible()"
+            data-testid="btn-toggle-signup-password-visibility"
+          >
+            <img src="/assets/auth-login/desktop/icon-visibility.svg" alt="" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="signup-confirm-password-input" class="form-label">Confirmar contraseña</label>
+        <div class="input-field">
+          <img class="field-icon" src="/assets/auth-login/desktop/icon-password.svg" alt="" aria-hidden="true" />
+          <input
+            id="signup-confirm-password-input"
+            name="confirmPassword"
+            [type]="isConfirmPasswordVisible() ? 'text' : 'password'"
+            placeholder="••••••••"
+            [ngModel]="confirmPassword()"
+            (ngModelChange)="confirmPassword.set($event)"
+            autocomplete="new-password"
+            required
+            minlength="8"
+            [disabled]="isSubmitting() || !isAuthConfigured()"
+            data-testid="signup-confirm-password-input"
+          />
+          <button
+            type="button"
+            class="visibility-toggle"
+            (click)="toggleConfirmPasswordVisibility()"
+            [attr.aria-label]="isConfirmPasswordVisible() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+            [attr.aria-pressed]="isConfirmPasswordVisible()"
+            data-testid="btn-toggle-signup-confirm-password-visibility"
+          >
+            <img src="/assets/auth-login/desktop/icon-visibility.svg" alt="" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button
+          type="submit"
+          class="cta-primary-btn"
+          [disabled]="!isValid() || isSubmitting() || !isAuthConfigured()"
+          data-testid="btn-signup-submit"
+        >
+          @if (isSubmitting()) {
+            <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+            <span>Procesando…</span>
+          } @else {
+            <span>Crear cuenta</span>
+          }
+        </button>
+
+        <button
+          type="button"
+          class="cta-secondary-btn"
+          (click)="goToLogin()"
+          data-testid="btn-go-to-login"
+        >
+          Ya tengo cuenta
+        </button>
+      </div>
+    </form>
+  } @else {
+    <header class="auth-header">
+      <h1 class="auth-title">Revisa tu correo</h1>
+      <p class="auth-subtitle" data-testid="signup-pending-message">
+        Si tu correo no tenía una cuenta, te enviamos un enlace para confirmarla. Si ya tienes una
+        cuenta, inicia sesión o recupera tu contraseña.
+      </p>
+    </header>
+
+    <div class="form-actions">
+      <button
+        type="button"
+        class="cta-primary-btn"
+        (click)="goToLogin()"
+        data-testid="btn-signup-go-to-login"
+      >
+        Ir a iniciar sesión
+      </button>
+    </div>
+  }
+</ng-template>

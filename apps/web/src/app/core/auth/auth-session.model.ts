@@ -20,3 +20,26 @@ export interface SignInCredentials {
   readonly email: string;
   readonly password: string;
 }
+
+/** Credentials for the base email/password sign-up flow (ACCOUNT-FLOW-001). */
+export interface SignUpCredentials {
+  readonly email: string;
+  readonly password: string;
+}
+
+/**
+ * Outcome of a sign-up attempt against Supabase Auth:
+ * - `signed-in`: the project has email confirmation disabled, so Supabase
+ *   already returned a session — identical to a sign-in.
+ * - `confirmation-required`: Supabase requires the user to open a
+ *   confirmation link before a session exists.
+ * - `already-registered`: Supabase's anti-enumeration response (a user
+ *   object with no identities) for an email that already has an account.
+ *   The UI must render this identically to `confirmation-required` so it
+ *   never confirms whether an email is registered.
+ */
+export type SignUpStatus = 'signed-in' | 'confirmation-required' | 'already-registered';
+
+export interface SignUpResult {
+  readonly status: SignUpStatus;
+}

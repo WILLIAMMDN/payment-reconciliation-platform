@@ -5,7 +5,13 @@ import { Observable, catchError, finalize, from, map, of, shareReplay, throwErro
 
 import { SUPABASE_CLIENT } from './supabase-client.token';
 import { AuthState } from './auth-state.service';
-import { AuthStatus, AuthUser, SignInCredentials } from './auth-session.model';
+import {
+  AuthStatus,
+  AuthUser,
+  SignInCredentials,
+  SignUpCredentials,
+  SignUpResult,
+} from './auth-session.model';
 import { getAuthErrorMessage } from './auth-error-mapper';
 
 /**
@@ -111,6 +117,52 @@ export class AuthSessionService {
           throw new Error('No se pudo establecer la sesión.');
         }
         return user;
+      }),
+      catchError((err: unknown) => this.mapAuthError(err))
+    );
+  }
+
+  /**
+   * Client-side Supabase Auth sign-up (ACCOUNT-FLOW-001). Creates exactly
+   * one person's identity — never a shared credential and never a business.
+   * Business creation/OWNER membership stays with `BusinessContextService`
+   * against FastAPI and only happens after this identity exists.
+   *
+   * `emailRedirectTo` is the URL Supabase sends the user to after they open
+   * the confirmation link, so a `returnUrl` (e.g. an invitation link) can be
+   * threaded through when the project requires email confirmation.
+   */
+  signUp(credentials: SignUpCredentials, emailRedirectTo?: string): Observable<SignUpResult> {
+    if (!this.client) {
+      return throwError(
+        () => new Error('Autenticación no configurada. Contacta al administrador.')
+      );
+    }
+
+    const client = this.client;
+    this.state.setErrorMessage(null);
+
+    return from(
+      client.auth.signUp({
+        email: credentials.email,
+        password: credentials.password,
+        options: emailRedirectTo ? { emailRedirectTo } : undefined,
+      })
+    ).pipe(
+      map(({ data, error }) => {
+        if (error) {
+          throw error;
+        }
+        if (data.session) {
+          this.applySession(data.session);
+          return { status: 'signed-in' as const };
+        }
+        // No session: either email confirmation is required, or Supabase's
+        // anti-enumeration response for an already-registered email (a user
+        // with no identities). Both must be handled identically by the UI.
+        const alreadyRegistered =
+          !!data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0;
+        return { status: alreadyRegistered ? ('already-registered' as const) : ('confirmation-required' as const) };
       }),
       catchError((err: unknown) => this.mapAuthError(err))
     );

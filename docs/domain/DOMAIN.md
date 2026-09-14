@@ -10,6 +10,15 @@ Shift → CashMovement
 Shift → CashClose
 Todas las mutaciones críticas → AuditEvent
 
+## Cuenta vs. negocio (ACCOUNT-FLOW-001)
+- Account (identidad Supabase, `signup`): representa exactamente UNA persona. Nunca hay
+  credenciales compartidas entre personas.
+- Business (Tenant): entidad separada. Crear una cuenta NO otorga rol ni pertenencia a ningún
+  negocio.
+- El usuario obtiene el rol OWNER únicamente al crear un negocio (`POST /businesses`), que crea la
+  membresía OWNER de forma atómica. Ver `docs/api/AUTHENTICATION-API-CONTRACT.md` (identidad) y
+  `BusinessContextService` (bootstrap 0/1/N negocios tras autenticarse).
+
 ## Conceptos
 - Sale: obligación comercial registrada por el negocio.
 - Payment: intento/registro de pago por un medio concreto.

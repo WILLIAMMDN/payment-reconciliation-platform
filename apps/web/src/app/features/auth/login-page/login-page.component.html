@@ -102,9 +102,7 @@
           <button
             type="button"
             class="cta-secondary-btn cta-secondary-btn-on-brand"
-            disabled
-            aria-disabled="true"
-            title="Disponible próximamente"
+            (click)="goToSignup()"
             data-testid="btn-create-account-hero"
           >
             Crear cuenta
@@ -333,9 +331,7 @@
         <button
           type="button"
           class="cta-secondary-btn"
-          disabled
-          aria-disabled="true"
-          title="Disponible próximamente"
+          (click)="goToSignup()"
           data-testid="btn-create-account"
         >
           Crear cuenta

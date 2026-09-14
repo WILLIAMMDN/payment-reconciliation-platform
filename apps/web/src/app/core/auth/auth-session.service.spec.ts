@@ -35,6 +35,14 @@ describe('AuthSessionService', () => {
       expect(capturedError?.message).toContain('no configurada');
     });
 
+    it('signUp fails with a safe message when auth is not configured', () => {
+      let capturedError: Error | undefined;
+      service.signUp({ email: 'a@b.com', password: 'secret123' }).subscribe({
+        error: (err: Error) => (capturedError = err),
+      });
+      expect(capturedError?.message).toContain('no configurada');
+    });
+
     it('password recovery fails safely when auth is not configured', () => {
       let capturedError: Error | undefined;
       service.requestPasswordReset('a@b.com', 'https://app.test/login?recovery=1').subscribe({
@@ -58,6 +66,7 @@ describe('AuthSessionService', () => {
       auth: {
         getSession: ReturnType<typeof vi.fn>;
         signInWithPassword: ReturnType<typeof vi.fn>;
+        signUp: ReturnType<typeof vi.fn>;
         resetPasswordForEmail: ReturnType<typeof vi.fn>;
         updateUser: ReturnType<typeof vi.fn>;
         signOut: ReturnType<typeof vi.fn>;
@@ -76,6 +85,7 @@ describe('AuthSessionService', () => {
         auth: {
           getSession: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
           signInWithPassword: vi.fn(),
+          signUp: vi.fn(),
           resetPasswordForEmail: vi.fn().mockResolvedValue({ data: {}, error: null }),
           updateUser: vi.fn().mockResolvedValue({ data: {}, error: null }),
           signOut: vi.fn().mockResolvedValue({ error: null }),
@@ -154,6 +164,81 @@ describe('AuthSessionService', () => {
         expect(capturedError?.message).toBe('Correo o contraseña incorrectos.');
         expect(service.isAuthenticated()).toBe(false);
         expect(service.errorMessage()).toBe('Correo o contraseña incorrectos.');
+      });
+    });
+
+    it('signUp authenticates immediately when Supabase returns a session (email confirmation off)', () => {
+      mockClient.auth.signUp.mockResolvedValue({
+        data: { session: fakeSession, user: fakeSession.user },
+        error: null,
+      });
+
+      let result: { status: string } | undefined;
+      service
+        .signUp({ email: 'owner@negocio.com', password: 'secret123' }, 'https://app.test/login')
+        .subscribe((r) => (result = r));
+
+      return Promise.resolve().then(() => {
+        expect(result).toEqual({ status: 'signed-in' });
+        expect(service.isAuthenticated()).toBe(true);
+        expect(mockClient.auth.signUp).toHaveBeenCalledWith({
+          email: 'owner@negocio.com',
+          password: 'secret123',
+          options: { emailRedirectTo: 'https://app.test/login' },
+        });
+      });
+    });
+
+    it('signUp reports confirmation-required without authenticating when no session is returned', () => {
+      mockClient.auth.signUp.mockResolvedValue({
+        data: { session: null, user: { id: 'user-2', identities: [{ id: 'identity-1' }] } },
+        error: null,
+      });
+
+      let result: { status: string } | undefined;
+      service
+        .signUp({ email: 'new@negocio.com', password: 'secret123' })
+        .subscribe((r) => (result = r));
+
+      return Promise.resolve().then(() => {
+        expect(result).toEqual({ status: 'confirmation-required' });
+        expect(service.isAuthenticated()).toBe(false);
+      });
+    });
+
+    it('signUp reports already-registered (anti-enumeration) for a user with no identities', () => {
+      mockClient.auth.signUp.mockResolvedValue({
+        data: { session: null, user: { id: 'user-3', identities: [] } },
+        error: null,
+      });
+
+      let result: { status: string } | undefined;
+      service
+        .signUp({ email: 'existing@negocio.com', password: 'secret123' })
+        .subscribe((r) => (result = r));
+
+      return Promise.resolve().then(() => {
+        expect(result).toEqual({ status: 'already-registered' });
+        expect(service.isAuthenticated()).toBe(false);
+      });
+    });
+
+    it('maps sign-up failures to a safe message and does not authenticate', () => {
+      mockClient.auth.signUp.mockResolvedValue({
+        data: { session: null, user: null },
+        error: new AuthApiError('Password is too weak', 422, 'weak_password'),
+      });
+
+      let capturedError: Error | undefined;
+      service.signUp({ email: 'owner@negocio.com', password: 'weak' }).subscribe({
+        error: (err: Error) => (capturedError = err),
+      });
+
+      return Promise.resolve().then(() => {
+        expect(capturedError?.message).toBe(
+          'La contraseña no cumple los requisitos mínimos de seguridad.'
+        );
+        expect(service.isAuthenticated()).toBe(false);
       });
     });
 

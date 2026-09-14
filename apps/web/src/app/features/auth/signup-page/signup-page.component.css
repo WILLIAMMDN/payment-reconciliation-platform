@@ -1,0 +1,10 @@
+/*
+ * Signup screen (ACCOUNT-FLOW-001). Reuses the approved Qadra login visual
+ * language byte-for-byte: this component's `styleUrls` also loads
+ * `../login-page/login-page.component.css` (Figma "Moradito" tokens, node
+ * 88:3/25:30) so `.auth-shell`, `.desktop-layout`, `.hero`, `.auth-card`,
+ * `.cta-primary-btn`, etc. render identically without duplicating ~600
+ * lines or touching the login component. No signup-specific overrides are
+ * needed yet — this file exists so future signup-only adjustments have a
+ * home without reopening the login stylesheet.
+ */

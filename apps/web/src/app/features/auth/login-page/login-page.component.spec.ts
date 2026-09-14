@@ -22,7 +22,7 @@ describe('LoginPageComponent', () => {
     requestPasswordReset: ReturnType<typeof vi.fn>;
     updatePassword: ReturnType<typeof vi.fn>;
   };
-  let mockRouter: { navigateByUrl: ReturnType<typeof vi.fn> };
+  let mockRouter: { navigateByUrl: ReturnType<typeof vi.fn>; navigate: ReturnType<typeof vi.fn> };
 
   const configuredAppConfig: AppConfig = {
     appName: 'Test App',
@@ -55,7 +55,7 @@ describe('LoginPageComponent', () => {
       requestPasswordReset: vi.fn(),
       updatePassword: vi.fn(),
     };
-    mockRouter = { navigateByUrl: vi.fn() };
+    mockRouter = { navigateByUrl: vi.fn(), navigate: vi.fn() };
 
     await TestBed.configureTestingModule({
       imports: [LoginPageComponent],
@@ -257,13 +257,44 @@ describe('LoginPageComponent', () => {
     expect(passwordInput.type).toBe('password');
   });
 
-  it('keeps "Crear cuenta" visibly disabled since no pre-auth signup route exists yet', async () => {
+  it('navigates to /signup when "Crear cuenta" is clicked from the credential form', async () => {
     await setup(configuredAppConfig);
     const el = fixture.nativeElement as HTMLElement;
     const createAccountBtn = el.querySelector(
       '[data-testid="btn-create-account"]'
     ) as HTMLButtonElement;
 
-    expect(createAccountBtn.disabled).toBe(true);
+    expect(createAccountBtn.disabled).toBe(false);
+    createAccountBtn.click();
+
+    expect(mockRouter.navigate).toHaveBeenCalledWith(['/signup'], {});
+  });
+
+  it('preserves returnUrl when navigating to /signup', async () => {
+    await setup(configuredAppConfig, { returnUrl: '/invite/token-123' });
+    const el = fixture.nativeElement as HTMLElement;
+    const createAccountBtn = el.querySelector(
+      '[data-testid="btn-create-account"]'
+    ) as HTMLButtonElement;
+
+    createAccountBtn.click();
+
+    expect(mockRouter.navigate).toHaveBeenCalledWith(['/signup'], {
+      queryParams: { returnUrl: '/invite/token-123' },
+    });
+  });
+
+  it('navigates to /signup from the mobile hero "Crear cuenta" entry point', async () => {
+    setViewportWidth(390);
+    await setup(configuredAppConfig);
+    const el = fixture.nativeElement as HTMLElement;
+    const createAccountHeroBtn = el.querySelector(
+      '[data-testid="btn-create-account-hero"]'
+    ) as HTMLButtonElement;
+
+    expect(createAccountHeroBtn.disabled).toBe(false);
+    createAccountHeroBtn.click();
+
+    expect(mockRouter.navigate).toHaveBeenCalledWith(['/signup'], {});
   });
 });

@@ -13,6 +13,22 @@ describe('getAuthErrorMessage', () => {
     expect(getAuthErrorMessage(err)).toBe('Debes confirmar tu correo antes de iniciar sesión.');
   });
 
+  it('maps an already-registered sign-up without confirming the email exists', () => {
+    const err = new AuthApiError('User already registered', 422, 'user_already_exists');
+    const message = getAuthErrorMessage(err);
+    expect(message).toBe(
+      'Si esos datos ya están asociados a una cuenta, inicia sesión o recupera tu contraseña.'
+    );
+    expect(message.toLowerCase()).not.toContain('ya existe');
+  });
+
+  it('maps a weak sign-up password to a safe Spanish message', () => {
+    const err = new AuthApiError('Password is too weak', 422, 'weak_password');
+    expect(getAuthErrorMessage(err)).toBe(
+      'La contraseña no cumple los requisitos mínimos de seguridad.'
+    );
+  });
+
   it('maps rate limiting to a safe Spanish message', () => {
     const err = new AuthApiError('Too many requests', 429, 'over_request_rate_limit');
     expect(getAuthErrorMessage(err)).toBe(

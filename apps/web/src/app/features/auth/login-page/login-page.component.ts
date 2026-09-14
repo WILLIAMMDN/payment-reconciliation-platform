@@ -117,6 +117,14 @@ export class LoginPageComponent {
     this.mobileView.set('form');
   }
 
+  /** "Crear cuenta" (hero and credential-form variants): navigates to the
+   * public /signup route, preserving returnUrl (e.g. an invitation link) so
+   * it survives the account-creation detour. */
+  goToSignup(): void {
+    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    this.router.navigate(['/signup'], returnUrl ? { queryParams: { returnUrl } } : {});
+  }
+
   /** Sensible back navigation from the mobile credential form: return to the
    * marketing hero, but only from plain sign-in — recovery/update-password
    * flows have their own explicit exits and should not be interrupted. */
