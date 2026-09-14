@@ -51,6 +51,14 @@ describe('AuthSessionService', () => {
       expect(capturedError?.message).toContain('no configurada');
     });
 
+    it('signInWithGoogle fails with a safe message when auth is not configured', () => {
+      let capturedError: Error | undefined;
+      service.signInWithGoogle().subscribe({
+        error: (err: Error) => (capturedError = err),
+      });
+      expect(capturedError?.message).toContain('no configurada');
+    });
+
     it('signOut clears local state even without a client', () => {
       let completed = false;
       service.signOut().subscribe(() => (completed = true));
@@ -69,6 +77,7 @@ describe('AuthSessionService', () => {
         signUp: ReturnType<typeof vi.fn>;
         resetPasswordForEmail: ReturnType<typeof vi.fn>;
         updateUser: ReturnType<typeof vi.fn>;
+        signInWithOAuth: ReturnType<typeof vi.fn>;
         signOut: ReturnType<typeof vi.fn>;
         onAuthStateChange: ReturnType<typeof vi.fn>;
       };
@@ -88,6 +97,7 @@ describe('AuthSessionService', () => {
           signUp: vi.fn(),
           resetPasswordForEmail: vi.fn().mockResolvedValue({ data: {}, error: null }),
           updateUser: vi.fn().mockResolvedValue({ data: {}, error: null }),
+          signInWithOAuth: vi.fn().mockResolvedValue({ data: {}, error: null }),
           signOut: vi.fn().mockResolvedValue({ error: null }),
           onAuthStateChange: vi.fn((cb: (event: string, session: unknown) => void) => {
             authStateChangeCallback = cb;
@@ -297,6 +307,28 @@ describe('AuthSessionService', () => {
 
       expect(navigateSpy).toHaveBeenCalledWith(['/login']);
       expect(service.isAuthenticated()).toBe(false);
+    });
+
+    it('signInWithGoogle calls signInWithOAuth with google provider and redirectTo', () => {
+      mockClient.auth.signInWithOAuth.mockResolvedValue({
+        data: { url: 'https://accounts.google.com/o/oauth2/v2/auth' },
+        error: null,
+      });
+
+      let completed = false;
+      service.signInWithGoogle('https://app.test/custom').subscribe(() => {
+        completed = true;
+      });
+
+      return Promise.resolve().then(() => {
+        expect(mockClient.auth.signInWithOAuth).toHaveBeenCalledWith({
+          provider: 'google',
+          options: {
+            redirectTo: 'https://app.test/custom',
+          },
+        });
+        expect(completed).toBe(true);
+      });
     });
   });
 });

@@ -6,24 +6,39 @@
         <div class="hero-overlay"></div>
         <div class="hero-content">
           <div class="hero-top">
-            <img class="hero-logo" src="/assets/auth-login/desktop/logo-inverse.png" alt="Qadra" />
-            <p class="hero-tagline">Tu aliado en cada pago</p>
+            <div class="hero-brand">
+              <img class="hero-logo" src="/assets/auth-login/desktop/logo-inverse.png" alt="Qadra" />
+              <p class="hero-tagline">Tu aliado en cada pago</p>
+            </div>
+            <button
+              type="button"
+              class="hero-help"
+              disabled
+              aria-disabled="true"
+              title="Disponible próximamente"
+              data-testid="btn-help-desktop"
+            >
+              <img src="/assets/auth-login/desktop/icon-help.svg" alt="" aria-hidden="true" />
+              <span>Ayuda</span>
+            </button>
           </div>
 
           <div class="hero-middle">
             <h2 class="hero-headline">
               Haz crecer<br />
               tu negocio<br />
-              <span class="hero-headline-accent">
-                en simple.
+              en <span class="hero-headline-accent">
+                simple.
                 <img class="hero-underline" src="/assets/auth-login/desktop/lime-underline.svg" alt="" />
               </span>
             </h2>
-            <p class="hero-callout">
-              Cobros,<br />
-              ventas y más,<br />
-              desde tu celular.
-            </p>
+            <div class="hero-callout">
+              <p>
+                Cobros,<br />
+                ventas y más,<br />
+                desde tu celular.
+              </p>
+            </div>
           </div>
 
           <ul class="hero-benefits">
@@ -44,17 +59,26 @@
       </section>
 
       <section class="auth-panel">
-        <img class="auth-panel-logo" src="/assets/auth-login/desktop/logo-primary.png" alt="Qadra" />
         <div class="auth-card">
+          <div class="auth-card-brand">
+            <img class="auth-card-logo" src="/assets/auth-login/desktop/logo-primary.png" alt="Qadra" />
+            <p class="auth-card-tagline">Tu aliado en cada pago</p>
+          </div>
+
           <ng-container *ngTemplateOutlet="credentialForm"></ng-container>
+
+          <div class="auth-card-footer">
+            <span class="auth-card-divider"></span>
+            <span class="auth-card-footer-text">Un negocio, más posibilidades.</span>
+            <span class="auth-card-divider"></span>
+          </div>
         </div>
-        <p class="auth-footer">Un negocio, más posibilidades.</p>
       </section>
     </div>
   } @else if (showMobileHero()) {
     <section class="mobile-hero">
-      <div class="mobile-hero-photo"></div>
-      <img class="mobile-hero-blend" src="/assets/auth-login/mobile/bottom-blend.svg" alt="" aria-hidden="true" />
+      <!-- Integrated Hero environment photo crop with seamless blue gradient -->
+      <div class="mobile-hero-photo" aria-hidden="true"></div>
 
       <div class="mobile-hero-content">
         <header class="mobile-hero-header">
@@ -70,7 +94,7 @@
             title="Disponible próximamente"
             data-testid="btn-help"
           >
-            <img src="/assets/auth-login/desktop/icon-help.svg" alt="" aria-hidden="true" />
+            <span class="help-circle">ⓘ</span>
             <span>Ayuda</span>
           </button>
         </header>
@@ -78,17 +102,22 @@
         <h1 class="mobile-hero-headline">
           Haz crecer<br />
           tu negocio<br />
-          <span class="mobile-hero-headline-accent">
-            en simple.
-            <img class="mobile-hero-underline" src="/assets/auth-login/mobile/underline.svg" alt="" />
+          en <span class="mobile-hero-accent-wrap">
+            simple.
+            <svg class="mobile-hero-underline" viewBox="0 0 112 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M5 19C35 6.53988 75 4.27441 107 9.9381" stroke="#BEFA2F" stroke-width="6" stroke-linecap="round"/>
+            </svg>
           </span>
         </h1>
 
-        <p class="mobile-hero-callout">
-          Cobros,<br />
-          ventas y más,<br />
-          desde tu celular.
-        </p>
+        <!-- Glassmorphic Callout Card -->
+        <div class="mobile-hero-callout">
+          <p>
+            Cobros,<br />
+            ventas y más,<br />
+            desde tu celular.
+          </p>
+        </div>
 
         <div class="mobile-hero-actions">
           <button
@@ -135,6 +164,10 @@
         </button>
       }
       <div class="mobile-form-card">
+        <div class="mobile-form-brand">
+          <img class="mobile-form-logo" src="/assets/auth-login/desktop/logo-primary.png" alt="Qadra" />
+          <p class="mobile-form-tagline">Tu aliado en cada pago</p>
+        </div>
         <ng-container *ngTemplateOutlet="credentialForm"></ng-container>
       </div>
     </section>
@@ -328,6 +361,34 @@
       </button>
 
       @if (mode() === 'sign-in') {
+        <button
+          type="button"
+          class="cta-google-btn"
+          (click)="signInWithGoogle()"
+          [disabled]="isSubmitting() || !isAuthConfigured()"
+          data-testid="btn-login-google"
+        >
+          <svg class="google-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path
+              fill="#4285F4"
+              d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"
+            />
+            <path
+              fill="#34A853"
+              d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.26v3.15C3.26 21.36 7.33 24 12 24z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.26C.46 8.16 0 9.99 0 12s.46 3.84 1.26 5.42l4.02-3.15z"
+            />
+            <path
+              fill="#EA4335"
+              d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.26 6.58l4.02 3.15c.95-2.83 3.6-4.98 6.72-4.98z"
+            />
+          </svg>
+          <span>Continuar con Google</span>
+        </button>
+
         <button
           type="button"
           class="cta-secondary-btn"

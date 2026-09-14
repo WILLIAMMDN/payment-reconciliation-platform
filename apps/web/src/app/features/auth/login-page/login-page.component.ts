@@ -159,6 +159,21 @@ export class LoginPageComponent {
     this.signIn();
   }
 
+  signInWithGoogle(): void {
+    if (this.isSubmitting() || !this.isAuthConfigured()) {
+      return;
+    }
+    this.beginSubmission();
+    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') || '/';
+    const redirectTo = `${window.location.origin}${returnUrl}`;
+    this.authSession.signInWithGoogle(redirectTo).subscribe({
+      next: () => {
+        this.isSubmitting.set(false);
+      },
+      error: (err: unknown) => this.handleError(err, 'No se pudo iniciar sesión con Google.'),
+    });
+  }
+
   private signIn(): void {
     this.beginSubmission();
     this.authSession

@@ -122,6 +122,33 @@ export class AuthSessionService {
     );
   }
 
+  signInWithGoogle(redirectTo?: string): Observable<void> {
+    if (!this.client) {
+      return throwError(
+        () => new Error('Autenticación no configurada. Contacta al administrador.')
+      );
+    }
+
+    const client = this.client;
+    this.state.setErrorMessage(null);
+
+    return from(
+      client.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: redirectTo || `${window.location.origin}/`,
+        },
+      })
+    ).pipe(
+      map(({ error }) => {
+        if (error) {
+          throw error;
+        }
+      }),
+      catchError((err: unknown) => this.mapAuthError(err))
+    );
+  }
+
   /**
    * Client-side Supabase Auth sign-up (ACCOUNT-FLOW-001). Creates exactly
    * one person's identity — never a shared credential and never a business.

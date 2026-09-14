@@ -6,6 +6,7 @@
  */
 .auth-shell {
   --auth-brand: #003aa9;
+  --auth-brand-deep: #003ba8;
   --auth-lime: #befa2f;
   --auth-ink: #071632;
   --auth-muted: #45536e;
@@ -25,7 +26,7 @@
 
 .desktop-layout {
   display: grid;
-  grid-template-columns: minmax(420px, 58.32%) minmax(380px, 41.68%);
+  grid-template-columns: minmax(480px, 58.32%) minmax(420px, 41.68%);
   min-height: 100vh;
   min-height: 100dvh;
 }
@@ -63,68 +64,112 @@
   justify-content: space-between;
   gap: clamp(24px, 3vw, 40px);
   height: 100%;
-  padding: clamp(32px, 4.5vw, 64px) clamp(32px, 5.5vw, 72px);
+  padding: clamp(36px, 4.5vw, 64px) clamp(36px, 5.5vw, 88px);
   box-sizing: border-box;
 }
 
 .hero-top {
   display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.hero-brand {
+  display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .hero-logo {
-  width: clamp(96px, 9vw, 132px);
+  width: clamp(140px, 12vw, 198px);
   height: auto;
   display: block;
 }
 
 .hero-tagline {
   margin: 0;
-  font-size: 14px;
-  font-weight: 500;
+  font-size: 18px;
+  font-weight: 700;
   color: #ffffff;
-  opacity: 0.85;
+  letter-spacing: -0.2px;
+}
+
+.hero-help {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  cursor: default;
+  opacity: 0.95;
+}
+
+.hero-help img {
+  width: 22px;
+  height: 22px;
 }
 
 .hero-middle {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  max-width: 480px;
+  gap: 32px;
+  max-width: 520px;
 }
 
 .hero-headline {
   margin: 0;
-  font-size: clamp(28px, 3vw, 36px);
-  line-height: 1.22;
+  font-size: clamp(38px, 4vw, 66px);
+  line-height: 1.09;
   font-weight: 800;
+  letter-spacing: -1px;
+  color: #ffffff !important;
 }
 
 .hero-headline-accent {
   position: relative;
   display: inline-block;
+  white-space: nowrap;
 }
 
 .hero-underline {
   position: absolute;
   left: 0;
-  bottom: -8px;
+  bottom: -10px;
   width: 100%;
   height: auto;
+  pointer-events: none;
 }
 
 .hero-callout {
   margin: 0;
-  font-size: 18px;
+  padding: 22px 26px;
+  background: rgba(0, 58, 169, 0.36);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 18px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  max-width: 280px;
+  box-sizing: border-box;
+}
+
+.hero-callout p {
+  margin: 0;
+  font-size: 22px;
   font-weight: 700;
-  line-height: 1.4;
+  line-height: 28px;
+  color: #ffffff;
 }
 
 .hero-benefits {
   display: flex;
   flex-wrap: wrap;
-  gap: 28px;
+  gap: 36px;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -132,18 +177,19 @@
 
 .hero-benefit {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  max-width: 160px;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.4;
+  align-items: center;
+  gap: 16px;
+  max-width: 250px;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 21px;
+  color: #ffffff;
 }
 
 .hero-benefit img {
   width: 32px;
   height: 32px;
+  flex: none;
 }
 
 .auth-panel {
@@ -151,15 +197,9 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 24px;
-  padding: clamp(24px, 3vw, 40px) clamp(20px, 3vw, 32px);
+  padding: clamp(24px, 3vw, 48px);
   background-color: var(--auth-bg);
   box-sizing: border-box;
-}
-
-.auth-panel-logo {
-  width: 112px;
-  height: auto;
 }
 
 .auth-card {
@@ -167,17 +207,47 @@
   max-width: 552px;
   background-color: #ffffff;
   border-radius: 18px;
-  padding: clamp(28px, 3.5vw, 47px);
+  padding: clamp(32px, 4vw, 47px);
   box-sizing: border-box;
-  /* allowed-elevation: primary auth card, matches Figma spec exactly */
   box-shadow: 0 14px 42px rgba(7, 22, 50, 0.09);
 }
 
-.auth-footer {
-  margin: 0;
+.auth-card-brand {
+  margin-bottom: 24px;
+}
+
+.auth-card-logo {
+  width: 172px;
+  height: auto;
+  display: block;
+}
+
+.auth-card-tagline {
+  margin: 6px 0 0;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--auth-brand);
+}
+
+.auth-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 28px;
+}
+
+.auth-card-divider {
+  flex: 1;
+  height: 1px;
+  background-color: var(--auth-border);
+}
+
+.auth-card-footer-text {
+  font-size: 13px;
+  font-weight: 400;
   color: var(--auth-muted);
-  font-size: 14px;
-  text-align: center;
+  white-space: nowrap;
 }
 
 /* ---------- Shared credential form (desktop card + mobile form state) ---------- */
@@ -188,10 +258,11 @@
 
 .auth-title {
   margin: 0 0 8px;
-  font-size: 30px;
+  font-size: 36px;
   line-height: 1.22;
   font-weight: 800;
   color: var(--auth-ink);
+  letter-spacing: -0.5px;
 }
 
 .auth-subtitle {
@@ -228,7 +299,7 @@
 .auth-form {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
 }
 
 .form-group {
@@ -261,8 +332,8 @@
 }
 
 .field-icon {
-  width: 20px;
-  height: 20px;
+  width: 21px;
+  height: 21px;
   flex: none;
 }
 
@@ -274,7 +345,7 @@
   outline: 0;
   background: transparent;
   font-family: inherit;
-  font-size: 16px;
+  font-size: 15px;
   color: var(--auth-ink);
 }
 
@@ -312,6 +383,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px;
+  margin-top: -2px;
 }
 
 .checkbox-field {
@@ -319,15 +391,16 @@
   align-items: center;
   gap: 8px;
   font-size: 14px;
-  font-weight: 600;
-  color: var(--auth-ink);
+  font-weight: 400;
+  color: var(--auth-muted);
   cursor: pointer;
 }
 
 .checkbox-field input {
-  width: 18px;
-  height: 18px;
+  width: 19px;
+  height: 19px;
   accent-color: var(--auth-brand);
+  border-radius: 4px;
   cursor: pointer;
 }
 
@@ -359,7 +432,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  margin-top: 4px;
+  margin-top: 6px;
 }
 
 .cta-primary-btn,
@@ -401,8 +474,8 @@
 }
 
 .cta-secondary-btn {
-  border: 1.5px solid var(--auth-brand);
-  background-color: transparent;
+  border: 1px solid var(--auth-brand);
+  background-color: #ffffff;
   color: var(--auth-brand);
 }
 
@@ -418,28 +491,25 @@
   overflow: hidden;
   min-height: 100vh;
   min-height: 100dvh;
-  background-color: var(--auth-brand);
+  background-color: #003ba8;
   color: #ffffff;
+  display: flex;
+  flex-direction: column;
 }
 
 .mobile-hero-photo {
   position: absolute;
-  top: 0;
+  top: 30px;
   right: 0;
-  width: 72%;
-  height: 42%;
-  background-image: url('/assets/auth-login/mobile/hero-photo.png');
-  background-size: cover;
-  background-position: top right;
-}
-
-.mobile-hero-blend {
-  position: absolute;
-  top: 24%;
-  left: 0;
   width: 100%;
-  height: auto;
+  max-width: 440px;
+  height: 560px;
+  background-image: url('/assets/auth-login/mobile/hero-environment.png');
+  background-size: 100% auto;
+  background-position: right top;
+  background-repeat: no-repeat;
   pointer-events: none;
+  z-index: 0;
 }
 
 .mobile-hero-content {
@@ -447,117 +517,139 @@
   z-index: 1;
   display: flex;
   flex-direction: column;
-  min-height: 100vh;
-  min-height: 100dvh;
+  flex: 1;
   box-sizing: border-box;
-  padding-top: max(env(safe-area-inset-top), 20px);
-  padding-right: max(env(safe-area-inset-right), 20px);
-  padding-bottom: max(env(safe-area-inset-bottom), 20px);
-  padding-left: max(env(safe-area-inset-left), 20px);
+  padding-top: max(env(safe-area-inset-top), 28px);
+  padding-right: 24px;
+  padding-bottom: max(env(safe-area-inset-bottom), 24px);
+  padding-left: 24px;
+  max-width: 440px;
+  margin: 0 auto;
+  width: 100%;
 }
 
 .mobile-hero-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  margin-bottom: 28px;
 }
 
 .mobile-hero-brand {
   display: flex;
   flex-direction: column;
-  gap: 4px;
 }
 
 .mobile-hero-logo {
-  width: 84px;
+  width: clamp(160px, 46vw, 185px);
   height: auto;
+  display: block;
 }
 
 .mobile-hero-tagline {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 500;
-  color: #ffffff;
-  opacity: 0.85;
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffffff !important;
+  letter-spacing: -0.1px;
 }
 
 .mobile-hero-help {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 4px;
+  padding: 6px 0;
   border: 0;
   background: transparent;
-  color: #ffffff;
+  color: #ffffff !important;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
-}
-
-.mobile-hero-help img {
-  width: 18px;
-  height: 18px;
-}
-
-.mobile-hero-help:disabled {
   cursor: default;
-  opacity: 0.85;
+  opacity: 0.95;
+}
+
+.help-circle {
+  font-size: 16px;
+  line-height: 1;
 }
 
 .mobile-hero-headline {
-  margin: 28px 0 0;
-  max-width: 220px;
+  margin: 0 0 20px;
+  max-width: 250px;
   font-size: 34px;
   line-height: 1.18;
   font-weight: 800;
+  color: #ffffff !important;
+  letter-spacing: -0.5px;
 }
 
-.mobile-hero-headline-accent {
-  display: inline;
+.mobile-hero-accent-wrap {
+  position: relative;
+  display: inline-block;
+  white-space: nowrap;
 }
 
-/* The mobile accent SVG is proportionally much thicker than the desktop one
- * (112x24 vs 230x13.6) — stretching it to the text width like the desktop
- * underline overlaps the glyphs above it. Flow it as its own line below the
- * text at a fixed, modest width instead. */
 .mobile-hero-underline {
+  position: absolute;
+  left: -2px;
+  bottom: -6px;
+  width: 106%;
+  height: 22px;
   display: block;
-  width: 96px;
-  height: auto;
-  margin-top: 4px;
+  pointer-events: none;
 }
 
 .mobile-hero-callout {
-  margin: 18px 0 0;
-  max-width: 200px;
+  width: 172px;
+  min-height: 98px;
+  margin-top: 40px;
+  margin-bottom: auto;
+  padding: 16px 18px;
+  box-sizing: border-box;
+  background: rgba(46, 110, 209, 0.56);
+  border: 1px solid rgba(173, 209, 255, 0.65);
+  border-radius: 14px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.mobile-hero-callout p {
+  margin: 0;
   font-size: 15px;
-  font-weight: 700;
-  line-height: 1.4;
+  font-weight: 600;
+  line-height: 19px;
+  color: #ffffff !important;
 }
 
 .mobile-hero-actions {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  margin-top: auto;
-  padding-top: 24px;
+  margin-top: 28px;
+  width: 100%;
 }
 
 .cta-secondary-btn-on-brand {
-  border-color: #ffffff;
-  color: #ffffff;
+  border: 1.5px solid rgba(255, 255, 255, 0.72);
+  background-color: transparent;
+  color: #ffffff !important;
+}
+
+.cta-secondary-btn-on-brand:hover {
+  background-color: rgba(255, 255, 255, 0.1);
 }
 
 .mobile-hero-footer {
-  margin: 16px 0 0;
+  margin: 18px 0 6px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
   text-align: center;
-  opacity: 0.85;
+  color: #ffffff !important;
+  opacity: 0.9;
 }
 
-/* ---------- Mobile credential form (existing functionality, Qadra tokens) ---------- */
+/* ---------- Mobile credential form ---------- */
 
 .mobile-form {
   min-height: 100vh;
@@ -576,7 +668,7 @@
   justify-content: center;
   width: 40px;
   height: 40px;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
   border: 1.5px solid var(--auth-border);
   border-radius: 10px;
   background-color: #ffffff;
@@ -594,13 +686,34 @@
   flex-direction: column;
 }
 
-/* ---------- Small screens: keep the desktop grid from ever overflowing ---------- */
+.mobile-form-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 24px;
+  text-align: center;
+}
+
+.mobile-form-logo {
+  width: 140px;
+  height: auto;
+}
+
+.mobile-form-tagline {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--auth-brand);
+}
+
+/* ---------- Small screens: keep the desktop grid from overflowing ---------- */
 @media (max-width: 1179px) {
   .desktop-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(340px, 460px);
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 480px);
   }
 
   .hero-benefits {
-    gap: 16px;
+    gap: 20px;
   }
 }
+

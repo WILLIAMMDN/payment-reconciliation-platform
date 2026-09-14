@@ -19,6 +19,7 @@ describe('LoginPageComponent', () => {
   let component: LoginPageComponent;
   let mockAuthSession: {
     signIn: ReturnType<typeof vi.fn>;
+    signInWithGoogle: ReturnType<typeof vi.fn>;
     requestPasswordReset: ReturnType<typeof vi.fn>;
     updatePassword: ReturnType<typeof vi.fn>;
   };
@@ -52,6 +53,7 @@ describe('LoginPageComponent', () => {
   async function setup(config: AppConfig, query: Record<string, string> = {}) {
     mockAuthSession = {
       signIn: vi.fn(),
+      signInWithGoogle: vi.fn(),
       requestPasswordReset: vi.fn(),
       updatePassword: vi.fn(),
     };
@@ -296,5 +298,36 @@ describe('LoginPageComponent', () => {
     createAccountHeroBtn.click();
 
     expect(mockRouter.navigate).toHaveBeenCalledWith(['/signup'], {});
+  });
+
+  it('triggers signInWithGoogle with the current origin and returnUrl when Google button is clicked', async () => {
+    await setup(configuredAppConfig, { returnUrl: '/dashboard' });
+    mockAuthSession.signInWithGoogle.mockReturnValue(of(void 0));
+    const el = fixture.nativeElement as HTMLElement;
+    const googleBtn = el.querySelector('[data-testid="btn-login-google"]') as HTMLButtonElement;
+
+    expect(googleBtn).not.toBeNull();
+    expect(googleBtn.disabled).toBe(false);
+
+    googleBtn.click();
+
+    expect(mockAuthSession.signInWithGoogle).toHaveBeenCalledWith(
+      `${window.location.origin}/dashboard`
+    );
+  });
+
+  it('displays an error message when signInWithGoogle fails', async () => {
+    await setup(configuredAppConfig);
+    mockAuthSession.signInWithGoogle.mockReturnValue(
+      throwError(() => new Error('Google OAuth failed'))
+    );
+    const el = fixture.nativeElement as HTMLElement;
+    const googleBtn = el.querySelector('[data-testid="btn-login-google"]') as HTMLButtonElement;
+
+    googleBtn.click();
+    fixture.detectChanges();
+
+    expect(component.isSubmitting()).toBe(false);
+    expect(component.errorMessage()).toBe('Google OAuth failed');
   });
 });
