@@ -12,6 +12,17 @@
           "/index.html",
           "/manifest.webmanifest",
           "/*.css",
+          "/main-*.js",
+          "/polyfills-*.js"
+        ]
+      }
+    },
+    {
+      "name": "application-chunks",
+      "installMode": "lazy",
+      "updateMode": "lazy",
+      "resources": {
+        "files": [
           "/*.js"
         ]
       }
@@ -25,6 +36,21 @@
           "/icons/**",
           "/*.(svg|cur|jpg|jpeg|png|apng|webp|avif|gif|otf|ttf|woff|woff2)"
         ]
+      }
+    }
+  ],
+  "dataGroups": [
+    {
+      "name": "local-ocr-runtime",
+      "urls": [
+        "https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/**",
+        "https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0/**",
+        "https://cdn.jsdelivr.net/npm/@tesseract.js-data/spa/4.0.0_best_int/**"
+      ],
+      "cacheConfig": {
+        "strategy": "performance",
+        "maxSize": 12,
+        "maxAge": "30d"
       }
     }
   ],

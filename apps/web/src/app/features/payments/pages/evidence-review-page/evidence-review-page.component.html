@@ -194,6 +194,10 @@
         </div>
       </section>
 
+      @if (!hasAuthoritativeBaseline() && localSuggestion()) {
+        <app-local-ocr-status [paymentId]="paymentId()"></app-local-ocr-status>
+      }
+
       <!-- Section 2: Effective Fields Summary -->
       @if (effectiveFields(); as eff) {
         <section class="review-section effective-summary-section" aria-labelledby="effective-section-title">
@@ -288,7 +292,11 @@
           <div class="authority-error-box" data-testid="authority-error-state">
             <span nz-icon nzType="exclamation-circle" class="error-icon" aria-hidden="true"></span>
             <p class="error-text">
-              {{ reviewsLoadError() || extractionLoadError() || copies.AUTHORITATIVE_LOAD_ERROR }}
+              @if (isServerVerificationPending() && localSuggestion()) {
+                La sugerencia local ya está disponible. Esperando la verificación autoritativa del servidor antes de permitir guardar una revisión.
+              } @else {
+                {{ reviewsLoadError() || extractionLoadError() || copies.AUTHORITATIVE_LOAD_ERROR }}
+              }
             </p>
             <button
               type="button"

@@ -223,6 +223,10 @@
         />
 
         <!-- Upload State Machine -->
+        @if (evidenceState() !== 'idle') {
+          <app-local-ocr-status [paymentId]="payment.id"></app-local-ocr-status>
+        }
+
         @if (evidenceState() === 'idle') {
           <div class="evidence-actions-box">
             <p class="upload-lead-text">Selecciona una opción para adjuntar el comprobante:</p>

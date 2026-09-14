@@ -60,6 +60,10 @@
     }
   </div>
 
+  @if (cardState() !== 'extracted') {
+    <app-local-ocr-status [paymentId]="paymentId"></app-local-ocr-status>
+  }
+
   <!-- State 1: Uploaded (polling) -->
   @if (cardState() === 'uploaded') {
     <div class="ocr-state-box state-uploaded" role="status" aria-live="polite">

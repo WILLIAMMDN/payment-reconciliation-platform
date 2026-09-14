@@ -28,6 +28,9 @@ import { PaymentMethodBadgeComponent } from '../../../../shared/ui/payment-metho
 import { PaymentStatusBadgeComponent } from '../../../../shared/ui/payment-status-badge/payment-status-badge.component';
 import { OcrResultCardComponent } from '../../ui/ocr-result-card/ocr-result-card.component';
 import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
+import { LocalEvidenceOcrService } from '../../data-access/local-evidence-ocr.service';
+import { LocalOcrStateService } from '../../data-access/local-ocr-state.service';
+import { LocalOcrStatusComponent } from '../../ui/local-ocr-status/local-ocr-status.component';
 
 export type EvidenceUploadState =
   | 'idle'
@@ -48,6 +51,7 @@ export type EvidenceUploadState =
     PaymentMethodBadgeComponent,
     PaymentStatusBadgeComponent,
     OcrResultCardComponent,
+    LocalOcrStatusComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './payment-detail-page.component.html',
@@ -61,6 +65,8 @@ export class PaymentDetailPageComponent implements OnInit {
   private readonly connectivity = inject(ConnectivityService);
   private readonly message = inject(NzMessageService);
   private readonly transactionTracker = inject(TransactionTrackerService);
+  private readonly localOcr = inject(LocalEvidenceOcrService);
+  private readonly localOcrState = inject(LocalOcrStateService);
   private readonly finalizeTracker = new IdempotencyTracker();
 
   readonly isOnline = this.connectivity.isOnline;
@@ -193,7 +199,11 @@ export class PaymentDetailPageComponent implements OnInit {
     await this.processEvidenceUpload(file, source);
   }
 
-  async processEvidenceUpload(file: File, source: EvidenceCaptureSource): Promise<void> {
+  async processEvidenceUpload(
+    file: File,
+    source: EvidenceCaptureSource,
+    analyzeLocally = true
+  ): Promise<void> {
     const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
     let mimeType = file.type;
     if (mimeType === 'image/jpg') {
@@ -214,17 +224,21 @@ export class PaymentDetailPageComponent implements OnInit {
       return;
     }
 
+    this.selectedEvidenceFile = file;
+    this.selectedCaptureSource = source;
+    this.uploadErrorMessage.set(null);
+    this.failedStage = null;
+
+    if (analyzeLocally) {
+      this.localOcr.analyze(this.paymentId(), file);
+    }
+
     if (!this.connectivity.isOnline()) {
       this.uploadErrorMessage.set('Sin conexión. Vuelve a conectarte para subir comprobantes.');
       this.uploadState.set('error');
       this.message.warning('Sin conexión. Vuelve a conectarte para subir comprobantes.');
       return;
     }
-
-    this.selectedEvidenceFile = file;
-    this.selectedCaptureSource = source;
-    this.uploadErrorMessage.set(null);
-    this.failedStage = null;
 
     const endOp = this.transactionTracker.startOperation();
 
@@ -274,12 +288,13 @@ export class PaymentDetailPageComponent implements OnInit {
       };
 
       try {
-        await this.paymentsRepo.finalizeEvidence(
+        const evidence = await this.paymentsRepo.finalizeEvidence(
           this.paymentId(),
           finalizePayload,
           idempotencyKey
         );
 
+        this.localOcrState.attachEvidence(this.paymentId(), evidence.id);
         this.uploadState.set('uploaded');
         this.message.success('Comprobante adjuntado con éxito.');
         // Refresh evidence list
@@ -319,12 +334,13 @@ export class PaymentDetailPageComponent implements OnInit {
       this.uploadErrorMessage.set(null);
 
       try {
-        await this.paymentsRepo.finalizeEvidence(
+        const evidence = await this.paymentsRepo.finalizeEvidence(
           stored.paymentId,
           stored.payload,
           stored.idempotencyKey
         );
 
+        this.localOcrState.attachEvidence(stored.paymentId, evidence.id);
         this.uploadState.set('uploaded');
         this.message.success('Comprobante adjuntado con éxito.');
         await this.loadEvidenceOnly(this.paymentId());
@@ -337,7 +353,11 @@ export class PaymentDetailPageComponent implements OnInit {
         endOp();
       }
     } else {
-      await this.processEvidenceUpload(this.selectedEvidenceFile, this.selectedCaptureSource);
+      await this.processEvidenceUpload(
+        this.selectedEvidenceFile,
+        this.selectedCaptureSource,
+        false
+      );
     }
   }
 

@@ -1,0 +1,45 @@
+@if (session(); as local) {
+  <section class="local-ocr-status" aria-live="polite" data-testid="local-ocr-status">
+    @if (local.status === 'analyzing') {
+      <div class="local-status-heading">
+        <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+        <strong>Análisis local en curso</strong>
+      </div>
+      <p>Estamos leyendo la imagen en este dispositivo. Puedes seguir usando la pantalla.</p>
+    } @else if (local.status === 'suggestion' && local.suggestion; as suggestion) {
+      <div class="local-status-heading suggestion-ready">
+        <span nz-icon nzType="bulb" aria-hidden="true"></span>
+        <strong>Sugerencia local disponible</strong>
+      </div>
+      <dl class="local-fields">
+        @if (suggestion.payment_method; as method) {
+          <div><dt>Método</dt><dd>{{ formatMethod(method.value) }}</dd></div>
+        }
+        @if (suggestion.amount; as amount) {
+          <div><dt>Monto</dt><dd>{{ formatAmount(amount.value, suggestion.currency?.value) }}</dd></div>
+        }
+        @if (suggestion.operation_code; as operation) {
+          <div><dt>Operación</dt><dd class="mono">{{ operation.value }}</dd></div>
+        }
+        @if (suggestion.recipient; as recipient) {
+          <div><dt>Destinatario</dt><dd>{{ recipient.value }}</dd></div>
+        }
+        @if (suggestion.occurred_at; as occurredAt) {
+          <div><dt>Fecha y hora</dt><dd>{{ occurredAt.value }}</dd></div>
+        }
+      </dl>
+      @if (suggestion.hasCriticalGaps) {
+        <p class="local-gap-note">Faltan datos o su lectura no fue suficientemente clara.</p>
+      }
+      <p class="local-advisory">
+        Lectura orientativa del navegador. El servidor seguirá verificando el comprobante; esto no confirma fondos.
+      </p>
+    } @else if (local.status === 'unavailable') {
+      <div class="local-status-heading unavailable">
+        <span nz-icon nzType="info-circle" aria-hidden="true"></span>
+        <strong>Lectura local no disponible</strong>
+      </div>
+      <p>La verificación del servidor continúa automáticamente.</p>
+    }
+  </section>
+}

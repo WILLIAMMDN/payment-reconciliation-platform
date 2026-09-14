@@ -5,6 +5,7 @@ import { provideNzIcons } from 'ng-zorro-antd/icon';
 import { NzMessageService } from 'ng-zorro-antd/message';
 import {
   ArrowLeftOutline,
+  BulbOutline,
   CheckCircleOutline,
   CheckOutline,
   ClockCircleOutline,
@@ -31,6 +32,7 @@ import { BusinessContextService } from '../../../../core/business/business-conte
 import { ConnectivityService } from '../../../../core/connectivity/connectivity.service';
 import { TransactionTrackerService } from '../../../../core/transaction/transaction-tracker.service';
 import { containsProhibitedFinancialCopy } from '../../domain/evidence-review';
+import { LocalOcrStateService } from '../../data-access/local-ocr-state.service';
 
 describe('EvidenceReviewPageComponent', () => {
   let component: EvidenceReviewPageComponent;
@@ -128,6 +130,7 @@ describe('EvidenceReviewPageComponent', () => {
         provideRouter([]),
         provideNzIcons([
           ArrowLeftOutline,
+          BulbOutline,
           CheckCircleOutline,
           CheckOutline,
           ClockCircleOutline,
@@ -253,6 +256,62 @@ describe('EvidenceReviewPageComponent', () => {
     expect(eff?.amount.value).toBe('75.00');
     expect(eff?.amount.source).toBe('HUMAN_REVIEW');
     expect(component.formState().amount.currentValue).toBe('75.00');
+  });
+
+  it('prefills a pending review from local advisory state and preserves a user edit when server OCR arrives', async () => {
+    const uploadedEvidence: PaymentEvidenceRead = {
+      ...mockExtractedEvidence,
+      status: 'UPLOADED',
+    };
+    paymentsRepoMock.listEvidence.mockResolvedValueOnce([uploadedEvidence]);
+    paymentsRepoMock.getEvidenceExtraction.mockRejectedValueOnce(new Error('pending'));
+
+    const localState = TestBed.inject(LocalOcrStateService);
+    const runId = localState.begin(mockPaymentId);
+    localState.publish(
+      mockPaymentId,
+      runId,
+      {
+        payment_method: { value: 'YAPE', confidence: 97 },
+        amount: { value: '9.92', confidence: 96 },
+        currency: { value: 'PEN', confidence: 96 },
+        operation_code: { value: '26101992', confidence: 94 },
+        recipient: { value: 'Bodega Medina', confidence: 88 },
+        occurred_at: { value: '2024-04-05T23:31:00-05:00', confidence: 92 },
+        overallConfidence: 94,
+        hasCriticalGaps: false,
+      },
+      {
+        decodeMs: 2,
+        preprocessMs: 4,
+        workerInitMs: 100,
+        ocrMs: 250,
+        parseMs: 1,
+        totalMs: 357,
+        warmWorker: false,
+      }
+    );
+    localState.attachEvidence(mockPaymentId, mockEvidenceId);
+
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+
+    expect(component.formState().amount.currentValue).toBe('9.92');
+    expect(component.formState().operation_code.currentValue).toBe('26101992');
+    expect(component.hasAuthoritativeBaseline()).toBe(false);
+    expect(component.isFormValid()).toBe(false);
+    expect(fixture.nativeElement.querySelector('[data-testid="local-ocr-status"]')).not.toBeNull();
+
+    component.onFieldValueChange('amount', '10.00');
+    paymentsRepoMock.listEvidence.mockResolvedValueOnce([mockExtractedEvidence]);
+    paymentsRepoMock.getEvidenceExtraction.mockResolvedValueOnce(mockExtraction);
+    await component.loadAll();
+
+    expect(component.formState().amount.initialValue).toBe('80.00');
+    expect(component.formState().amount.currentValue).toBe('10.00');
+    expect(component.formState().operation_code.currentValue).toBe('OP-123');
+    expect(component.hasAuthoritativeBaseline()).toBe(true);
   });
 
   it('OCR source displayed correctly and HUMAN_REVIEW source displayed correctly without inventing 100% confidence', async () => {
@@ -1185,4 +1244,3 @@ describe('EvidenceReviewPageComponent', () => {
     expect(saveBtn.disabled).toBe(false);
   });
 });
-

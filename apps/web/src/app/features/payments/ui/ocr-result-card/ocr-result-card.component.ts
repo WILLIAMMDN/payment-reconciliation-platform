@@ -32,6 +32,7 @@ import {
   getSafeExtractionErrorMessage,
 } from '../../domain/ocr-presentation';
 import { isReviewEligible } from '../../domain/evidence-review';
+import { LocalOcrStatusComponent } from '../local-ocr-status/local-ocr-status.component';
 
 export type OcrCardState =
   | 'idle'
@@ -47,7 +48,7 @@ export type OcrCardState =
 @Component({
   selector: 'app-ocr-result-card',
   standalone: true,
-  imports: [NzIconDirective],
+  imports: [NzIconDirective, LocalOcrStatusComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ocr-result-card.component.html',
   styleUrl: './ocr-result-card.component.css',

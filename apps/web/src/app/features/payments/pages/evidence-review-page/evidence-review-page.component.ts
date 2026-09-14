@@ -41,11 +41,14 @@ import {
   validateReviewReason,
 } from '../../domain/evidence-review';
 import { getSafeExtractionErrorMessage } from '../../domain/ocr-presentation';
+import { localSuggestionValues } from '../../domain/local-ocr';
+import { LocalOcrStateService } from '../../data-access/local-ocr-state.service';
+import { LocalOcrStatusComponent } from '../../ui/local-ocr-status/local-ocr-status.component';
 
 @Component({
   selector: 'app-evidence-review-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzIconDirective],
+  imports: [CommonModule, FormsModule, NzIconDirective, LocalOcrStatusComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './evidence-review-page.component.html',
   styleUrl: './evidence-review-page.component.css',
@@ -59,6 +62,7 @@ export class EvidenceReviewPageComponent implements OnInit {
   private readonly transactionTracker = inject(TransactionTrackerService);
   private readonly message = inject(NzMessageService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly localOcrState = inject(LocalOcrStateService);
 
   readonly copies = REVIEW_COPIES;
   readonly fieldLabels = FIELD_LABELS;
@@ -68,6 +72,8 @@ export class EvidenceReviewPageComponent implements OnInit {
   readonly paymentId = signal<string>('');
   readonly evidenceId = signal<string>('');
   private initialBusinessId: string | null = null;
+  private readonly touchedFields = new Set<ReviewableFieldKey>();
+  private localSuggestionApplied = false;
 
   // State signals
   readonly isLoading = signal<boolean>(true);
@@ -94,6 +100,17 @@ export class EvidenceReviewPageComponent implements OnInit {
 
   // Connectivity
   readonly isOnline = this.connectivity.isOnline;
+
+  readonly localSession = computed(() =>
+    this.localOcrState.getForEvidence(this.paymentId(), this.evidenceId())
+  );
+
+  readonly localSuggestion = computed(() => this.localSession()?.suggestion ?? null);
+
+  readonly isServerVerificationPending = computed(() => {
+    const status = this.evidence()?.status;
+    return status === 'UPLOADED' || status === 'PROCESSING';
+  });
 
   // Permission
   readonly canReview = computed<boolean>(() =>
@@ -277,6 +294,13 @@ export class EvidenceReviewPageComponent implements OnInit {
         this.onBusinessChanged();
       }
     });
+
+    effect(() => {
+      const suggestion = this.localSuggestion();
+      if (suggestion && !this.hasAuthoritativeBaseline() && !this.localSuggestionApplied) {
+        this.applyLocalSuggestion(suggestion);
+      }
+    });
   }
 
   ngOnInit(): void {
@@ -423,41 +447,85 @@ export class EvidenceReviewPageComponent implements OnInit {
     const effective = this.effectiveFields();
     if (!effective) return;
 
+    const previous = this.formState();
     this.formState.set({
       payment_method: {
         initialValue: effective.payment_method.value,
-        currentValue: effective.payment_method.value,
-        isExplicitlyCleared: false,
+        currentValue: this.touchedFields.has('payment_method')
+          ? previous.payment_method.currentValue
+          : effective.payment_method.value,
+        isExplicitlyCleared: this.touchedFields.has('payment_method')
+          ? previous.payment_method.isExplicitlyCleared
+          : false,
       },
       amount: {
         initialValue: effective.amount.value,
-        currentValue: effective.amount.value,
-        isExplicitlyCleared: false,
+        currentValue: this.touchedFields.has('amount')
+          ? previous.amount.currentValue
+          : effective.amount.value,
+        isExplicitlyCleared: this.touchedFields.has('amount')
+          ? previous.amount.isExplicitlyCleared
+          : false,
       },
       currency: {
         initialValue: effective.currency.value ?? null,
-        currentValue: effective.currency.value ?? null,
-        isExplicitlyCleared: false,
+        currentValue: this.touchedFields.has('currency')
+          ? previous.currency.currentValue
+          : effective.currency.value ?? null,
+        isExplicitlyCleared: this.touchedFields.has('currency')
+          ? previous.currency.isExplicitlyCleared
+          : false,
       },
       operation_code: {
         initialValue: effective.operation_code.value,
-        currentValue: effective.operation_code.value,
-        isExplicitlyCleared: false,
+        currentValue: this.touchedFields.has('operation_code')
+          ? previous.operation_code.currentValue
+          : effective.operation_code.value,
+        isExplicitlyCleared: this.touchedFields.has('operation_code')
+          ? previous.operation_code.isExplicitlyCleared
+          : false,
       },
       recipient: {
         initialValue: effective.recipient.value,
-        currentValue: effective.recipient.value,
-        isExplicitlyCleared: false,
+        currentValue: this.touchedFields.has('recipient')
+          ? previous.recipient.currentValue
+          : effective.recipient.value,
+        isExplicitlyCleared: this.touchedFields.has('recipient')
+          ? previous.recipient.isExplicitlyCleared
+          : false,
       },
       occurred_at: {
         initialValue: effective.occurred_at.value,
-        currentValue: effective.occurred_at.value,
-        isExplicitlyCleared: false,
+        currentValue: this.touchedFields.has('occurred_at')
+          ? previous.occurred_at.currentValue
+          : effective.occurred_at.value,
+        isExplicitlyCleared: this.touchedFields.has('occurred_at')
+          ? previous.occurred_at.isExplicitlyCleared
+          : false,
       },
     });
+    this.localSuggestionApplied = false;
+  }
+
+  private applyLocalSuggestion(suggestion: NonNullable<ReturnType<typeof this.localSuggestion>>): void {
+    const values = localSuggestionValues(suggestion);
+    this.formState.update((previous) => {
+      const next = { ...previous };
+      for (const key of REVIEWABLE_FIELD_KEYS) {
+        if (this.touchedFields.has(key) || values[key] === null) continue;
+        next[key] = {
+          ...previous[key],
+          currentValue: values[key],
+          isExplicitlyCleared: false,
+        };
+      }
+      return next;
+    });
+    this.localSuggestionApplied = true;
   }
 
   onFieldValueChange(key: ReviewableFieldKey, val: string | null): void {
+    this.touchedFields.add(key);
     this.formState.update((prev) => ({
       ...prev,
       [key]: {
@@ -469,6 +537,7 @@ export class EvidenceReviewPageComponent implements OnInit {
   }
 
   onClearField(key: ReviewableFieldKey): void {
+    this.touchedFields.add(key);
     this.formState.update((prev) => ({
       ...prev,
       [key]: {
@@ -480,6 +549,7 @@ export class EvidenceReviewPageComponent implements OnInit {
   }
 
   onRestoreField(key: ReviewableFieldKey): void {
+    this.touchedFields.add(key);
     this.formState.update((prev) => ({
       ...prev,
       [key]: {
@@ -608,6 +678,7 @@ export class EvidenceReviewPageComponent implements OnInit {
       this.reviewsLoadError.set(null);
 
       // Reset form to the new effective fields
+      this.touchedFields.clear();
       this.resetFormFromEffective();
       this.reviewReason.set('');
       this.reviewMutationSucceeded.set(false);

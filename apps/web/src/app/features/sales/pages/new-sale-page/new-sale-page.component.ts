@@ -30,6 +30,9 @@ import { TransactionTrackerService } from '../../../../core/transaction/transact
 import { OcrResultCardComponent } from '../../../payments/ui/ocr-result-card/ocr-result-card.component';
 import { MoneyDisplayComponent } from '../../../../shared/ui/money-display/money-display.component';
 import { APP_CONFIG } from '../../../../core/config/app-config.token';
+import { LocalEvidenceOcrService } from '../../../payments/data-access/local-evidence-ocr.service';
+import { LocalOcrStateService } from '../../../payments/data-access/local-ocr-state.service';
+import { LocalOcrStatusComponent } from '../../../payments/ui/local-ocr-status/local-ocr-status.component';
 
 export type MutationState = 'idle' | 'loading' | 'success' | 'error';
 export type EvidenceUploadState =
@@ -50,6 +53,7 @@ export type EvidenceUploadState =
     NzIconDirective,
     OcrResultCardComponent,
     MoneyDisplayComponent,
+    LocalOcrStatusComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './new-sale-page.component.html',
@@ -65,6 +69,8 @@ export class NewSalePageComponent {
   private readonly connectivity = inject(ConnectivityService);
   private readonly transactionTracker = inject(TransactionTrackerService);
   private readonly config = inject(APP_CONFIG, { optional: true });
+  private readonly localOcr = inject(LocalEvidenceOcrService);
+  private readonly localOcrState = inject(LocalOcrStateService);
 
   readonly isOnline = this.connectivity.isOnline;
 
@@ -243,6 +249,8 @@ export class NewSalePageComponent {
   }
 
   resetSaleForm(): void {
+    const paymentId = this.recordedPayment()?.id;
+    if (paymentId) this.localOcrState.clearPayment(paymentId);
     this.createdSaleContext.set(null);
     this.recordedPayment.set(null);
     this.uploadedEvidence.set(null);
@@ -471,7 +479,11 @@ export class NewSalePageComponent {
     await this.processEvidenceUpload(file, source);
   }
 
-  async processEvidenceUpload(file: File, source: EvidenceCaptureSource): Promise<void> {
+  async processEvidenceUpload(
+    file: File,
+    source: EvidenceCaptureSource,
+    analyzeLocally = true
+  ): Promise<void> {
     const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
     if (!allowedMimeTypes.includes(file.type)) {
       this.evidenceErrorMessage.set('Formato no permitido. Solo se aceptan imágenes JPG, PNG o WebP.');
@@ -497,6 +509,10 @@ export class NewSalePageComponent {
 
     this.selectedEvidenceFile = file;
     this.selectedCaptureSource = source;
+
+    if (analyzeLocally) {
+      this.localOcr.analyze(payment.id, file);
+    }
 
     if (!this.connectivity.isOnline()) {
       this.evidenceErrorMessage.set('Sin conexión. Para registrar ventas o pagos necesitas volver a estar en línea.');
@@ -567,6 +583,7 @@ export class NewSalePageComponent {
         );
 
         this.uploadedEvidence.set(evidence);
+        this.localOcrState.attachEvidence(payment.id, evidence.id);
         this.evidenceState.set('uploaded');
         this.message.success('Comprobante recibido exitosamente (UPLOADED)');
       } catch (finErr) {
@@ -611,6 +628,7 @@ export class NewSalePageComponent {
         );
 
         this.uploadedEvidence.set(evidence);
+        this.localOcrState.attachEvidence(stored.paymentId, evidence.id);
         this.evidenceState.set('uploaded');
         this.message.success('Comprobante recibido exitosamente (UPLOADED)');
       } catch (err: unknown) {
@@ -623,7 +641,11 @@ export class NewSalePageComponent {
       }
     } else {
       // Si falla subida, solicita nuevo upload intent y reintenta la subida
-      await this.processEvidenceUpload(this.selectedEvidenceFile, this.selectedCaptureSource);
+      await this.processEvidenceUpload(
+        this.selectedEvidenceFile,
+        this.selectedCaptureSource,
+        false
+      );
     }
   }
 

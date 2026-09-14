@@ -224,6 +224,10 @@
           </div>
         }
 
+        @if (uploadState() !== 'idle') {
+          <app-local-ocr-status [paymentId]="p.id"></app-local-ocr-status>
+        }
+
         <!-- Case 1: No Evidence Attached Yet (Flat capture panel) -->
         @if (evidenceState() === 'loaded' && evidenceList().length === 0 && uploadState() === 'idle') {
           <div class="capture-actions-panel" data-testid="no-evidence-capture-box">
