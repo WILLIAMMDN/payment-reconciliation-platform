@@ -27,10 +27,13 @@ export const businessContextInterceptor: HttpInterceptorFn = (req, next) => {
   // - GET /api/v1/invitations/:token
   // - POST /api/v1/invitations/:token/accept
   // (GET /api/v1/businesses/current requires X-Business-Id)
+  // Authenticated team endpoints (/api/v1/team/invitations, .../revoke) are tenant-scoped
+  // and must always retain X-Business-Id — only the top-level public /invitations/:token
+  // routes are exempt.
   const isBusinessesCollection =
     req.url.endsWith('/businesses') || req.url.endsWith('/businesses/');
-  const isPublicInvitation =
-    req.url.includes('/invitations/') && !req.url.includes('/businesses/');
+  const isTeamInvitationEndpoint = req.url.includes('/team/invitations');
+  const isPublicInvitation = !isTeamInvitationEndpoint && req.url.includes('/invitations/');
   const isTenantAgnosticEndpoint =
     (isBusinessesCollection && (req.method === 'GET' || req.method === 'POST')) ||
     isPublicInvitation;

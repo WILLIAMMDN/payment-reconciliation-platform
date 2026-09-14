@@ -5,7 +5,9 @@ export type MemberStatus = 'ACTIVE' | 'INACTIVE';
 export type InvitationStatus = 'PENDING' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED';
 
 /**
- * Backend wire DTO for team members: GET /api/v1/businesses/{business_id}/members
+ * Backend wire DTO for team members: GET /api/v1/team/members
+ * `id` is the membership id — the identifier to use for member updates,
+ * never the underlying `user_id`.
  */
 export interface TeamMemberResponseDto {
   readonly id: string;
@@ -20,6 +22,7 @@ export interface TeamMemberResponseDto {
 
 /**
  * Clean frontend domain model for team members.
+ * `id` is the membership id (used to address PATCH /api/v1/team/members/{membership_id}).
  */
 export interface TeamMember {
   readonly id: string;
@@ -33,7 +36,7 @@ export interface TeamMember {
 }
 
 /**
- * Backend wire DTO for invitations: GET / POST /api/v1/businesses/{business_id}/invitations
+ * Backend wire DTO for invitations: GET / POST /api/v1/team/invitations
  */
 export interface TeamInvitationResponseDto {
   readonly id: string;
@@ -65,7 +68,7 @@ export interface TeamInvitation {
 }
 
 /**
- * Wire DTO for POST /api/v1/businesses/{business_id}/invitations payload.
+ * Wire DTO for POST /api/v1/team/invitations payload.
  */
 export interface InvitationCreateRequestDto {
   readonly email: string;
@@ -82,7 +85,7 @@ export interface InvitationCreateResult {
 }
 
 /**
- * Wire DTO for PATCH /api/v1/businesses/{business_id}/members/{user_id}.
+ * Wire DTO for PATCH /api/v1/team/members/{membership_id}.
  */
 export interface MemberUpdateRequestDto {
   readonly role?: AssignableRole;

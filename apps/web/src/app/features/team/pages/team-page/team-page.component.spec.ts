@@ -212,7 +212,7 @@ describe('TeamPageComponent', () => {
     // Admin member mem-2 has button to become Cajero
     component.changeRole(mockMembers[1], 'WORKER');
 
-    expect(mockTeamApi.updateMember).toHaveBeenCalledWith('biz-1', 'user-admin', { role: 'WORKER' });
+    expect(mockTeamApi.updateMember).toHaveBeenCalledWith('mem-2', { role: 'WORKER' });
     expect(mockMessage.success).toHaveBeenCalledWith(
       expect.stringContaining('Rol de admin@empresa.com actualizado a Cajero')
     );
@@ -238,7 +238,7 @@ describe('TeamPageComponent', () => {
     component.executeDeactivation();
     fixture.detectChanges();
 
-    expect(mockTeamApi.updateMember).toHaveBeenCalledWith('biz-1', 'user-worker', { status: 'INACTIVE' });
+    expect(mockTeamApi.updateMember).toHaveBeenCalledWith('mem-3', { status: 'INACTIVE' });
     expect(component.memberToDeactivate()).toBeNull();
     expect(component.members().find((m) => m.id === 'mem-3')?.status).toBe('INACTIVE');
   });
@@ -259,7 +259,7 @@ describe('TeamPageComponent', () => {
 
     component.reactivateMember(inactiveWorker);
 
-    expect(mockTeamApi.updateMember).toHaveBeenCalledWith('biz-1', 'user-worker', { status: 'ACTIVE' });
+    expect(mockTeamApi.updateMember).toHaveBeenCalledWith('mem-3', { status: 'ACTIVE' });
     expect(component.members().find((m) => m.id === 'mem-3')?.status).toBe('ACTIVE');
   });
 
@@ -296,7 +296,7 @@ describe('TeamPageComponent', () => {
     component.submitInvite();
     fixture.detectChanges();
 
-    expect(mockTeamApi.createInvitation).toHaveBeenCalledWith('biz-1', {
+    expect(mockTeamApi.createInvitation).toHaveBeenCalledWith({
       email: 'nuevo@empresa.com',
       role: 'ADMIN',
     });
@@ -334,7 +334,7 @@ describe('TeamPageComponent', () => {
     expect(component.invitationToRevoke()).toEqual(mockInvitations[0]);
 
     component.executeRevoke();
-    expect(mockTeamApi.revokeInvitation).toHaveBeenCalledWith('biz-1', 'inv-1');
+    expect(mockTeamApi.revokeInvitation).toHaveBeenCalledWith('inv-1');
     expect(component.invitations().find((i) => i.id === 'inv-1')?.status).toBe('REVOKED');
   });
 });

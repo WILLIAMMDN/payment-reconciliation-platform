@@ -86,7 +86,7 @@ export class TeamPageComponent implements OnInit {
     this.isLoading.set(true);
     this.errorMessage.set(null);
 
-    this.teamApi.listMembers(businessId).subscribe({
+    this.teamApi.listMembers().subscribe({
       next: (members) => {
         this.members.set(members);
         this.isLoading.set(false);
@@ -98,16 +98,15 @@ export class TeamPageComponent implements OnInit {
       },
     });
 
-    this.loadInvitations(businessId);
+    this.loadInvitations();
   }
 
-  loadInvitations(businessId?: string): void {
-    const bizId = businessId || this.activeBusinessId();
-    if (!bizId) {
+  loadInvitations(): void {
+    if (!this.activeBusinessId()) {
       return;
     }
 
-    this.teamApi.listInvitations(bizId).subscribe({
+    this.teamApi.listInvitations().subscribe({
       next: (invitations) => {
         this.invitations.set(invitations);
       },
@@ -163,13 +162,13 @@ export class TeamPageComponent implements OnInit {
     this.inviteErrorMessage.set(null);
 
     this.teamApi
-      .createInvitation(businessId, { email, role: this.inviteRole() })
+      .createInvitation({ email, role: this.inviteRole() })
       .subscribe({
         next: (result) => {
           this.isCreatingInvite.set(false);
           this.createdInviteResult.set(result);
           this.message.success('Invitación generada con éxito.');
-          this.loadInvitations(businessId);
+          this.loadInvitations();
         },
         error: (err: unknown) => {
           this.isCreatingInvite.set(false);
@@ -207,14 +206,13 @@ export class TeamPageComponent implements OnInit {
       return;
     }
 
-    const businessId = this.activeBusinessId();
-    if (!businessId) {
+    if (!this.activeBusinessId()) {
       return;
     }
 
     this.updatingMemberId.set(member.id);
     this.teamApi
-      .updateMember(businessId, member.userId, { role: newRole })
+      .updateMember(member.id, { role: newRole })
       .subscribe({
         next: (updated) => {
           this.updatingMemberId.set(null);
@@ -246,14 +244,13 @@ export class TeamPageComponent implements OnInit {
 
   executeDeactivation(): void {
     const member = this.memberToDeactivate();
-    const businessId = this.activeBusinessId();
-    if (!member || !businessId || member.role === 'OWNER') {
+    if (!member || !this.activeBusinessId() || member.role === 'OWNER') {
       return;
     }
 
     this.isDeactivating.set(true);
     this.teamApi
-      .updateMember(businessId, member.userId, { status: 'INACTIVE' })
+      .updateMember(member.id, { status: 'INACTIVE' })
       .subscribe({
         next: (updated) => {
           this.isDeactivating.set(false);
@@ -276,14 +273,13 @@ export class TeamPageComponent implements OnInit {
       return;
     }
 
-    const businessId = this.activeBusinessId();
-    if (!businessId) {
+    if (!this.activeBusinessId()) {
       return;
     }
 
     this.updatingMemberId.set(member.id);
     this.teamApi
-      .updateMember(businessId, member.userId, { status: 'ACTIVE' })
+      .updateMember(member.id, { status: 'ACTIVE' })
       .subscribe({
         next: (updated) => {
           this.updatingMemberId.set(null);
@@ -318,13 +314,12 @@ export class TeamPageComponent implements OnInit {
 
   executeRevoke(): void {
     const invitation = this.invitationToRevoke();
-    const businessId = this.activeBusinessId();
-    if (!invitation || !businessId) {
+    if (!invitation || !this.activeBusinessId()) {
       return;
     }
 
     this.isRevoking.set(true);
-    this.teamApi.revokeInvitation(businessId, invitation.id).subscribe({
+    this.teamApi.revokeInvitation(invitation.id).subscribe({
       next: (revoked) => {
         this.isRevoking.set(false);
         this.invitations.update((list) =>

@@ -64,7 +64,7 @@ describe('TeamApiService', () => {
       },
     ];
 
-    service.listMembers('biz-123').subscribe((members) => {
+    service.listMembers().subscribe((members) => {
       expect(members.length).toBe(2);
       expect(members[0].userId).toBe('user-1');
       expect(members[0].email).toBe('owner@example.com');
@@ -73,12 +73,12 @@ describe('TeamApiService', () => {
       expect(members[1].role).toBe('ADMIN');
     });
 
-    const req = httpMock.expectOne('/api/v1/businesses/biz-123/members');
+    const req = httpMock.expectOne('/api/v1/team/members');
     expect(req.request.method).toBe('GET');
     req.flush(rawMembers);
   });
 
-  it('updateMember sends PATCH request with role or status', () => {
+  it('updateMember sends PATCH request addressed by membership id with role or status', () => {
     const rawUpdated: TeamMemberResponseDto = {
       id: 'mem-2',
       user_id: 'user-2',
@@ -87,12 +87,12 @@ describe('TeamApiService', () => {
       status: 'ACTIVE',
     };
 
-    service.updateMember('biz-123', 'user-2', { role: 'WORKER' }).subscribe((res) => {
+    service.updateMember('mem-2', { role: 'WORKER' }).subscribe((res) => {
       expect(res.role).toBe('WORKER');
       expect(res.userId).toBe('user-2');
     });
 
-    const req = httpMock.expectOne('/api/v1/businesses/biz-123/members/user-2');
+    const req = httpMock.expectOne('/api/v1/team/members/mem-2');
     expect(req.request.method).toBe('PATCH');
     expect(req.request.body).toEqual({ role: 'WORKER' });
     req.flush(rawUpdated);
@@ -111,7 +111,7 @@ describe('TeamApiService', () => {
       },
     ];
 
-    service.listInvitations('biz-123').subscribe((invites) => {
+    service.listInvitations().subscribe((invites) => {
       expect(invites.length).toBe(1);
       expect(invites[0].id).toBe('inv-1');
       expect(invites[0].email).toBe('newbie@example.com');
@@ -119,7 +119,7 @@ describe('TeamApiService', () => {
       expect(invites[0].status).toBe('PENDING');
     });
 
-    const req = httpMock.expectOne('/api/v1/businesses/biz-123/invitations');
+    const req = httpMock.expectOne('/api/v1/team/invitations');
     expect(req.request.method).toBe('GET');
     req.flush(rawInvites);
   });
@@ -135,14 +135,14 @@ describe('TeamApiService', () => {
     };
 
     service
-      .createInvitation('biz-123', { email: 'collab@example.com', role: 'ADMIN' })
+      .createInvitation({ email: 'collab@example.com', role: 'ADMIN' })
       .subscribe((res) => {
         expect(res.invitation.id).toBe('inv-new');
         expect(res.token).toBe('tok-abc-123');
         expect(res.inviteUrl).toContain('/invite/tok-abc-123');
       });
 
-    const req = httpMock.expectOne('/api/v1/businesses/biz-123/invitations');
+    const req = httpMock.expectOne('/api/v1/team/invitations');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({ email: 'collab@example.com', role: 'ADMIN' });
     req.flush(rawCreated);
@@ -157,11 +157,11 @@ describe('TeamApiService', () => {
       status: 'REVOKED',
     };
 
-    service.revokeInvitation('biz-123', 'inv-1').subscribe((res) => {
+    service.revokeInvitation('inv-1').subscribe((res) => {
       expect(res.status).toBe('REVOKED');
     });
 
-    const req = httpMock.expectOne('/api/v1/businesses/biz-123/invitations/inv-1/revoke');
+    const req = httpMock.expectOne('/api/v1/team/invitations/inv-1/revoke');
     expect(req.request.method).toBe('POST');
     req.flush(rawRevoked);
   });

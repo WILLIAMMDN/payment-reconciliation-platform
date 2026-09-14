@@ -129,4 +129,48 @@ describe('businessContextInterceptor', () => {
     expect(req.request.headers.get('X-Development-User-Id')).toBe('00000000-0000-0000-0000-000000000002');
     req.flush({});
   });
+
+  it('should attach X-Business-Id to authenticated GET /api/v1/team/members', () => {
+    activeState.setActiveBusinessId('active-biz-456');
+
+    http.get('/api/v1/team/members').subscribe();
+
+    const req = httpMock.expectOne('/api/v1/team/members');
+    expect(req.request.headers.get('X-Business-Id')).toBe('active-biz-456');
+    req.flush([]);
+  });
+
+  it('should attach X-Business-Id to authenticated PATCH /api/v1/team/members/:membership_id', () => {
+    activeState.setActiveBusinessId('active-biz-456');
+
+    http.patch('/api/v1/team/members/mem-1', { role: 'ADMIN' }).subscribe();
+
+    const req = httpMock.expectOne('/api/v1/team/members/mem-1');
+    expect(req.request.headers.get('X-Business-Id')).toBe('active-biz-456');
+    req.flush({});
+  });
+
+  it('should attach X-Business-Id to authenticated GET/POST /api/v1/team/invitations', () => {
+    activeState.setActiveBusinessId('active-biz-456');
+
+    http.get('/api/v1/team/invitations').subscribe();
+    const listReq = httpMock.expectOne('/api/v1/team/invitations');
+    expect(listReq.request.headers.get('X-Business-Id')).toBe('active-biz-456');
+    listReq.flush([]);
+
+    http.post('/api/v1/team/invitations', { email: 'a@b.com', role: 'WORKER' }).subscribe();
+    const createReq = httpMock.expectOne('/api/v1/team/invitations');
+    expect(createReq.request.headers.get('X-Business-Id')).toBe('active-biz-456');
+    createReq.flush({});
+  });
+
+  it('should attach X-Business-Id to authenticated POST /api/v1/team/invitations/:id/revoke (not treated as public)', () => {
+    activeState.setActiveBusinessId('active-biz-456');
+
+    http.post('/api/v1/team/invitations/inv-1/revoke', {}).subscribe();
+
+    const req = httpMock.expectOne('/api/v1/team/invitations/inv-1/revoke');
+    expect(req.request.headers.get('X-Business-Id')).toBe('active-biz-456');
+    req.flush({});
+  });
 });

@@ -37,11 +37,12 @@ export class TeamApiService {
   }
 
   /**
-   * List all members of a business (safe identity, role, active status).
-   * GET /api/v1/businesses/{business_id}/members
+   * List all members of the active business (safe identity, role, active status).
+   * Tenant is resolved from the X-Business-Id header (businessContextInterceptor).
+   * GET /api/v1/team/members
    */
-  listMembers(businessId: string): Observable<readonly TeamMember[]> {
-    const url = `${this.baseUrl}/businesses/${encodeURIComponent(businessId)}/members`;
+  listMembers(): Observable<readonly TeamMember[]> {
+    const url = `${this.baseUrl}/team/members`;
     return this.http
       .get<readonly TeamMemberResponseDto[]>(url)
       .pipe(map((dtos) => dtos.map(mapTeamMemberResponse)));
@@ -49,25 +50,25 @@ export class TeamApiService {
 
   /**
    * Update member role (ADMIN <-> WORKER) or status (ACTIVE <-> INACTIVE).
-   * PATCH /api/v1/businesses/{business_id}/members/{user_id}
+   * Addressed by membership id (not user id).
+   * PATCH /api/v1/team/members/{membership_id}
    */
   updateMember(
-    businessId: string,
-    userId: string,
+    membershipId: string,
     update: MemberUpdateRequestDto
   ): Observable<TeamMember> {
-    const url = `${this.baseUrl}/businesses/${encodeURIComponent(businessId)}/members/${encodeURIComponent(userId)}`;
+    const url = `${this.baseUrl}/team/members/${encodeURIComponent(membershipId)}`;
     return this.http
       .patch<TeamMemberResponseDto>(url, update)
       .pipe(map(mapTeamMemberResponse));
   }
 
   /**
-   * List invitations for a business (pending, accepted, revoked, expired).
-   * GET /api/v1/businesses/{business_id}/invitations
+   * List invitations for the active business (pending, accepted, revoked, expired).
+   * GET /api/v1/team/invitations
    */
-  listInvitations(businessId: string): Observable<readonly TeamInvitation[]> {
-    const url = `${this.baseUrl}/businesses/${encodeURIComponent(businessId)}/invitations`;
+  listInvitations(): Observable<readonly TeamInvitation[]> {
+    const url = `${this.baseUrl}/team/invitations`;
     return this.http
       .get<readonly TeamInvitationResponseDto[]>(url)
       .pipe(map((dtos) => dtos.map(mapTeamInvitationResponse)));
@@ -76,13 +77,12 @@ export class TeamApiService {
   /**
    * Create a new invitation for an email with role ADMIN or WORKER.
    * Returns created invitation and one-time URL / token.
-   * POST /api/v1/businesses/{business_id}/invitations
+   * POST /api/v1/team/invitations
    */
   createInvitation(
-    businessId: string,
     payload: InvitationCreateRequestDto
   ): Observable<InvitationCreateResult> {
-    const url = `${this.baseUrl}/businesses/${encodeURIComponent(businessId)}/invitations`;
+    const url = `${this.baseUrl}/team/invitations`;
     return this.http
       .post<TeamInvitationResponseDto>(url, payload)
       .pipe(
@@ -106,10 +106,10 @@ export class TeamApiService {
 
   /**
    * Revoke a pending invitation.
-   * POST /api/v1/businesses/{business_id}/invitations/{invitation_id}/revoke
+   * POST /api/v1/team/invitations/{invitation_id}/revoke
    */
-  revokeInvitation(businessId: string, invitationId: string): Observable<TeamInvitation> {
-    const url = `${this.baseUrl}/businesses/${encodeURIComponent(businessId)}/invitations/${encodeURIComponent(invitationId)}/revoke`;
+  revokeInvitation(invitationId: string): Observable<TeamInvitation> {
+    const url = `${this.baseUrl}/team/invitations/${encodeURIComponent(invitationId)}/revoke`;
     return this.http
       .post<TeamInvitationResponseDto>(url, {})
       .pipe(map(mapTeamInvitationResponse));
