@@ -1,162 +1,342 @@
-.login-viewport {
-  display: flex;
-  justify-content: center;
-  align-items: center;
+/*
+ * Login/access entry screen — Figma "Moradito" file, node 88:3 (desktop) and
+ * node 25:30 (mobile). Scoped Figma tokens below intentionally override the
+ * generic recon design tokens for THIS screen only (LOGIN-FIGMA-001); they do
+ * not touch packages/design-tokens or any other feature.
+ */
+.auth-shell {
+  --auth-brand: #003aa9;
+  --auth-lime: #befa2f;
+  --auth-ink: #071632;
+  --auth-muted: #45536e;
+  --auth-border: #dce5f2;
+  --auth-placeholder: #7c8aa5;
+  --auth-bg: #f7f9fd;
+  --auth-font: 'Inter', var(--recon-font-sans);
+
+  font-family: var(--auth-font);
+  color: var(--auth-ink);
+  background-color: var(--auth-bg);
   min-height: 100vh;
-  padding: var(--recon-space-3, 16px);
-  background-color: var(--recon-color-canvas, #f7f9fc);
+  min-height: 100dvh;
 }
 
-.login-card {
-  width: 100%;
-  max-width: 400px;
-  background-color: var(--recon-color-surface, #ffffff);
-  border: 1px solid var(--recon-color-border, #d6dde8);
-  border-radius: var(--recon-radius-sm, 4px);
-  padding: var(--recon-space-4, 24px);
+/* ---------- Desktop layout (Figma frame 88:3, 1672x941) ---------- */
+
+.desktop-layout {
+  display: grid;
+  grid-template-columns: minmax(420px, 58.32%) minmax(380px, 41.68%);
+  min-height: 100vh;
+  min-height: 100dvh;
 }
 
-.login-header {
-  margin-bottom: var(--recon-space-4, 24px);
-  text-align: center;
-}
-
-.brand-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  background-color: var(--recon-color-primary, #255dff);
+.hero {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--auth-brand);
   color: #ffffff;
-  font-weight: 700;
-  font-size: 15px;
-  border-radius: var(--recon-radius-xs, 2px);
-  margin-bottom: var(--recon-space-2, 12px);
 }
 
-.login-title {
-  margin: 0 0 var(--recon-space-1, 8px) 0;
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--recon-color-ink, #111827);
-  line-height: 1.25;
+.hero-photo,
+.hero-overlay {
+  position: absolute;
+  inset: 0;
 }
 
-.login-subtitle {
+.hero-photo {
+  background-image: url('/assets/auth-login/desktop/hero-photo.png');
+  background-size: cover;
+  background-position: center;
+}
+
+.hero-overlay {
+  background-image: url('/assets/auth-login/desktop/hero-brand-overlay.svg');
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+.hero-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(24px, 3vw, 40px);
+  height: 100%;
+  padding: clamp(32px, 4.5vw, 64px) clamp(32px, 5.5vw, 72px);
+  box-sizing: border-box;
+}
+
+.hero-top {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hero-logo {
+  width: clamp(96px, 9vw, 132px);
+  height: auto;
+  display: block;
+}
+
+.hero-tagline {
   margin: 0;
   font-size: 14px;
-  color: var(--recon-color-slate, #526078);
+  font-weight: 500;
+  color: #ffffff;
+  opacity: 0.85;
+}
+
+.hero-middle {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 480px;
+}
+
+.hero-headline {
+  margin: 0;
+  font-size: clamp(28px, 3vw, 36px);
+  line-height: 1.22;
+  font-weight: 800;
+}
+
+.hero-headline-accent {
+  position: relative;
+  display: inline-block;
+}
+
+.hero-underline {
+  position: absolute;
+  left: 0;
+  bottom: -8px;
+  width: 100%;
+  height: auto;
+}
+
+.hero-callout {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
   line-height: 1.4;
 }
 
-.error-banner,
-.info-banner {
+.hero-benefits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.hero-benefit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 160px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.hero-benefit img {
+  width: 32px;
+  height: 32px;
+}
+
+.auth-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: clamp(24px, 3vw, 40px) clamp(20px, 3vw, 32px);
+  background-color: var(--auth-bg);
+  box-sizing: border-box;
+}
+
+.auth-panel-logo {
+  width: 112px;
+  height: auto;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 552px;
+  background-color: #ffffff;
+  border-radius: 18px;
+  padding: clamp(28px, 3.5vw, 47px);
+  box-sizing: border-box;
+  /* allowed-elevation: primary auth card, matches Figma spec exactly */
+  box-shadow: 0 14px 42px rgba(7, 22, 50, 0.09);
+}
+
+.auth-footer {
+  margin: 0;
+  color: var(--auth-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* ---------- Shared credential form (desktop card + mobile form state) ---------- */
+
+.auth-header {
+  margin-bottom: 24px;
+}
+
+.auth-title {
+  margin: 0 0 8px;
+  font-size: 30px;
+  line-height: 1.22;
+  font-weight: 800;
+  color: var(--auth-ink);
+}
+
+.auth-subtitle {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.44;
+  font-weight: 400;
+  color: var(--auth-muted);
+}
+
+.banner {
   display: flex;
   align-items: center;
-  gap: var(--recon-space-1-5, 10px);
+  gap: 10px;
   padding: 10px 14px;
-  margin-bottom: var(--recon-space-3, 16px);
-  border-radius: var(--recon-radius-md, 6px);
+  margin-bottom: 16px;
+  border-radius: 10px;
   font-size: 13px;
   font-weight: 500;
 }
 
-.error-banner {
+.banner-error {
   background-color: #fef2f2;
   border: 1px solid #fecaca;
   color: #b91c1c;
 }
 
-.info-banner {
+.banner-info {
   background-color: #f0fdf4;
   border: 1px solid #bbf7d0;
   color: #166534;
 }
 
-.login-form {
+.auth-form {
   display: flex;
   flex-direction: column;
-  gap: var(--recon-space-3, 16px);
+  gap: 20px;
 }
 
 .form-group {
   display: flex;
   flex-direction: column;
-  gap: var(--recon-space-1, 8px);
+  gap: 8px;
 }
 
 .form-label {
   font-size: 14px;
   font-weight: 600;
-  color: var(--recon-color-ink, #111827);
+  color: var(--auth-ink);
 }
 
-.text-input {
-  width: 100%;
-  min-height: 48px;
-  padding: 10px 14px;
-  font-size: 16px;
-  color: var(--recon-color-ink, #111827);
+.input-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 54px;
+  padding: 0 16px;
   background-color: #ffffff;
-  border: 1px solid var(--recon-color-border, #d6dde8);
-  border-radius: var(--recon-radius-sm, 4px);
-  outline: none;
+  border: 1.5px solid var(--auth-border);
+  border-radius: 10px;
   box-sizing: border-box;
   transition: border-color 0.15s ease;
 }
 
-.text-input:focus,
-.text-action:focus-visible {
-  border-color: var(--recon-color-primary, #255dff);
-  outline: 2px solid var(--recon-color-primary, #255dff);
+.input-field:focus-within {
+  border-color: var(--auth-brand);
+}
+
+.field-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.input-field input {
+  flex: 1;
+  height: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 16px;
+  color: var(--auth-ink);
+}
+
+.input-field input::placeholder {
+  color: var(--auth-placeholder);
+}
+
+.input-field input:disabled {
+  color: var(--auth-placeholder);
+  cursor: not-allowed;
+}
+
+.visibility-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.visibility-toggle:focus-visible {
+  outline: 2px solid var(--auth-brand);
   outline-offset: 1px;
 }
 
-.text-input:disabled {
-  background-color: #f1f5f9;
-  cursor: not-allowed;
+.form-row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
-.form-actions {
-  margin-top: var(--recon-space-2, 12px);
-}
-
-.cta-submit-btn {
+.checkbox-field {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: var(--recon-space-1, 8px);
-  width: 100%;
-  min-height: 48px;
-  padding: 12px 20px;
-  background-color: var(--recon-color-primary, #255dff);
-  color: #ffffff;
-  font-size: 15px;
+  gap: 8px;
+  font-size: 14px;
   font-weight: 600;
-  border: none;
-  border-radius: var(--recon-radius-md, 6px);
+  color: var(--auth-ink);
   cursor: pointer;
-  transition: opacity 0.15s ease, background-color 0.15s ease;
 }
 
-.cta-submit-btn:hover:not(:disabled) {
-  opacity: 0.92;
-}
-
-.cta-submit-btn:disabled {
-  background-color: #94a3b8;
-  cursor: not-allowed;
-  opacity: 0.7;
+.checkbox-field input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--auth-brand);
+  cursor: pointer;
 }
 
 .text-action {
-  align-self: flex-start;
   min-height: 44px;
   padding: 8px 0;
   border: 0;
   background: transparent;
-  color: var(--recon-color-primary, #255dff);
+  color: var(--auth-brand);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -166,6 +346,261 @@
   text-decoration: underline;
 }
 
+.text-action:focus-visible {
+  outline: 2px solid var(--auth-brand);
+  outline-offset: 2px;
+}
+
 .text-action-center {
   align-self: center;
+}
+
+.form-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.cta-primary-btn,
+.cta-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 52px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 20px;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.cta-primary-btn {
+  border: 0;
+  background-color: var(--auth-lime);
+  color: var(--auth-ink);
+  transition: opacity 0.15s ease;
+}
+
+.cta-primary-btn:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.cta-primary-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.cta-primary-btn:focus-visible,
+.cta-secondary-btn:focus-visible {
+  outline: 2px solid var(--auth-brand);
+  outline-offset: 2px;
+}
+
+.cta-secondary-btn {
+  border: 1.5px solid var(--auth-brand);
+  background-color: transparent;
+  color: var(--auth-brand);
+}
+
+.cta-secondary-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* ---------- Mobile hero (Figma node 25:30, 393x852) ---------- */
+
+.mobile-hero {
+  position: relative;
+  overflow: hidden;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background-color: var(--auth-brand);
+  color: #ffffff;
+}
+
+.mobile-hero-photo {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 72%;
+  height: 42%;
+  background-image: url('/assets/auth-login/mobile/hero-photo.png');
+  background-size: cover;
+  background-position: top right;
+}
+
+.mobile-hero-blend {
+  position: absolute;
+  top: 24%;
+  left: 0;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+
+.mobile-hero-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding-top: max(env(safe-area-inset-top), 20px);
+  padding-right: max(env(safe-area-inset-right), 20px);
+  padding-bottom: max(env(safe-area-inset-bottom), 20px);
+  padding-left: max(env(safe-area-inset-left), 20px);
+}
+
+.mobile-hero-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mobile-hero-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mobile-hero-logo {
+  width: 84px;
+  height: auto;
+}
+
+.mobile-hero-tagline {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: #ffffff;
+  opacity: 0.85;
+}
+
+.mobile-hero-help {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mobile-hero-help img {
+  width: 18px;
+  height: 18px;
+}
+
+.mobile-hero-help:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+
+.mobile-hero-headline {
+  margin: 28px 0 0;
+  max-width: 220px;
+  font-size: 34px;
+  line-height: 1.18;
+  font-weight: 800;
+}
+
+.mobile-hero-headline-accent {
+  display: inline;
+}
+
+/* The mobile accent SVG is proportionally much thicker than the desktop one
+ * (112x24 vs 230x13.6) — stretching it to the text width like the desktop
+ * underline overlaps the glyphs above it. Flow it as its own line below the
+ * text at a fixed, modest width instead. */
+.mobile-hero-underline {
+  display: block;
+  width: 96px;
+  height: auto;
+  margin-top: 4px;
+}
+
+.mobile-hero-callout {
+  margin: 18px 0 0;
+  max-width: 200px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.mobile-hero-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 24px;
+}
+
+.cta-secondary-btn-on-brand {
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+.mobile-hero-footer {
+  margin: 16px 0 0;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+  opacity: 0.85;
+}
+
+/* ---------- Mobile credential form (existing functionality, Qadra tokens) ---------- */
+
+.mobile-form {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background-color: var(--auth-bg);
+  box-sizing: border-box;
+  padding-top: max(env(safe-area-inset-top), 16px);
+  padding-right: max(env(safe-area-inset-right), 20px);
+  padding-bottom: max(env(safe-area-inset-bottom), 24px);
+  padding-left: max(env(safe-area-inset-left), 20px);
+}
+
+.mobile-back-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 20px;
+  border: 1.5px solid var(--auth-border);
+  border-radius: 10px;
+  background-color: #ffffff;
+  color: var(--auth-ink);
+  cursor: pointer;
+}
+
+.mobile-back-btn:focus-visible {
+  outline: 2px solid var(--auth-brand);
+  outline-offset: 2px;
+}
+
+.mobile-form-card {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- Small screens: keep the desktop grid from ever overflowing ---------- */
+@media (max-width: 1179px) {
+  .desktop-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 460px);
+  }
+
+  .hero-benefits {
+    gap: 16px;
+  }
 }

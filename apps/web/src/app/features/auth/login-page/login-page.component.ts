@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, computed, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { NzIconDirective } from 'ng-zorro-antd/icon';
@@ -8,10 +9,21 @@ import { APP_CONFIG } from '../../../core/config/app-config.token';
 
 type LoginMode = 'sign-in' | 'request-reset' | 'update-password';
 
+/** Mobile renders the Figma 25:30 marketing hero first; the existing
+ * functional credential form (unchanged behavior) is a second state on the
+ * same page, entered via "Iniciar sesión". Desktop always shows the form
+ * directly (node 88:3 has no separate hero state). */
+type MobileView = 'hero' | 'form';
+
+/** Below this width the mobile 25:30 experience renders; at/above it the
+ * desktop 88:3 split layout renders. Matches jsdom's default 1024px test
+ * viewport, so existing desktop-mode specs are unaffected. */
+const DESKTOP_MIN_WIDTH = 1024;
+
 @Component({
   selector: 'app-login-page',
   standalone: true,
-  imports: [FormsModule, NzIconDirective],
+  imports: [FormsModule, NzIconDirective, NgTemplateOutlet],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './login-page.component.html',
   styleUrl: './login-page.component.css',
@@ -34,6 +46,27 @@ export class LoginPageComponent {
   readonly isSubmitting = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
   readonly infoMessage = signal<string | null>(null);
+
+  readonly isPasswordVisible = signal<boolean>(false);
+  readonly isNewPasswordVisible = signal<boolean>(false);
+  readonly isConfirmPasswordVisible = signal<boolean>(false);
+
+  /**
+   * UI-only preference, on by default. The Supabase client is configured
+   * with `persistSession: true` (see supabase-client.token.ts) so the
+   * session already survives browser restarts regardless of this checkbox —
+   * there is no "session-only" mode to legitimately opt out of without a
+   * custom storage adapter, which is out of scope for this UI task. Kept
+   * for design fidelity and never read by the sign-in call.
+   */
+  readonly rememberMe = signal<boolean>(true);
+
+  readonly isDesktop = signal<boolean>(this.readIsDesktop());
+  readonly mobileView = signal<MobileView>(this.mode() === 'sign-in' ? 'hero' : 'form');
+
+  readonly showMobileHero = computed(
+    () => !this.isDesktop() && this.mobileView() === 'hero' && this.mode() === 'sign-in'
+  );
 
   readonly isAuthConfigured = computed(
     () => !!(this.config.supabaseUrl && this.config.supabasePublishableKey)
@@ -64,6 +97,42 @@ export class LoginPageComponent {
     this.mode.set('sign-in');
     this.errorMessage.set(null);
     this.infoMessage.set(null);
+  }
+
+  togglePasswordVisibility(): void {
+    this.isPasswordVisible.update((visible) => !visible);
+  }
+
+  toggleNewPasswordVisibility(): void {
+    this.isNewPasswordVisible.update((visible) => !visible);
+  }
+
+  toggleConfirmPasswordVisibility(): void {
+    this.isConfirmPasswordVisible.update((visible) => !visible);
+  }
+
+  /** Mobile "Iniciar sesión" on the marketing hero: reveals the existing
+   * functional credential form as a second state on the same page. */
+  enterCredentialForm(): void {
+    this.mobileView.set('form');
+  }
+
+  /** Sensible back navigation from the mobile credential form: return to the
+   * marketing hero, but only from plain sign-in — recovery/update-password
+   * flows have their own explicit exits and should not be interrupted. */
+  exitToMobileHero(): void {
+    if (this.mode() === 'sign-in') {
+      this.mobileView.set('hero');
+    }
+  }
+
+  @HostListener('window:resize')
+  onWindowResize(): void {
+    this.isDesktop.set(this.readIsDesktop());
+  }
+
+  private readIsDesktop(): boolean {
+    return typeof window === 'undefined' || window.innerWidth >= DESKTOP_MIN_WIDTH;
   }
 
   submit(): void {

@@ -35,6 +35,20 @@ describe('LoginPageComponent', () => {
     supabasePublishableKey: 'publishable-key',
   };
 
+  const originalInnerWidth = window.innerWidth;
+
+  function setViewportWidth(width: number): void {
+    Object.defineProperty(window, 'innerWidth', {
+      writable: true,
+      configurable: true,
+      value: width,
+    });
+  }
+
+  afterEach(() => {
+    setViewportWidth(originalInnerWidth);
+  });
+
   async function setup(config: AppConfig, query: Record<string, string> = {}) {
     mockAuthSession = {
       signIn: vi.fn(),
@@ -163,5 +177,93 @@ describe('LoginPageComponent', () => {
 
     expect(mockAuthSession.updatePassword).toHaveBeenCalledWith('new-secret-123');
     expect(mockRouter.navigateByUrl).toHaveBeenCalledWith('/');
+  });
+
+  it('renders the desktop split layout with the credential form directly, no marketing hero', async () => {
+    setViewportWidth(1280);
+    await setup(configuredAppConfig);
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(component.isDesktop()).toBe(true);
+    expect(el.querySelector('.desktop-layout')).not.toBeNull();
+    expect(el.querySelector('[data-testid="login-email-input"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="btn-mobile-enter-form"]')).toBeNull();
+  });
+
+  it('renders the mobile marketing hero (not the form) on first load at a narrow viewport', async () => {
+    setViewportWidth(390);
+    await setup(configuredAppConfig);
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(component.isDesktop()).toBe(false);
+    expect(component.mobileView()).toBe('hero');
+    expect(el.querySelector('[data-testid="btn-mobile-enter-form"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="login-email-input"]')).toBeNull();
+  });
+
+  it('reveals the existing credential form from the mobile hero and can navigate back', async () => {
+    setViewportWidth(390);
+    await setup(configuredAppConfig);
+    const el = fixture.nativeElement as HTMLElement;
+
+    (el.querySelector('[data-testid="btn-mobile-enter-form"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(component.mobileView()).toBe('form');
+    expect(el.querySelector('[data-testid="login-email-input"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="login-password-input"]')).not.toBeNull();
+
+    const backBtn = el.querySelector('[data-testid="btn-mobile-back"]') as HTMLButtonElement;
+    expect(backBtn).not.toBeNull();
+    backBtn.click();
+    fixture.detectChanges();
+
+    expect(component.mobileView()).toBe('hero');
+    expect(el.querySelector('[data-testid="btn-mobile-enter-form"]')).not.toBeNull();
+  });
+
+  it('jumps straight to the credential form on mobile for a recovery redirect, skipping the hero', async () => {
+    setViewportWidth(390);
+    await setup(configuredAppConfig, { recovery: '1' });
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(component.mobileView()).toBe('form');
+    expect(el.querySelector('[data-testid="new-password-input"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="btn-mobile-back"]')).toBeNull();
+  });
+
+  it('toggles password visibility between masked and plain text', async () => {
+    await setup(configuredAppConfig);
+    const el = fixture.nativeElement as HTMLElement;
+    const passwordInput = el.querySelector(
+      '[data-testid="login-password-input"]'
+    ) as HTMLInputElement;
+    const toggleBtn = el.querySelector(
+      '[data-testid="btn-toggle-password-visibility"]'
+    ) as HTMLButtonElement;
+
+    expect(passwordInput.type).toBe('password');
+    expect(toggleBtn.getAttribute('aria-pressed')).toBe('false');
+
+    toggleBtn.click();
+    fixture.detectChanges();
+
+    expect(passwordInput.type).toBe('text');
+    expect(toggleBtn.getAttribute('aria-pressed')).toBe('true');
+
+    toggleBtn.click();
+    fixture.detectChanges();
+
+    expect(passwordInput.type).toBe('password');
+  });
+
+  it('keeps "Crear cuenta" visibly disabled since no pre-auth signup route exists yet', async () => {
+    await setup(configuredAppConfig);
+    const el = fixture.nativeElement as HTMLElement;
+    const createAccountBtn = el.querySelector(
+      '[data-testid="btn-create-account"]'
+    ) as HTMLButtonElement;
+
+    expect(createAccountBtn.disabled).toBe(true);
   });
 });

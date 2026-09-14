@@ -1,0 +1,13 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="392.297" height="247" viewBox="0 0 392.297 247" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path id="Hero Blend / Bottom" d="M0 37L92 0L103.297 104.5L392.297 240.5L0 247V37Z" fill="url(#paint0_linear_0_10)"/>
+<defs>
+<linearGradient id="paint0_linear_0_10" x1="196.5" y1="37" x2="196.5" y2="247" gradientUnits="userSpaceOnUse">
+<stop stop-color="#003AA9" stop-opacity="0"/>
+<stop offset="0.3" stop-color="#003AA9" stop-opacity="0.05"/>
+<stop offset="0.52" stop-color="#003AA9" stop-opacity="0.2"/>
+<stop offset="0.72" stop-color="#003AA9" stop-opacity="0.52"/>
+<stop offset="0.88" stop-color="#003AA9" stop-opacity="0.82"/>
+<stop offset="1" stop-color="#003AA9"/>
+</linearGradient>
+</defs>
+</svg>

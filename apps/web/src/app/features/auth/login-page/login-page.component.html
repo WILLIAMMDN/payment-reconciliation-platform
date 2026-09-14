@@ -1,51 +1,192 @@
-<div class="login-viewport">
-  <div class="login-card">
-    <header class="login-header">
-      <div class="brand-badge" aria-hidden="true">
-        <span nz-icon nzType="lock" aria-hidden="true"></span>
+<div class="auth-shell">
+  @if (isDesktop()) {
+    <div class="desktop-layout">
+      <section class="hero" aria-hidden="true">
+        <div class="hero-photo"></div>
+        <div class="hero-overlay"></div>
+        <div class="hero-content">
+          <div class="hero-top">
+            <img class="hero-logo" src="/assets/auth-login/desktop/logo-inverse.png" alt="Qadra" />
+            <p class="hero-tagline">Tu aliado en cada pago</p>
+          </div>
+
+          <div class="hero-middle">
+            <h2 class="hero-headline">
+              Haz crecer<br />
+              tu negocio<br />
+              <span class="hero-headline-accent">
+                en simple.
+                <img class="hero-underline" src="/assets/auth-login/desktop/lime-underline.svg" alt="" />
+              </span>
+            </h2>
+            <p class="hero-callout">
+              Cobros,<br />
+              ventas y más,<br />
+              desde tu celular.
+            </p>
+          </div>
+
+          <ul class="hero-benefits">
+            <li class="hero-benefit">
+              <img src="/assets/auth-login/desktop/benefit-icon-card.svg" alt="" />
+              <span>Acepta pagos<br />de manera fácil</span>
+            </li>
+            <li class="hero-benefit">
+              <img src="/assets/auth-login/desktop/benefit-icon-chart.svg" alt="" />
+              <span>Controla tus ventas<br />en tiempo real</span>
+            </li>
+            <li class="hero-benefit">
+              <img src="/assets/auth-login/desktop/benefit-icon-users.svg" alt="" />
+              <span>Haz más por<br />tu negocio</span>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="auth-panel">
+        <img class="auth-panel-logo" src="/assets/auth-login/desktop/logo-primary.png" alt="Qadra" />
+        <div class="auth-card">
+          <ng-container *ngTemplateOutlet="credentialForm"></ng-container>
+        </div>
+        <p class="auth-footer">Un negocio, más posibilidades.</p>
+      </section>
+    </div>
+  } @else if (showMobileHero()) {
+    <section class="mobile-hero">
+      <div class="mobile-hero-photo"></div>
+      <img class="mobile-hero-blend" src="/assets/auth-login/mobile/bottom-blend.svg" alt="" aria-hidden="true" />
+
+      <div class="mobile-hero-content">
+        <header class="mobile-hero-header">
+          <div class="mobile-hero-brand">
+            <img class="mobile-hero-logo" src="/assets/auth-login/mobile/logo-inverse.png" alt="Qadra" />
+            <p class="mobile-hero-tagline">Tu aliado en cada pago</p>
+          </div>
+          <button
+            type="button"
+            class="mobile-hero-help"
+            disabled
+            aria-disabled="true"
+            title="Disponible próximamente"
+            data-testid="btn-help"
+          >
+            <img src="/assets/auth-login/desktop/icon-help.svg" alt="" aria-hidden="true" />
+            <span>Ayuda</span>
+          </button>
+        </header>
+
+        <h1 class="mobile-hero-headline">
+          Haz crecer<br />
+          tu negocio<br />
+          <span class="mobile-hero-headline-accent">
+            en simple.
+            <img class="mobile-hero-underline" src="/assets/auth-login/mobile/underline.svg" alt="" />
+          </span>
+        </h1>
+
+        <p class="mobile-hero-callout">
+          Cobros,<br />
+          ventas y más,<br />
+          desde tu celular.
+        </p>
+
+        <div class="mobile-hero-actions">
+          <button
+            type="button"
+            class="cta-primary-btn"
+            (click)="enterCredentialForm()"
+            data-testid="btn-mobile-enter-form"
+          >
+            Iniciar sesión
+          </button>
+          <button
+            type="button"
+            class="cta-secondary-btn cta-secondary-btn-on-brand"
+            disabled
+            aria-disabled="true"
+            title="Disponible próximamente"
+            data-testid="btn-create-account-hero"
+          >
+            Crear cuenta
+          </button>
+        </div>
+
+        <p class="mobile-hero-footer">Un negocio, más posibilidades.</p>
       </div>
-      @if (mode() === 'request-reset') {
-        <h1 class="login-title">Recuperar acceso</h1>
-        <p class="login-subtitle">Te enviaremos un enlace seguro para crear una nueva contraseña.</p>
-      } @else if (mode() === 'update-password') {
-        <h1 class="login-title">Nueva contraseña</h1>
-        <p class="login-subtitle">Define una contraseña nueva para recuperar el acceso a tu cuenta.</p>
-      } @else {
-        <h1 class="login-title">Iniciar sesión</h1>
-        <p class="login-subtitle">Ingresa con tu cuenta para continuar operando tu negocio.</p>
+    </section>
+  } @else {
+    <section class="mobile-form">
+      @if (mode() === 'sign-in') {
+        <button
+          type="button"
+          class="mobile-back-btn"
+          (click)="exitToMobileHero()"
+          aria-label="Volver"
+          data-testid="btn-mobile-back"
+        >
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path
+              d="M15 4L7 12L15 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
       }
-    </header>
-
-    @if (!isAuthConfigured()) {
-      <div class="error-banner" role="alert" data-testid="login-not-configured">
-        <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
-        <span>Autenticación no configurada. Contacta al administrador del sistema.</span>
+      <div class="mobile-form-card">
+        <ng-container *ngTemplateOutlet="credentialForm"></ng-container>
       </div>
-    }
+    </section>
+  }
+</div>
 
-    @if (errorMessage()) {
-      <div class="error-banner" role="alert" data-testid="login-error">
-        <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
-        <span>{{ errorMessage() }}</span>
-      </div>
+<ng-template #credentialForm>
+  <header class="auth-header">
+    @if (mode() === 'request-reset') {
+      <h1 class="auth-title">Recuperar acceso</h1>
+      <p class="auth-subtitle">Te enviaremos un enlace seguro para crear una nueva contraseña.</p>
+    } @else if (mode() === 'update-password') {
+      <h1 class="auth-title">Nueva contraseña</h1>
+      <p class="auth-subtitle">Define una contraseña nueva para recuperar el acceso a tu cuenta.</p>
+    } @else {
+      <h1 class="auth-title">Iniciar sesión</h1>
+      <p class="auth-subtitle">Ingresa a tu cuenta y sigue haciendo crecer<br />tu negocio.</p>
     }
+  </header>
 
-    @if (infoMessage()) {
-      <div class="info-banner" role="status" aria-live="polite" data-testid="login-info">
-        <span nz-icon nzType="check" aria-hidden="true"></span>
-        <span>{{ infoMessage() }}</span>
-      </div>
-    }
+  @if (!isAuthConfigured()) {
+    <div class="banner banner-error" role="alert" data-testid="login-not-configured">
+      <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
+      <span>Autenticación no configurada. Contacta al administrador del sistema.</span>
+    </div>
+  }
 
-    <form class="login-form" (ngSubmit)="submit()" novalidate>
-      @if (mode() !== 'update-password') {
-        <div class="form-group">
-          <label for="login-email-input" class="form-label">Correo electrónico</label>
+  @if (errorMessage()) {
+    <div class="banner banner-error" role="alert" data-testid="login-error">
+      <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  @if (infoMessage()) {
+    <div class="banner banner-info" role="status" aria-live="polite" data-testid="login-info">
+      <span>{{ infoMessage() }}</span>
+    </div>
+  }
+
+  <form class="auth-form" (ngSubmit)="submit()" novalidate>
+    @if (mode() !== 'update-password') {
+      <div class="form-group">
+        <label for="login-email-input" class="form-label">Correo electrónico</label>
+        <div class="input-field">
+          <img class="field-icon" src="/assets/auth-login/desktop/icon-email.svg" alt="" aria-hidden="true" />
           <input
             id="login-email-input"
             name="email"
             type="email"
-            class="text-input"
             placeholder="tucorreo@negocio.com"
             [ngModel]="email()"
             (ngModelChange)="email.set($event)"
@@ -55,16 +196,18 @@
             data-testid="login-email-input"
           />
         </div>
-      }
+      </div>
+    }
 
-      @if (mode() === 'sign-in') {
-        <div class="form-group">
-          <label for="login-password-input" class="form-label">Contraseña</label>
+    @if (mode() === 'sign-in') {
+      <div class="form-group">
+        <label for="login-password-input" class="form-label">Contraseña</label>
+        <div class="input-field">
+          <img class="field-icon" src="/assets/auth-login/desktop/icon-password.svg" alt="" aria-hidden="true" />
           <input
             id="login-password-input"
             name="password"
-            type="password"
-            class="text-input"
+            [type]="isPasswordVisible() ? 'text' : 'password'"
             placeholder="••••••••"
             [ngModel]="password()"
             (ngModelChange)="password.set($event)"
@@ -74,20 +217,49 @@
             [disabled]="isSubmitting() || !isAuthConfigured()"
             data-testid="login-password-input"
           />
+          <button
+            type="button"
+            class="visibility-toggle"
+            (click)="togglePasswordVisibility()"
+            [attr.aria-label]="isPasswordVisible() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+            [attr.aria-pressed]="isPasswordVisible()"
+            data-testid="btn-toggle-password-visibility"
+          >
+            <img src="/assets/auth-login/desktop/icon-visibility.svg" alt="" aria-hidden="true" />
+          </button>
         </div>
-        <button type="button" class="text-action" (click)="openPasswordRecovery()" data-testid="btn-forgot-password">
+      </div>
+
+      <div class="form-row-between">
+        <label class="checkbox-field">
+          <input
+            type="checkbox"
+            [checked]="rememberMe()"
+            (change)="rememberMe.set($any($event.target).checked)"
+            data-testid="checkbox-remember-me"
+          />
+          <span>Recordarme</span>
+        </label>
+        <button
+          type="button"
+          class="text-action"
+          (click)="openPasswordRecovery()"
+          data-testid="btn-forgot-password"
+        >
           ¿Olvidaste tu contraseña?
         </button>
-      }
+      </div>
+    }
 
-      @if (mode() === 'update-password') {
-        <div class="form-group">
-          <label for="new-password-input" class="form-label">Nueva contraseña</label>
+    @if (mode() === 'update-password') {
+      <div class="form-group">
+        <label for="new-password-input" class="form-label">Nueva contraseña</label>
+        <div class="input-field">
+          <img class="field-icon" src="/assets/auth-login/desktop/icon-password.svg" alt="" aria-hidden="true" />
           <input
             id="new-password-input"
             name="newPassword"
-            type="password"
-            class="text-input"
+            [type]="isNewPasswordVisible() ? 'text' : 'password'"
             [ngModel]="newPassword()"
             (ngModelChange)="newPassword.set($event)"
             autocomplete="new-password"
@@ -96,14 +268,26 @@
             [disabled]="isSubmitting() || !isAuthConfigured()"
             data-testid="new-password-input"
           />
+          <button
+            type="button"
+            class="visibility-toggle"
+            (click)="toggleNewPasswordVisibility()"
+            [attr.aria-label]="isNewPasswordVisible() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+            [attr.aria-pressed]="isNewPasswordVisible()"
+            data-testid="btn-toggle-new-password-visibility"
+          >
+            <img src="/assets/auth-login/desktop/icon-visibility.svg" alt="" aria-hidden="true" />
+          </button>
         </div>
-        <div class="form-group">
-          <label for="confirm-password-input" class="form-label">Confirmar contraseña</label>
+      </div>
+      <div class="form-group">
+        <label for="confirm-password-input" class="form-label">Confirmar contraseña</label>
+        <div class="input-field">
+          <img class="field-icon" src="/assets/auth-login/desktop/icon-password.svg" alt="" aria-hidden="true" />
           <input
             id="confirm-password-input"
             name="confirmPassword"
-            type="password"
-            class="text-input"
+            [type]="isConfirmPasswordVisible() ? 'text' : 'password'"
             [ngModel]="confirmPassword()"
             (ngModelChange)="confirmPassword.set($event)"
             autocomplete="new-password"
@@ -112,35 +296,62 @@
             [disabled]="isSubmitting() || !isAuthConfigured()"
             data-testid="confirm-password-input"
           />
+          <button
+            type="button"
+            class="visibility-toggle"
+            (click)="toggleConfirmPasswordVisibility()"
+            [attr.aria-label]="isConfirmPasswordVisible() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+            [attr.aria-pressed]="isConfirmPasswordVisible()"
+            data-testid="btn-toggle-confirm-password-visibility"
+          >
+            <img src="/assets/auth-login/desktop/icon-visibility.svg" alt="" aria-hidden="true" />
+          </button>
         </div>
-      }
-
-      <div class="form-actions">
-        <button
-          type="submit"
-          class="cta-submit-btn"
-          [disabled]="!isValid() || isSubmitting() || !isAuthConfigured()"
-          data-testid="btn-login-submit"
-        >
-          @if (isSubmitting()) {
-            <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
-            <span>Procesando…</span>
-          } @else if (mode() === 'request-reset') {
-            <span>Enviar enlace</span>
-          } @else if (mode() === 'update-password') {
-            <span>Guardar contraseña</span>
-          } @else {
-            <span nz-icon nzType="check" aria-hidden="true"></span>
-            <span>Ingresar</span>
-          }
-        </button>
       </div>
+    }
 
-      @if (mode() === 'request-reset') {
-        <button type="button" class="text-action text-action-center" (click)="backToSignIn()" data-testid="btn-back-login">
-          Volver a iniciar sesión
+    <div class="form-actions">
+      <button
+        type="submit"
+        class="cta-primary-btn"
+        [disabled]="!isValid() || isSubmitting() || !isAuthConfigured()"
+        data-testid="btn-login-submit"
+      >
+        @if (isSubmitting()) {
+          <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+          <span>Procesando…</span>
+        } @else if (mode() === 'request-reset') {
+          <span>Enviar enlace</span>
+        } @else if (mode() === 'update-password') {
+          <span>Guardar contraseña</span>
+        } @else {
+          <span>Iniciar sesión</span>
+        }
+      </button>
+
+      @if (mode() === 'sign-in') {
+        <button
+          type="button"
+          class="cta-secondary-btn"
+          disabled
+          aria-disabled="true"
+          title="Disponible próximamente"
+          data-testid="btn-create-account"
+        >
+          Crear cuenta
         </button>
       }
-    </form>
-  </div>
-</div>
+    </div>
+
+    @if (mode() === 'request-reset') {
+      <button
+        type="button"
+        class="text-action text-action-center"
+        (click)="backToSignIn()"
+        data-testid="btn-back-login"
+      >
+        Volver a iniciar sesión
+      </button>
+    }
+  </form>
+</ng-template>

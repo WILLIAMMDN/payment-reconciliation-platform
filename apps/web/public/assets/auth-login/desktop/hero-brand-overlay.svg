@@ -1,0 +1,11 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="998" height="941" viewBox="0 0 998 941" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path id="Hero / Brand Overlay" d="M0 0H998V941H0V0Z" fill="url(#paint0_linear_0_33)"/>
+<defs>
+<linearGradient id="paint0_linear_0_33" x1="52" y1="470.5" x2="998" y2="470.5" gradientUnits="userSpaceOnUse">
+<stop stop-color="#003AA9" stop-opacity="0.36"/>
+<stop offset="0.36" stop-color="#003AA9" stop-opacity="0.18"/>
+<stop offset="0.62" stop-color="#003AA9" stop-opacity="0.05"/>
+<stop offset="1" stop-color="#003AA9" stop-opacity="0"/>
+</linearGradient>
+</defs>
+</svg>
