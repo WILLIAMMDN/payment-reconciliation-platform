@@ -56,4 +56,13 @@ describe('LocalOcrStateService', () => {
     service.clearPayment('payment-3');
     expect(service.getForPayment('payment-3')).toBeNull();
   });
+
+  it('records failureReason when markUnavailable is called', () => {
+    const service = TestBed.inject(LocalOcrStateService);
+    const runId = service.begin('payment-4');
+    service.markUnavailable('payment-4', runId, timings, 'image_decode_failed');
+    const session = service.getForPayment('payment-4');
+    expect(session?.status).toBe('unavailable');
+    expect(session?.failureReason).toBe('image_decode_failed');
+  });
 });

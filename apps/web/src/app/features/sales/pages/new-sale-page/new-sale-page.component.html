@@ -223,7 +223,7 @@
         />
 
         <!-- Upload State Machine -->
-        @if (evidenceState() !== 'idle') {
+        @if (evidenceState() !== 'idle' && evidenceState() !== 'uploaded') {
           <app-local-ocr-status [paymentId]="payment.id"></app-local-ocr-status>
         }
 

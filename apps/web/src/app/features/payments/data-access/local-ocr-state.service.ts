@@ -4,6 +4,14 @@ import { LocalOcrSuggestion } from '../domain/local-ocr';
 
 export type LocalOcrStatus = 'analyzing' | 'suggestion' | 'unavailable';
 
+export type LocalOcrFailureReason =
+  | 'image_decode_failed'
+  | 'worker_load_failed'
+  | 'wasm_load_failed'
+  | 'language_load_failed'
+  | 'recognition_failed'
+  | 'browser_unsupported';
+
 export interface LocalOcrTimings {
   readonly decodeMs: number;
   readonly preprocessMs: number;
@@ -19,6 +27,7 @@ export interface LocalOcrSession {
   readonly paymentId: string;
   readonly evidenceId: string | null;
   readonly status: LocalOcrStatus;
+  readonly failureReason?: LocalOcrFailureReason | null;
   readonly suggestion: LocalOcrSuggestion | null;
   readonly timings: LocalOcrTimings | null;
 }
@@ -36,6 +45,7 @@ export class LocalOcrStateService {
       paymentId,
       evidenceId: null,
       status: 'analyzing',
+      failureReason: null,
       suggestion: null,
       timings: null,
     });
@@ -50,13 +60,30 @@ export class LocalOcrStateService {
   ): void {
     const current = this.sessions().get(paymentId);
     if (!current || current.runId !== runId) return;
-    this.update(paymentId, { ...current, status: 'suggestion', suggestion, timings });
+    this.update(paymentId, {
+      ...current,
+      status: 'suggestion',
+      failureReason: null,
+      suggestion,
+      timings,
+    });
   }
 
-  markUnavailable(paymentId: string, runId: number, timings: LocalOcrTimings | null): void {
+  markUnavailable(
+    paymentId: string,
+    runId: number,
+    timings: LocalOcrTimings | null,
+    failureReason: LocalOcrFailureReason = 'worker_load_failed'
+  ): void {
     const current = this.sessions().get(paymentId);
     if (!current || current.runId !== runId) return;
-    this.update(paymentId, { ...current, status: 'unavailable', suggestion: null, timings });
+    this.update(paymentId, {
+      ...current,
+      status: 'unavailable',
+      failureReason,
+      suggestion: null,
+      timings,
+    });
   }
 
   attachEvidence(paymentId: string, evidenceId: string): void {

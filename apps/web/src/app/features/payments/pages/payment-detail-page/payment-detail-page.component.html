@@ -224,7 +224,7 @@
           </div>
         }
 
-        @if (uploadState() !== 'idle') {
+        @if (uploadState() !== 'idle' && uploadState() !== 'uploaded') {
           <app-local-ocr-status [paymentId]="p.id"></app-local-ocr-status>
         }
 

@@ -1,15 +1,32 @@
 import { Injectable, OnDestroy, inject } from '@angular/core';
+import type Tesseract from 'tesseract.js';
 
 import { LocalOcrSuggestion, parseLocalOcrText } from '../domain/local-ocr';
-import { LocalOcrStateService, LocalOcrTimings } from './local-ocr-state.service';
+import {
+  LocalOcrFailureReason,
+  LocalOcrStateService,
+  LocalOcrTimings,
+} from './local-ocr-state.service';
 
 const OCR_MAX_DIMENSION = 1600;
 const OCR_CONTRAST = 1.22;
-const TESSERACT_WORKER_URL =
-  'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/worker.min.js';
-const TESSERACT_CORE_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0';
-const TESSERACT_LANGUAGE_URL =
-  'https://cdn.jsdelivr.net/npm/@tesseract.js-data/spa/4.0.0_best_int';
+
+export const LOCAL_OCR_ASSET_PATHS = {
+  workerPath: '/assets/ocr/tesseract/worker.min.js',
+  corePath: '/assets/ocr/tesseract/core',
+  langPath: '/assets/ocr/tesseract/lang',
+} as const;
+
+export const TESSERACT_WORKER_URL = LOCAL_OCR_ASSET_PATHS.workerPath;
+export const TESSERACT_CORE_URL = LOCAL_OCR_ASSET_PATHS.corePath;
+export const TESSERACT_LANGUAGE_URL = LOCAL_OCR_ASSET_PATHS.langPath;
+
+interface TesseractModuleShape {
+  readonly createWorker?: typeof Tesseract.createWorker;
+  readonly OEM?: typeof Tesseract.OEM;
+  readonly PSM?: typeof Tesseract.PSM;
+  readonly default?: TesseractModuleShape;
+}
 
 interface PreparedImage {
   readonly blob: Blob;
@@ -46,7 +63,7 @@ export class LocalEvidenceOcrService implements OnDestroy {
   analyze(paymentId: string, file: File): void {
     const runId = this.state.begin(paymentId);
     if (!this.isSupported()) {
-      this.state.markUnavailable(paymentId, runId, null);
+      this.state.markUnavailable(paymentId, runId, null, 'browser_unsupported');
       return;
     }
 
@@ -120,7 +137,9 @@ export class LocalEvidenceOcrService implements OnDestroy {
         totalMs: performance.now() - totalStartedAt,
         warmWorker,
       });
-    } catch {
+    } catch (err: unknown) {
+      const failureReason = this.classifyError(err);
+      console.warn(`[LocalEvidenceOcrService] Execution failed (${failureReason}):`, err);
       const timings: LocalOcrTimings = {
         decodeMs,
         preprocessMs,
@@ -130,8 +149,27 @@ export class LocalEvidenceOcrService implements OnDestroy {
         totalMs: performance.now() - totalStartedAt,
         warmWorker,
       };
-      this.state.markUnavailable(paymentId, runId, timings);
+      this.state.markUnavailable(paymentId, runId, timings, failureReason);
     }
+  }
+
+  private classifyError(err: unknown): LocalOcrFailureReason {
+    if (err instanceof Error) {
+      const msg = err.message.toLowerCase();
+      if (msg.includes('image_decode') || msg.includes('canvas') || msg.includes('bitmap')) {
+        return 'image_decode_failed';
+      }
+      if (msg.includes('wasm') || msg.includes('tesseractcore') || msg.includes('core')) {
+        return 'wasm_load_failed';
+      }
+      if (msg.includes('language') || msg.includes('traineddata') || msg.includes('spa')) {
+        return 'language_load_failed';
+      }
+      if (msg.includes('recogniz')) {
+        return 'recognition_failed';
+      }
+    }
+    return 'worker_load_failed';
   }
 
   private async getOcrWorker(): Promise<Tesseract.Worker> {
@@ -145,16 +183,26 @@ export class LocalEvidenceOcrService implements OnDestroy {
   }
 
   private async createOcrWorker(): Promise<Tesseract.Worker> {
-    const tesseract = await import('tesseract.js/dist/tesseract.esm.min.js');
-    const worker = await tesseract.createWorker('spa', tesseract.OEM.LSTM_ONLY, {
+    const rawModule = (await import('tesseract.js')) as unknown as TesseractModuleShape;
+    const tesseract = rawModule.default ?? rawModule;
+    const createWorker = tesseract.createWorker ?? rawModule.createWorker;
+    const OEM = tesseract.OEM ?? rawModule.OEM;
+    const PSM = tesseract.PSM ?? rawModule.PSM;
+
+    if (!createWorker || !OEM || !PSM) {
+      throw new Error('worker_load_failed: Required Tesseract.js symbols not found in imported module');
+    }
+
+    const worker = await createWorker('spa', OEM.LSTM_ONLY, {
       workerPath: TESSERACT_WORKER_URL,
       corePath: TESSERACT_CORE_URL,
       langPath: TESSERACT_LANGUAGE_URL,
+      workerBlobURL: false,
       cachePath: 'qadra-local-ocr-spa-v1',
       cacheMethod: 'write',
     });
     await worker.setParameters({
-      tessedit_pageseg_mode: tesseract.PSM.SPARSE_TEXT,
+      tessedit_pageseg_mode: PSM.SPARSE_TEXT,
       preserve_interword_spaces: '1',
       user_defined_dpi: '150',
     });
