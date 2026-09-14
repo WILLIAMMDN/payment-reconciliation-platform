@@ -14,10 +14,13 @@
     "typecheck:web": "pnpm --filter web typecheck",
     "lint:web": "pnpm --filter web lint",
     "check:visual": "pnpm --filter web check:visual",
+    "format:functions": "pnpm --filter web exec prettier --config .prettierrc --check \"../../infra/supabase/**/*.{ts,json}\"",
+    "typecheck:functions": "pnpm --filter web exec tsc -p ../../infra/supabase/tsconfig.json",
+    "test:functions": "node --test \"infra/supabase/functions/**/*.test.ts\"",
     "lint": "pnpm run lint:web",
     "typecheck": "pnpm run typecheck:web",
     "test": "pnpm run test:web",
     "build": "pnpm run build:web",
-    "check": "pnpm run check:visual && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build"
+    "check": "pnpm run check:visual && pnpm run format:functions && pnpm run lint && pnpm run typecheck && pnpm run typecheck:functions && pnpm run test && pnpm run test:functions && pnpm run build"
   }
 }

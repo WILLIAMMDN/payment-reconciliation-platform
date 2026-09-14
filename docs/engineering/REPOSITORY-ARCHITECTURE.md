@@ -18,7 +18,8 @@ Keep the monorepo understandable, enforce module boundaries, prevent giant files
 │   └── api-client/          # generated Angular/TS client from OpenAPI (later)
 ├── infra/
 │   ├── docker/
-│   └── scripts/
+│   ├── scripts/
+│   └── supabase/            # Supabase CLI project: Edge Functions and their config
 ├── docs/
 ├── .agent/
 │   ├── skills/

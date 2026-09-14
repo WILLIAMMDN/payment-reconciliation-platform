@@ -1,0 +1,10 @@
+# Supabase CLI project configuration for Qadra Edge Functions.
+# Deploy from the repository root with `--workdir infra`.
+project_id = "qadra"
+
+[functions.receipt-ocr]
+enabled = true
+# Platform-level gate. The function additionally resolves the caller against
+# Supabase Auth so revoked tokens cannot spend the OCR quota.
+verify_jwt = true
+entrypoint = "./functions/receipt-ocr/index.ts"

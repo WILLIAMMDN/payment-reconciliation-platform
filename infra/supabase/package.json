@@ -1,0 +1,6 @@
+{
+  "name": "@recon/supabase-functions",
+  "private": true,
+  "type": "module",
+  "description": "Supabase Edge Functions for Qadra. Deployed with the Supabase CLI, not with pnpm."
+}
