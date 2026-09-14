@@ -39,7 +39,7 @@
         <span nz-icon nzType="info-circle" aria-hidden="true"></span>
         <strong>Lectura local no disponible</strong>
       </div>
-      <p>La verificación del servidor continúa automáticamente.</p>
+      <p>{{ getUnavailableMessage(local.failureReason) }}</p>
     }
   </section>
 }
