@@ -114,7 +114,10 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withInterceptors([authInterceptor, businessContextInterceptor])),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode(),
-      registrationStrategy: 'registerWhenStable:30000',
+      // Start downloading the full hashed application shell/chunk cache as soon
+      // as production boots. Waiting for app stability made first-login cache
+      // warming lag by up to 30 seconds on slower/cold backends.
+      registrationStrategy: 'registerImmediately',
     }),
     provideNzI18n(es_ES),
     provideNzIcons(icons),
