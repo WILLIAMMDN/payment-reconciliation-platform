@@ -156,21 +156,27 @@ export class CashPageComponent {
   });
 
   constructor() {
-    this.shiftContext.initShiftForBusiness(this.canProvision()).subscribe((shift) => {
-      if (shift) {
-        if (shift.status === 'OPEN') {
-          this.cashRepo.loadCashPosition(shift.id).subscribe();
-        } else if (shift.status === 'CLOSED') {
-          this.cashRepo.loadCashClose(shift.id).subscribe();
-        }
+    const businessId = this.businessContext.activeBusinessId();
+    if (!businessId) {
+      return;
+    }
+
+    this.shiftContext.initShiftForBusiness(businessId, this.canProvision()).subscribe((shift) => {
+      if (shift?.status === 'OPEN') {
+        this.cashRepo.loadCashPosition(shift.id).subscribe();
+      } else if (shift?.status === 'CLOSED') {
+        this.cashRepo.loadCashClose(shift.id).subscribe();
       }
     });
   }
 
   provisionBranchAndRegister(): void {
     if (!this.canProvision() || this.isProvisioning()) return;
+    const businessId =
+      this.businessContext.activeBusinessId() ?? this.config.devContext.defaultBusinessId;
+    if (!businessId) return;
     this.isProvisioning.set(true);
-    this.shiftContext.initShiftForBusiness(true).subscribe({
+    this.shiftContext.refreshShiftForBusiness(businessId, true).subscribe({
       next: (shift) => {
         this.isProvisioning.set(false);
         if (shift && shift.status === 'OPEN') {

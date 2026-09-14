@@ -1,4 +1,4 @@
-import { Injectable, Signal, inject, signal } from '@angular/core';
+import { Injectable, Signal, computed, inject, signal } from '@angular/core';
 import { Observable, firstValueFrom, tap } from 'rxjs';
 
 import { CashRepository } from './cash.repository';
@@ -24,9 +24,17 @@ export class HttpCashRepository extends CashRepository {
 
   private readonly positionSignal = signal<CashPositionRead | null>(null);
   private readonly activeCloseSignal = signal<CashCloseRead | null>(null);
+  private readonly residentPosition = computed(() => {
+    const position = this.positionSignal();
+    return position?.shift_id === this.shiftContext.currentShift()?.id ? position : null;
+  });
+  private readonly residentClose = computed(() => {
+    const close = this.activeCloseSignal();
+    return close?.shift_id === this.shiftContext.currentShift()?.id ? close : null;
+  });
 
   override getCashPosition(): Signal<CashPositionRead | null> {
-    return this.positionSignal.asReadonly();
+    return this.residentPosition;
   }
 
   override getCashMovements(): Signal<readonly CashMovement[]> {
@@ -34,13 +42,15 @@ export class HttpCashRepository extends CashRepository {
   }
 
   override getActiveClose(): Signal<CashCloseRead | null> {
-    return this.activeCloseSignal.asReadonly();
+    return this.residentClose;
   }
 
   override loadCashPosition(shiftId: string): Observable<CashPositionRead> {
     return this.closeApi.getCashPosition(shiftId).pipe(
       tap((pos) => {
-        this.positionSignal.set(pos);
+        if (this.shiftContext.currentShift()?.id === shiftId) {
+          this.positionSignal.set(pos);
+        }
       })
     );
   }
@@ -48,7 +58,9 @@ export class HttpCashRepository extends CashRepository {
   override loadCashClose(shiftId: string): Observable<CashCloseRead> {
     return this.closeApi.getCashClose(shiftId).pipe(
       tap((close) => {
-        this.activeCloseSignal.set(close);
+        if (this.shiftContext.currentShift()?.id === shiftId) {
+          this.activeCloseSignal.set(close);
+        }
       })
     );
   }
@@ -78,8 +90,14 @@ export class HttpCashRepository extends CashRepository {
       )
     );
 
-    this.activeCloseSignal.set(response);
-    this.shiftContext.markClosed(response.closed_at, response.closed_by_user_id);
+    if (this.shiftContext.currentShift()?.id === response.shift_id) {
+      this.activeCloseSignal.set(response);
+      this.shiftContext.markClosed(
+        response.closed_at,
+        response.closed_by_user_id,
+        response.shift_id
+      );
+    }
 
     return response;
   }
@@ -126,6 +144,10 @@ export class HttpCashRepository extends CashRepository {
       createdAt: read.created_at,
     };
 
+    if (this.shiftContext.currentShift()?.id !== shift.id) {
+      return movement;
+    }
+
     this.store.cashMovements.update((prev) => [movement, ...prev]);
 
     // Refresh cash position from backend authority without manual client calculations
@@ -169,6 +191,10 @@ export class HttpCashRepository extends CashRepository {
       reverses_cash_movement_id: read.reverses_cash_movement_id,
       createdAt: read.created_at,
     };
+
+    if (this.shiftContext.currentShift()?.id !== shift.id) {
+      return movement;
+    }
 
     this.store.cashMovements.update((prev) => [movement, ...prev]);
 
