@@ -40,8 +40,19 @@ _DATE_TIME_PATTERN = re.compile(
     r"(?P<year>20[0-9]{2})\s+(?P<hour>[01][0-9]|2[0-3]):(?P<minute>[0-5][0-9])\b"
 )
 _TEXT_MONTHS = {
-    "ene": 1, "feb": 2, "mar": 3, "abr": 4, "may": 5, "jun": 6,
-    "jul": 7, "ago": 8, "sep": 9, "sept": 9, "oct": 10, "nov": 11, "dic": 12,
+    "ene": 1,
+    "feb": 2,
+    "mar": 3,
+    "abr": 4,
+    "may": 5,
+    "jun": 6,
+    "jul": 7,
+    "ago": 8,
+    "sep": 9,
+    "sept": 9,
+    "oct": 10,
+    "nov": 11,
+    "dic": 12,
 }
 _TEXT_DATE_TIME_PATTERN = re.compile(
     r"\b(?P<day>0?[1-9]|[12][0-9]|3[01])\s+"

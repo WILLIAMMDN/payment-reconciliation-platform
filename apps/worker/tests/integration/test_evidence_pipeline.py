@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import cast
@@ -28,7 +29,10 @@ from recon_api.modules.extraction.application.processor import (
     EvidenceUploadedJob,
 )
 from recon_api.modules.extraction.infrastructure.models import PaymentEvidenceExtractionRecord
-from recon_api.modules.financial_controls.infrastructure.models import AuditEventRecord
+from recon_api.modules.financial_controls.infrastructure.models import (
+    AuditEventRecord,
+    OutboxEventRecord,
+)
 from recon_api.modules.identity_access.infrastructure.models import UserRecord
 from recon_api.modules.payments.infrastructure.duplicate_models import (
     PaymentDuplicateCandidateRecord,
@@ -340,6 +344,22 @@ def test_real_pipeline_concurrency_redelivery_and_failures() -> None:
                     client, environment, fixture_payload, sale_suffix=uuid4().hex
                 )
                 storage_keys.extend([staging_key, str(evidence["storage_key"])])
+                async with database.session_factory.begin() as session:
+                    session.add(
+                        OutboxEventRecord(
+                            business_id=environment.business_id,
+                            event_type="evidence.uploaded",
+                            aggregate_type="PaymentEvidence",
+                            aggregate_id=UUID(str(evidence["id"])),
+                            payload={
+                                "business_id": str(environment.business_id),
+                                "payment_id": str(evidence["payment_id"]),
+                                "evidence_id": str(evidence["id"]),
+                                "storage_key": str(evidence["storage_key"]),
+                            },
+                            occurred_at=datetime.now(UTC),
+                        )
+                    )
                 stream = f"test:ocr:e2e:{uuid4()}"
                 streams.append(stream)
                 dispatcher = OutboxDispatcher(

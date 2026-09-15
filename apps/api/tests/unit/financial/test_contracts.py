@@ -59,9 +59,7 @@ def test_quick_capture_boundary_preserves_exact_money_and_requires_aware_time() 
         with pytest.raises(ValidationError):
             QuickCapturePaymentCreate.model_validate({**payload, "amount": invalid})
     with pytest.raises(ValidationError):
-        QuickCapturePaymentCreate.model_validate(
-            {**payload, "occurred_at": "2026-09-15T10:30:00"}
-        )
+        QuickCapturePaymentCreate.model_validate({**payload, "occurred_at": "2026-09-15T10:30:00"})
 
 
 def test_payment_rejects_shift_source_and_unsupported_methods() -> None:

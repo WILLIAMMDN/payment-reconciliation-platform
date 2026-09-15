@@ -1109,7 +1109,10 @@ async def test_evidence_db_failure_retry_with_minio(
 async def test_concurrent_different_keys_same_staging(
     database: Database,
 ) -> None:
-    """Requirement 5: two concurrent finalize commands with different keys target one staging object."""
+    """Requirement 5: two concurrent finalize commands with different keys.
+
+    Targeting the same staging object.
+    """
     async with database.transaction() as session:
         env = await _create_env(session, name="Concurrent Finalize")
         business_id = env.business.id

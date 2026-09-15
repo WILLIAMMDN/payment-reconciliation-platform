@@ -149,4 +149,3 @@ class AuthorizationPolicy:
 def has_permission(role: BusinessRole, permission: Permission) -> bool:
     """Convenience function to check whether a role has a permission."""
     return AuthorizationPolicy.has_permission(role, permission)
-

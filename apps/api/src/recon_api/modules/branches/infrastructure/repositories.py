@@ -64,10 +64,12 @@ class SqlAlchemyBranchRepository(BranchRepository):
 
     async def has_active_registers(self, business_id: UUID, branch_id: UUID) -> bool:
         register_id = await self._session.scalar(
-            select(RegisterRecord.id).where(
+            select(RegisterRecord.id)
+            .where(
                 RegisterRecord.business_id == business_id,
                 RegisterRecord.branch_id == branch_id,
                 RegisterRecord.status == RegisterStatus.ACTIVE.value,
-            ).limit(1)
+            )
+            .limit(1)
         )
         return register_id is not None

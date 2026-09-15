@@ -111,6 +111,7 @@ async def bootstrap() -> None:
             version_table = metadata.tables["alembic_version"]
             version = await connection.scalar(select(version_table.c.version_num))
             if version == "0004_shift_currency_snapshot":
+
                 def inspect_state(sync_connection: Connection) -> tuple[set[str], set[str]]:
                     inspector = inspect(sync_connection)
                     names = set(inspector.get_table_names())
