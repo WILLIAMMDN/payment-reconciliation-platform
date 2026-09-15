@@ -220,6 +220,12 @@ async def test_owner_admin_worker_can_read_operational_sale_payment_and_evidence
         business_session.add(extraction)
         await business_session.flush()
 
+        expected_payment = {
+            **payment,
+            "evidence_status": "EXTRACTED",
+            "evidence_count": 1,
+        }
+
         for actor in (environment.owner, environment.admin, environment.worker):
             headers = _headers(actor.id, environment.business.id)
             current = await client.get("/api/v1/businesses/current", headers=headers)
@@ -257,7 +263,7 @@ async def test_owner_admin_worker_can_read_operational_sale_payment_and_evidence
             assert sale_payments.status_code == 200
             assert sale_payments.json()[0]["id"] == payment["id"]
             assert payments.status_code == 200 and payments.json()[0]["id"] == payment["id"]
-            assert payment_detail.status_code == 200 and payment_detail.json() == payment
+            assert payment_detail.status_code == 200 and payment_detail.json() == expected_payment
             assert evidence_list.status_code == 200
             assert evidence_list.json()[0]["id"] == str(evidence.id)
             assert extraction_read.status_code == 200
