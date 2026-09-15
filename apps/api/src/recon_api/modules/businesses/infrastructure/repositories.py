@@ -86,3 +86,33 @@ class SqlAlchemyBusinessContextRepository:
             created_at=record.created_at,
             updated_at=record.updated_at,
         )
+
+
+class SqlAlchemyBusinessAdministrationRepository:
+    """Locked Business persistence for audited administrative changes."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def get_for_update(self, *, business_id: UUID) -> Business | None:
+        record = await self._session.scalar(
+            select(BusinessRecord)
+            .where(BusinessRecord.id == business_id)
+            .with_for_update()
+        )
+        return (
+            SqlAlchemyBusinessContextRepository._to_business(record)
+            if record is not None
+            else None
+        )
+
+    async def update(self, business: Business) -> Business:
+        record = await self._session.get(BusinessRecord, business.id)
+        if record is None:
+            return business
+        record.name = business.name
+        record.timezone = business.timezone
+        record.operating_mode = business.operating_mode
+        record.updated_at = business.updated_at
+        await self._session.flush()
+        return SqlAlchemyBusinessContextRepository._to_business(record)

@@ -5,7 +5,7 @@ from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from recon_api.modules.businesses.domain.entities import BusinessContext
 from recon_api.modules.businesses.domain.enums import BusinessOperatingMode, BusinessRole
@@ -53,6 +53,43 @@ class BusinessCreateResponse(BaseModel):
     role: BusinessRole
     created_at: datetime
     updated_at: datetime
+
+
+class BusinessUpdateRequest(BaseModel):
+    """Safe mutable Business administration fields; currency is intentionally absent."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    timezone: str | None = Field(default=None, min_length=1, max_length=64)
+    operating_mode: BusinessOperatingMode | None = None
+
+    @field_validator("name")
+    @classmethod
+    def normalize_optional_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Business name cannot be blank.")
+        return normalized
+
+    @field_validator("timezone")
+    @classmethod
+    def validate_optional_timezone(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        try:
+            ZoneInfo(value)
+        except (ValueError, ZoneInfoNotFoundError) as exc:
+            raise ValueError("Timezone must be a valid IANA timezone identifier.") from exc
+        return value
+
+    @model_validator(mode="after")
+    def require_change(self) -> "BusinessUpdateRequest":
+        if self.name is None and self.timezone is None and self.operating_mode is None:
+            raise ValueError("At least one mutable business field is required.")
+        return self
 
 
 class UserBusinessResponse(BaseModel):

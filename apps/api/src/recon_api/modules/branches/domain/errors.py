@@ -21,3 +21,16 @@ class BranchNotFoundError(ApplicationError):
             status_code=HTTPStatus.NOT_FOUND,
             public_detail=detail,
         )
+
+
+class BranchHasActiveRegistersError(ApplicationError):
+    """Raised when a Branch is deactivated before its registers."""
+
+    def __init__(self, branch_id: UUID) -> None:
+        detail = f"Branch '{branch_id}' still has active registers."
+        super().__init__(
+            code="branch_has_active_registers",
+            message=detail,
+            status_code=HTTPStatus.CONFLICT,
+            public_detail=detail,
+        )

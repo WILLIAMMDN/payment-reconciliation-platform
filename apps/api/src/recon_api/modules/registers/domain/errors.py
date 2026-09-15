@@ -47,3 +47,29 @@ class BranchNotFoundInBusinessError(ApplicationError):
             status_code=HTTPStatus.NOT_FOUND,
             public_detail=detail,
         )
+
+
+class BranchNotActiveError(ApplicationError):
+    """Raised when a Register operation targets an inactive Branch."""
+
+    def __init__(self, branch_id: UUID) -> None:
+        detail = f"Branch '{branch_id}' is inactive."
+        super().__init__(
+            code="branch_not_active",
+            message=detail,
+            status_code=HTTPStatus.CONFLICT,
+            public_detail=detail,
+        )
+
+
+class RegisterHasOpenShiftError(ApplicationError):
+    """Raised when deactivation would strand an open Shift."""
+
+    def __init__(self, register_id: UUID) -> None:
+        detail = f"Register '{register_id}' has an open shift."
+        super().__init__(
+            code="register_has_open_shift",
+            message=detail,
+            status_code=HTTPStatus.CONFLICT,
+            public_detail=detail,
+        )

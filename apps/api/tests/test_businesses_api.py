@@ -7,6 +7,7 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
+from recon_api.core.database.dependencies import get_database_session
 from recon_api.modules.businesses.domain.entities import Business, BusinessContext, Membership
 from recon_api.modules.businesses.domain.enums import BusinessOperatingMode, BusinessRole
 from recon_api.modules.businesses.domain.permissions import AuthorizationPolicy
@@ -63,3 +64,47 @@ async def test_current_business_returns_role_and_canonical_permissions(
     assert body.operating_mode is BusinessOperatingMode.TEAM
     assert body.role is role
     assert body.permissions == list(AuthorizationPolicy.permissions_for(role))
+
+
+@pytest.mark.anyio
+async def test_update_current_business_denied_for_worker(app: FastAPI) -> None:
+    context = _context(BusinessRole.WORKER)
+
+    async def use_business_context() -> BusinessContext:
+        return context
+
+    app.dependency_overrides[get_business_context] = use_business_context
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        response = await client.patch(
+            "/api/v1/businesses/current",
+            json={"name": "Hacked Name"},
+        )
+
+    assert response.status_code == 403
+    assert response.json()["application_code"] == "permission_denied"
+
+
+@pytest.mark.anyio
+async def test_update_current_business_forbids_currency_modification(app: FastAPI) -> None:
+    context = _context(BusinessRole.OWNER)
+
+    async def use_business_context() -> BusinessContext:
+        return context
+
+    async def fake_session() -> None:
+        yield None
+
+    app.dependency_overrides[get_business_context] = use_business_context
+    app.dependency_overrides[get_database_session] = fake_session
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://testserver") as client:
+        response = await client.patch(
+            "/api/v1/businesses/current",
+            json={"currency": "USD"},
+        )
+
+    assert response.status_code == 422
+

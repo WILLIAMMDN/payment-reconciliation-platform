@@ -8,19 +8,27 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from recon_api.core.database.boundary import Database
 from recon_api.core.database.dependencies import get_database, get_database_session
 from recon_api.core.logging.request_id import get_request_id
+from recon_api.modules.audit.infrastructure.repositories import SqlAlchemyAuditWriter
 from recon_api.modules.businesses.application.create_business import (
     CreateBusiness,
     CreateBusinessCommand,
 )
 from recon_api.modules.businesses.application.list_businesses import ListUserBusinesses
+from recon_api.modules.businesses.application.update_business import UpdateBusiness
 from recon_api.modules.businesses.domain.entities import BusinessContext
+from recon_api.modules.businesses.domain.permissions import Permission
 from recon_api.modules.businesses.infrastructure.repositories import (
+    SqlAlchemyBusinessAdministrationRepository,
     SqlAlchemyBusinessContextRepository,
 )
-from recon_api.modules.businesses.presentation.dependencies import get_business_context
+from recon_api.modules.businesses.presentation.dependencies import (
+    get_business_context,
+    require_permission,
+)
 from recon_api.modules.businesses.presentation.schemas import (
     BusinessCreateRequest,
     BusinessCreateResponse,
+    BusinessUpdateRequest,
     CurrentBusinessResponse,
     UserBusinessResponse,
 )
@@ -79,3 +87,30 @@ async def current_business(
 ) -> CurrentBusinessResponse:
     """Return active business product context and canonical RBAC capabilities."""
     return CurrentBusinessResponse.from_context(context)
+
+
+@router.patch("/current", response_model=CurrentBusinessResponse)
+async def update_current_business(
+    payload: BusinessUpdateRequest,
+    context: Annotated[BusinessContext, Depends(require_permission(Permission.MANAGE_BUSINESS))],
+    session: Annotated[AsyncSession, Depends(get_database_session)],
+) -> CurrentBusinessResponse:
+    """Update audited, non-financial Business administration fields."""
+    business = await UpdateBusiness(
+        SqlAlchemyBusinessAdministrationRepository(session),
+        SqlAlchemyAuditWriter(session),
+    ).execute(
+        business_id=context.current_business.id,
+        actor_user_id=context.current_user.id,
+        request_id=get_request_id(),
+        name=payload.name,
+        timezone=payload.timezone,
+        operating_mode=payload.operating_mode,
+    )
+    return CurrentBusinessResponse.from_context(
+        BusinessContext(
+            current_user=context.current_user,
+            current_business=business,
+            membership=context.membership,
+        )
+    )

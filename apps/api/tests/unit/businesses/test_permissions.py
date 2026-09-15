@@ -19,9 +19,10 @@ def test_owner_has_all_operational_and_financial_permissions() -> None:
         assert AuthorizationPolicy.has_permission(BusinessRole.OWNER, perm) is True
 
 
-def test_admin_has_operational_and_financial_permissions_but_cannot_manage_members() -> None:
+def test_admin_has_operational_and_financial_permissions_but_cannot_manage_members_or_business() -> None:
+    admin_denied = {Permission.MANAGE_MEMBERS, Permission.MANAGE_BUSINESS}
     for perm in Permission:
-        expected = perm is not Permission.MANAGE_MEMBERS
+        expected = perm not in admin_denied
         assert has_permission(BusinessRole.ADMIN, perm) is expected
         assert AuthorizationPolicy.has_permission(BusinessRole.ADMIN, perm) is expected
 
@@ -57,6 +58,9 @@ def test_worker_allowed_permissions(permission: Permission) -> None:
         Permission.REVERSE_CASH_MOVEMENT,
         Permission.VIEW_FINANCIAL_AUDIT,
         Permission.MANAGE_MEMBERS,
+        Permission.MANAGE_BUSINESS,
+        Permission.MANAGE_BRANCH,
+        Permission.MANAGE_REGISTER,
     ],
 )
 def test_worker_denied_permissions(permission: Permission) -> None:

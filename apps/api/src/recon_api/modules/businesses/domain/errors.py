@@ -1,8 +1,26 @@
 """Business access failures."""
 
 from http import HTTPStatus
+from uuid import UUID
 
 from recon_api.core.errors.exceptions import ApplicationError
+
+
+class BusinessNotFoundError(ApplicationError):
+    """Raised when a Business root is unavailable inside an authorized context."""
+
+    def __init__(self, business_id: UUID | None = None) -> None:
+        detail = (
+            f"Business '{business_id}' was not found."
+            if business_id is not None
+            else "The business was not found."
+        )
+        super().__init__(
+            code="business_not_found",
+            message=detail,
+            status_code=HTTPStatus.NOT_FOUND,
+            public_detail=detail,
+        )
 
 
 class BusinessAccessDeniedError(ApplicationError):
