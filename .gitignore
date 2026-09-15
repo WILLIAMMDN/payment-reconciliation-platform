@@ -98,3 +98,6 @@ coverage.xml
 /minio-data/
 /postgres-data/
 /redis-data/
+
+# Qadra local development supervisor state
+.qadra-dev/
