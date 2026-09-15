@@ -1,19 +1,16 @@
 import { WebEnvironment } from './environment.model';
 
 /**
- * Production environment — built with `ng build --configuration production`.
- *
- * `supabaseUrl` / `supabasePublishableKey` must be supplied by the
- * deployment pipeline before building this file (e.g. a CI step that
- * overwrites it from secrets). Do NOT invent or commit real project
- * credentials here.
+ * Production values are browser-public configuration. Supabase's publishable
+ * key is intentionally safe to ship to the web client; authorization remains
+ * enforced by Supabase Auth/RLS and the Qadra API tenant/RBAC boundary.
  */
 export const environment: WebEnvironment = {
   envName: 'production',
-  apiBaseUrl: '/api/v1',
+  apiBaseUrl: 'https://payment-reconciliation-beta-api.onrender.com/api/v1',
   telemetryEnabled: true,
-  supabaseUrl: '',
-  supabasePublishableKey: '',
+  supabaseUrl: 'https://okkbcwlxpqlkbqrzzeak.supabase.co',
+  supabasePublishableKey: 'sb_publishable_fW1lG3R9lKyL-FSBJSdyQQ_04_g-JMG',
   devContext: {
     defaultBusinessId: '',
     defaultUserId: '',

@@ -19,8 +19,8 @@
     },
     {
       "name": "application-chunks",
-      "installMode": "lazy",
-      "updateMode": "lazy",
+      "installMode": "prefetch",
+      "updateMode": "prefetch",
       "resources": {
         "files": [
           "/*.js"
