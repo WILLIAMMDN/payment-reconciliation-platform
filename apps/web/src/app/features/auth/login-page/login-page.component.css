@@ -149,11 +149,9 @@
 .hero-callout {
   margin: 0;
   padding: 22px 26px;
-  background: rgba(0, 58, 169, 0.36);
-  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: var(--auth-brand-deep);
+  border: 1px solid #ffffff;
   border-radius: 18px;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   max-width: 280px;
   box-sizing: border-box;
 }
@@ -206,10 +204,10 @@
   width: 100%;
   max-width: 552px;
   background-color: #ffffff;
+  border: 1px solid var(--auth-border);
   border-radius: 18px;
   padding: clamp(32px, 4vw, 47px);
   box-sizing: border-box;
-  box-shadow: 0 14px 42px rgba(7, 22, 50, 0.09);
 }
 
 .auth-card-brand {
@@ -462,13 +460,11 @@
   color: var(--auth-ink);
   font-size: 16px;
   font-weight: 700;
-  box-shadow: 0 2px 4px rgba(190, 250, 47, 0.25);
 }
 
 .cta-primary-btn:hover:not(:disabled) {
   opacity: 0.94;
   transform: translateY(-1px);
-  box-shadow: 0 4px 8px rgba(190, 250, 47, 0.35);
 }
 
 .cta-primary-btn:active:not(:disabled) {
@@ -513,7 +509,6 @@
   border: 1.5px solid #E2E8F0;
   background-color: #FFFFFF;
   color: #1E293B;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03);
 }
 
 .cta-google-btn .google-icon {
@@ -527,14 +522,12 @@
   background-color: #F8FAFC;
   border-color: #CBD5E1;
   color: #0F172A;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
   transform: translateY(-1px);
 }
 
 .cta-google-btn:active:not(:disabled) {
   background-color: #F1F5F9;
   transform: translateY(0);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 .cta-google-btn:disabled {
@@ -690,11 +683,9 @@
   margin-bottom: auto;
   padding: 16px 18px;
   box-sizing: border-box;
-  background: rgba(46, 110, 209, 0.56);
-  border: 1px solid rgba(173, 209, 255, 0.65);
+  background: #2e6ed1;
+  border: 1px solid #add1ff;
   border-radius: 14px;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
 }
 
 .mobile-hero-callout p {
@@ -714,13 +705,13 @@
 }
 
 .cta-secondary-btn-on-brand {
-  border: 1.5px solid rgba(255, 255, 255, 0.72);
+  border: 1.5px solid #ffffff;
   background-color: transparent;
   color: #ffffff !important;
 }
 
 .cta-secondary-btn-on-brand:hover {
-  background-color: rgba(255, 255, 255, 0.1);
+  background-color: #164fba;
 }
 
 .mobile-hero-footer {
@@ -799,4 +790,3 @@
     gap: 20px;
   }
 }
-
