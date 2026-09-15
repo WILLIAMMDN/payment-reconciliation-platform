@@ -36,11 +36,11 @@
   @if (branches().length > 1) {
     <div class="filter-bar" data-testid="registers-filter-bar">
       <span class="filter-label">Filtrar por sucursal:</span>
-      <div class="filter-chips">
+      <div class="filter-options">
         <button
           type="button"
-          class="filter-chip"
-          [class.active-chip]="selectedBranchFilter() === null"
+          class="filter-option"
+          [class.active-option]="selectedBranchFilter() === null"
           (click)="setBranchFilter(null)"
           data-testid="filter-all-branches"
         >
@@ -49,8 +49,8 @@
         @for (branch of branches(); track branch.id) {
           <button
             type="button"
-            class="filter-chip"
-            [class.active-chip]="selectedBranchFilter() === branch.id"
+            class="filter-option"
+            [class.active-option]="selectedBranchFilter() === branch.id"
             (click)="setBranchFilter(branch.id)"
             [attr.data-testid]="'filter-branch-' + branch.id"
           >
