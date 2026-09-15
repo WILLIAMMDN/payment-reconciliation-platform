@@ -200,3 +200,18 @@ Root routing/shell/navigation ownership belongs to the onboarding/experience age
 
 Final integration order is backend/domain -> capture client -> onboarding/experience.
 The orchestrator performs semantic conflict resolution, full tests, migration-head verification and production deployment after a green review unless a real safety blocker is found.
+## 16. Sales vs Payments information architecture
+
+Qadra MUST preserve Sale and Payment as distinct business concepts, but the UI must no longer present `Ventas` and `Pagos` as near-duplicate ledgers.
+
+`Ventas` answers: what commercial transaction did the business register? Its primary information is sale identifier, total, responsible actor, commercial reference/note, sale lifecycle and compact payment/collection status. Payment method may appear as a badge/filter when useful, but the screen is not an evidence/reconciliation ledger.
+
+`Pagos` / `Cobros` answers: how did money enter or become declared, what evidence supports it, and how does it reconcile? Its primary information is amount, digital provider/method, origin (`QADRA_SALE`, `QUICK_CAPTURE`, future `EXTERNAL_SYSTEM`), optional related Sale, operation/reference, evidence state, duplicate/review/sync status and reconciliation meaning.
+
+In `FULL` mode both concepts remain accessible because they answer different questions. The navigation and page copy must make that distinction obvious; do not keep two visually identical tables with renamed columns.
+
+In `DIGITAL_ONLY` mode, `Ventas` is not a primary navigation destination because Qadra is not the merchant's sale system. The primary financial surface is `Cobros digitales` plus the prominent shared capture action.
+
+A standalone quick digital capture MUST appear in Payments/Cobros even when no Qadra Sale exists. A Sale-linked payment may link back to its Sale. UI queries and backend projections should support this distinction without fabricating Sale records.
+
+Do not merge Sale and Payment into one domain entity merely to simplify navigation. The solution is clearer information architecture and purpose-specific projections, not destroying the accounting/commercial distinction.
