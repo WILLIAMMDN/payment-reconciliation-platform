@@ -1,0 +1,262 @@
+<div class="identity-page-container" data-testid="business-identity-page">
+  <header class="identity-header">
+    <div class="header-titles">
+      <h1 class="page-title">Identidad del Negocio</h1>
+      <p class="page-subtitle">
+        Define el nombre visible, los colores y el logo que tu negocio usa en comprobantes,
+        reportes y vistas previas. Esto no cambia la marca de Qadra.
+      </p>
+    </div>
+  </header>
+
+  @if (loadStatus() === 'loading') {
+    <div class="state-container state-loading" role="status" aria-live="polite">
+      <span nz-icon nzType="sync" [nzSpin]="true" class="state-icon" aria-hidden="true"></span>
+      <p class="state-text">Cargando identidad del negocio…</p>
+    </div>
+  } @else if (loadStatus() === 'error') {
+    <div class="state-container state-error" role="alert">
+      <span nz-icon nzType="exclamation-circle" class="state-icon" aria-hidden="true"></span>
+      <h2 class="empty-title">No se pudo cargar la identidad</h2>
+      <p class="empty-desc">{{ loadErrorMessage() }}</p>
+      <button type="button" class="btn-primary" (click)="load()">
+        <span nz-icon nzType="reload" aria-hidden="true"></span>
+        Reintentar
+      </button>
+    </div>
+  } @else {
+    <form class="identity-form" (ngSubmit)="save()" data-testid="business-identity-form">
+      <section class="form-card" aria-labelledby="logo-section-title">
+        <h2 id="logo-section-title" class="section-title">Logo</h2>
+        <div class="logo-row">
+          <div class="logo-preview" [class.logo-preview--empty]="!logoPreviewUrl() && !branding()?.logo">
+            @if (logoPreviewUrl() || branding()?.logo?.url) {
+              <img
+                [src]="logoPreviewUrl() || branding()?.logo?.url"
+                alt="Logo del negocio"
+                class="logo-image"
+              />
+            } @else {
+              <span nz-icon nzType="picture" class="logo-placeholder-icon" aria-hidden="true"></span>
+            }
+          </div>
+
+          <div class="logo-controls">
+            @if (canManage()) {
+              <label class="btn-secondary logo-upload-btn" for="logo-file-input">
+                <span nz-icon nzType="upload" aria-hidden="true"></span>
+                {{ branding()?.logo ? 'Cambiar logo' : 'Subir logo' }}
+              </label>
+              <input
+                id="logo-file-input"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                class="visually-hidden"
+                (change)="onLogoFileSelected($event)"
+                data-testid="logo-file-input"
+              />
+              <p class="field-hint">JPEG, PNG o WebP. Máximo 2 MiB.</p>
+            }
+
+            @switch (logoUploadStatus()) {
+              @case ('preparing') {
+                <p class="upload-status" role="status">
+                  <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+                  Preparando…
+                </p>
+              }
+              @case ('uploading') {
+                <p class="upload-status" role="status">
+                  <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+                  Subiendo logo…
+                </p>
+              }
+              @case ('finalizing') {
+                <p class="upload-status" role="status">
+                  <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+                  Verificando…
+                </p>
+              }
+              @case ('uploaded') {
+                <p class="upload-status upload-status--ok" role="status">
+                  <span nz-icon nzType="check-circle" aria-hidden="true"></span>
+                  Logo actualizado.
+                </p>
+              }
+              @case ('error') {
+                <div class="alert-banner alert-error" role="alert" data-testid="logo-upload-error">
+                  <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
+                  <span class="alert-text">{{ logoUploadErrorMessage() }}</span>
+                  <button type="button" class="btn-text-retry" (click)="retryLogoUpload()">
+                    Reintentar
+                  </button>
+                </div>
+              }
+            }
+          </div>
+        </div>
+      </section>
+
+      <section class="form-card" aria-labelledby="details-section-title">
+        <h2 id="details-section-title" class="section-title">Nombre y colores</h2>
+
+        <div class="form-group">
+          <label for="display-name-input" class="form-label">Nombre visible</label>
+          <input
+            id="display-name-input"
+            type="text"
+            class="form-input"
+            maxlength="200"
+            placeholder="Déjalo vacío para usar el nombre operativo del negocio"
+            [ngModel]="displayName()"
+            (ngModelChange)="displayName.set($event)"
+            name="displayName"
+            [disabled]="!canManage()"
+          />
+          @if (fieldErrors().displayName) {
+            <span class="field-error">{{ fieldErrors().displayName }}</span>
+          } @else {
+            <span class="field-hint">Se usa solo si es distinto al nombre operativo.</span>
+          }
+        </div>
+
+        <div class="color-fields">
+          <div class="form-group">
+            <label for="primary-color-input" class="form-label">Color primario</label>
+            <div class="color-input-row">
+              <input
+                type="color"
+                class="color-swatch-input"
+                [value]="primaryColor() || '#255DFF'"
+                (input)="primaryColor.set($any($event.target).value)"
+                [disabled]="!canManage()"
+                aria-label="Selector de color primario"
+              />
+              <input
+                id="primary-color-input"
+                type="text"
+                class="form-input"
+                placeholder="#255DFF"
+                maxlength="7"
+                [ngModel]="primaryColor()"
+                (ngModelChange)="primaryColor.set($event)"
+                name="primaryColor"
+                [disabled]="!canManage()"
+              />
+            </div>
+            @if (fieldErrors().primaryColor) {
+              <span class="field-error">{{ fieldErrors().primaryColor }}</span>
+            }
+          </div>
+
+          <div class="form-group">
+            <label for="secondary-color-input" class="form-label">Color secundario</label>
+            <div class="color-input-row">
+              <input
+                type="color"
+                class="color-swatch-input"
+                [value]="secondaryColor() || '#B8FF00'"
+                (input)="secondaryColor.set($any($event.target).value)"
+                [disabled]="!canManage()"
+                aria-label="Selector de color secundario"
+              />
+              <input
+                id="secondary-color-input"
+                type="text"
+                class="form-input"
+                placeholder="#B8FF00"
+                maxlength="7"
+                [ngModel]="secondaryColor()"
+                (ngModelChange)="secondaryColor.set($event)"
+                name="secondaryColor"
+                [disabled]="!canManage()"
+              />
+            </div>
+            @if (fieldErrors().secondaryColor) {
+              <span class="field-error">{{ fieldErrors().secondaryColor }}</span>
+            }
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="footer-text-input" class="form-label">Texto de pie para documentos</label>
+          <textarea
+            id="footer-text-input"
+            class="form-input form-textarea"
+            maxlength="240"
+            rows="2"
+            placeholder="Ej. Gracias por su preferencia"
+            [ngModel]="receiptFooterText()"
+            (ngModelChange)="receiptFooterText.set($event)"
+            name="receiptFooterText"
+            [disabled]="!canManage()"
+          ></textarea>
+          @if (fieldErrors().receiptFooterText) {
+            <span class="field-error">{{ fieldErrors().receiptFooterText }}</span>
+          } @else {
+            <span class="field-hint">{{ receiptFooterText().length }}/240</span>
+          }
+        </div>
+      </section>
+
+      <section class="form-card" aria-labelledby="preview-section-title">
+        <h2 id="preview-section-title" class="section-title">Vista previa</h2>
+        <div class="identity-preview">
+          <div
+            class="preview-swatch"
+            [style.background-color]="primaryColor() || '#255DFF'"
+            title="Color primario"
+          ></div>
+          <div
+            class="preview-swatch"
+            [style.background-color]="secondaryColor() || '#B8FF00'"
+            title="Color secundario"
+          ></div>
+          <div class="preview-text">
+            <strong>{{ displayName() || 'Nombre del negocio' }}</strong>
+            @if (receiptFooterText()) {
+              <p class="preview-footer">{{ receiptFooterText() }}</p>
+            }
+          </div>
+        </div>
+      </section>
+
+      @if (canManage()) {
+        @if (saveErrorMessage()) {
+          <div class="alert-banner alert-error" role="alert" data-testid="save-error">
+            <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
+            <span class="alert-text">{{ saveErrorMessage() }}</span>
+          </div>
+        }
+
+        <div class="form-actions">
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="!isDirty() || saveStatus() === 'saving'"
+            (click)="resetForm()"
+          >
+            Descartar cambios
+          </button>
+          <button
+            type="submit"
+            class="btn-primary"
+            [disabled]="!isDirty() || hasFieldErrors() || saveStatus() === 'saving'"
+            data-testid="save-branding-button"
+          >
+            @if (saveStatus() === 'saving') {
+              <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+              Guardando…
+            } @else {
+              Guardar cambios
+            }
+          </button>
+        </div>
+      } @else {
+        <p class="field-hint">
+          Tu rol actual no permite modificar la identidad del negocio.
+        </p>
+      }
+    </form>
+  }
+</div>

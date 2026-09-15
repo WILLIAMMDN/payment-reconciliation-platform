@@ -28,6 +28,15 @@ export const ERROR_MESSAGES_ES: Readonly<Record<string, string>> = {
   active_shift_not_found: 'No existe un turno abierto actualmente en esta caja.',
   cash_close_not_found: 'No se encontró el cierre de caja para este turno.',
   invalid_money: 'El monto monetario no tiene un formato decimal válido.',
+  invalid_hex_color: 'El color debe ser un valor hexadecimal como #255DFF.',
+  display_name_too_long: 'El nombre visible excede la longitud permitida.',
+  footer_text_too_long: 'El texto de pie excede la longitud permitida.',
+  invalid_logo_mime_type: 'El logo debe ser una imagen JPEG, PNG o WebP.',
+  logo_payload_too_large: 'El logo excede el tamaño máximo permitido de 2 MiB.',
+  invalid_logo_storage_key: 'La referencia de almacenamiento del logo no es válida.',
+  logo_object_not_found: 'No se encontró el logo subido. Vuelve a intentarlo.',
+  logo_verification_failed: 'No se pudo verificar el archivo subido.',
+  logo_mime_spoofed: 'El archivo subido no corresponde a una imagen válida del tipo declarado.',
   internal_error: 'Ocurrió un error interno en el servidor. Intente nuevamente más tarde.',
 };
 
