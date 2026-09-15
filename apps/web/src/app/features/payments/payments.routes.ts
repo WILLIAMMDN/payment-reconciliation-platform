@@ -12,6 +12,13 @@ export const PAYMENTS_ROUTES: Routes = [
       ),
   },
   {
+    path: 'capture',
+    loadComponent: () =>
+      import(
+        './pages/payment-capture-page/payment-capture-page.component'
+      ).then((m) => m.PaymentCapturePageComponent),
+  },
+  {
     path: ':paymentId/evidence/:evidenceId/review',
     canActivate: [permissionGuard('review_payment_evidence')],
     loadComponent: () =>

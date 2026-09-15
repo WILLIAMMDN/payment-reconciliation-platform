@@ -17,11 +17,15 @@ export interface Payment {
   readonly status: PaymentStatus;
   readonly createdAt: string;
   readonly occurredAt?: string;
-  readonly shiftId?: string;
+  readonly shiftId?: string | null;
   readonly createdByUserId?: string;
   readonly duplicateStatus?: string;
   readonly saleId?: string;
   readonly saleNumber?: string;
+  readonly origin?: 'QADRA_SALE' | 'QUICK_CAPTURE' | 'EXTERNAL_SYSTEM';
+  readonly operationCode?: string;
+  readonly evidenceStatus?: string;
+  readonly syncStatus?: string;
   readonly reference?: string;
   readonly note?: string;
   /** @deprecated Legacy mock helper only; never an authority for real financial paths */

@@ -15,6 +15,8 @@ import { ResidentReadOptions } from '../../../../core/cache/resident-resource';
 
 import { formatBigIntToExactMoney, parseExactMoneyToBigInt } from '../../../../shared/domain/money';
 
+import { CaptureOrchestratorService } from '../../data-access/capture-orchestrator.service';
+
 @Component({
   selector: 'app-payments-list-page',
   standalone: true,
@@ -34,8 +36,10 @@ import { formatBigIntToExactMoney, parseExactMoneyToBigInt } from '../../../../s
 })
 export class PaymentsListPageComponent implements OnInit {
   private readonly paymentsRepo = inject(PaymentsRepository);
+  private readonly captureOrchestrator = inject(CaptureOrchestratorService);
 
   readonly allPayments = this.paymentsRepo.getPayments();
+  readonly pendingCaptureCount = this.captureOrchestrator.pendingCount;
   readonly filterType = signal<'ALL' | 'CASH' | 'DIGITAL'>('ALL');
   readonly selectedPaymentId = signal<string | null>(null);
   readonly isLoading = signal<boolean>(false);

@@ -33,6 +33,7 @@ import { APP_CONFIG } from '../../../../core/config/app-config.token';
 import { LocalEvidenceOcrService } from '../../../payments/data-access/local-evidence-ocr.service';
 import { LocalOcrStateService } from '../../../payments/data-access/local-ocr-state.service';
 import { FastReceiptOcrService } from '../../../payments/data-access/fast-receipt-ocr.service';
+import { CaptureQueueRepository } from '../../../payments/data-access/capture-queue.repository';
 
 export type MutationState = 'idle' | 'loading' | 'success' | 'error';
 export type EvidenceUploadState =
@@ -71,6 +72,7 @@ export class NewSalePageComponent {
   private readonly localOcr = inject(LocalEvidenceOcrService);
   private readonly localOcrState = inject(LocalOcrStateService);
   private readonly fastOcr = inject(FastReceiptOcrService);
+  private readonly captureQueueRepo = inject(CaptureQueueRepository, { optional: true });
 
   readonly isOnline = this.connectivity.isOnline;
   readonly previewUrl = signal<string | null>(null);
@@ -525,6 +527,44 @@ export class NewSalePageComponent {
     const objectUrl = URL.createObjectURL(file);
     this.previewUrl.set(objectUrl);
 
+    // Durably preserve original evidence in the local queue
+    const activeBizId = this.businessContext.activeBusinessId();
+    if (this.captureQueueRepo && activeBizId) {
+      try {
+        await this.captureQueueRepo.save({
+          id: payment.id,
+          businessId: activeBizId,
+          entryContext: {
+            type: 'SALE',
+            saleId: payment.saleId || '',
+            saleNumber: payment.saleNumber,
+            totalAmount: payment.amount,
+            currency: payment.currency,
+            paymentId: payment.id,
+          },
+          source,
+          capturedAt: new Date().toISOString(),
+          imageBlob: file,
+          mimeType: file.type,
+          sizeBytes: file.size,
+          currency: payment.currency,
+          method: payment.method,
+          amount: payment.amount,
+          ocrStatus: 'reading',
+          stage: 'LOCAL_CAPTURED',
+          idempotencyKeys: {
+            paymentKey: payment.id,
+            finalizeKey: this.finalizeIdempotency.getOrCreateKey(),
+          },
+          retryCount: 0,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        });
+      } catch (storageErr) {
+        console.warn('[NewSale] Failed to persist capture to queue:', storageErr);
+      }
+    }
+
     // Parallel Path B: Fast OCR extraction (does not wait for Path A!)
     void this.fastOcr.processReceipt(payment.id, file);
 
@@ -598,6 +638,19 @@ export class NewSalePageComponent {
 
         this.uploadedEvidence.set(evidence);
         this.localOcrState.attachEvidence(payment.id, evidence.id);
+        if (this.captureQueueRepo) {
+          void this.captureQueueRepo.getById(payment.id).then((rec) => {
+            if (rec) {
+              void this.captureQueueRepo?.save({
+                ...rec,
+                evidenceId: evidence.id,
+                stage: 'SYNCED',
+                syncedAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              });
+            }
+          });
+        }
         this.evidenceState.set('uploaded');
         this.message.success('Comprobante recibido exitosamente (UPLOADED)');
       } catch (finErr) {

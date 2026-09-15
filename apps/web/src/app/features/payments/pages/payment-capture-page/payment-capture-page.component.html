@@ -1,0 +1,74 @@
+<div class="capture-page-layout" data-testid="payment-capture-page">
+  <!-- Top Header bar -->
+  <header class="page-top-nav">
+    <button
+      type="button"
+      class="btn-back"
+      (click)="onCancel()"
+      data-testid="btn-capture-back"
+    >
+      <span nz-icon nzType="arrow-left" aria-hidden="true"></span>
+      <span>Volver</span>
+    </button>
+
+    <div class="page-title-center">
+      <h2 class="page-title">Captura de Comprobante</h2>
+      @if (entryContext().type === 'SALE') {
+        <span class="sale-badge">Venta #{{ (entryContext() && 'saleNumber' in entryContext()) ? ($any(entryContext()).saleNumber || $any(entryContext()).saleId) : '' }}</span>
+      } @else {
+        <span class="mode-badge">Cobro Digital</span>
+      }
+    </div>
+
+    <!-- Pending Queue Counter Pill -->
+    <div class="pending-pill-col">
+      @if (pendingCount() > 0) {
+        <div class="pending-sync-counter" title="Comprobantes pendientes de sincronización" data-testid="pending-sync-counter">
+          <span nz-icon nzType="cloud-sync" aria-hidden="true"></span>
+          <span>{{ pendingCount() }}</span>
+        </div>
+      }
+    </div>
+  </header>
+
+  <!-- Offline status indicator banner -->
+  @if (!isOnline()) {
+    <div class="offline-banner" role="status" data-testid="capture-offline-banner">
+      <span nz-icon nzType="wifi" aria-hidden="true"></span>
+      <span>Sin conexión — tus comprobantes se guardan de forma duradera en el dispositivo y se sincronizarán al reconectarte.</span>
+    </div>
+  }
+
+  <!-- Preservation Error Banner -->
+  @if (captureError()) {
+    <div class="storage-error-banner" role="alert" data-testid="storage-error-banner">
+      <span nz-icon nzType="close-circle" class="alert-icon" aria-hidden="true"></span>
+      <div class="alert-body">
+        <strong>Error de preservación:</strong>
+        <p>{{ captureError() }}</p>
+      </div>
+    </div>
+  }
+
+  <!-- Main Content Area: Viewfinder OR Instant Result -->
+  <main class="capture-stage-container">
+    @if (hasActiveSession()) {
+      <!-- Instant Result State -->
+      <app-capture-result-card
+        [session]="activeSession()!"
+        [isOnline]="isOnline()"
+        [isSyncing]="isSyncing()"
+        (captureAnother)="onCaptureAnother()"
+        (finish)="onFinish()"
+        (updateData)="onUpdateData($event)"
+      ></app-capture-result-card>
+    } @else {
+      <!-- Live Viewfinder / Scanner -->
+      <app-capture-viewfinder
+        [defaultMethodHint]="defaultMethodHint()"
+        (imageAcquired)="onImageAcquired($event)"
+        (cancelCapture)="onCancel()"
+      ></app-capture-viewfinder>
+    }
+  </main>
+</div>

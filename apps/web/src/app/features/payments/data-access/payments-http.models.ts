@@ -17,19 +17,31 @@ export interface PaymentAllocationRead {
   readonly currency: string;
 }
 
+export interface QuickCapturePaymentCreateRequest {
+  readonly client_capture_id: string;
+  readonly method: PaymentMethod;
+  readonly amount: string; // Exact decimal string > 0 e.g. "18.50"
+  readonly currency: string; // "PEN"
+  readonly occurred_at: string; // ISO 8601 with timezone offset
+}
+
 export interface PaymentRead {
   readonly id: string;
   readonly business_id: string;
-  readonly shift_id: string;
+  readonly shift_id: string | null;
   readonly created_by_user_id: string;
   readonly method: PaymentMethod;
   readonly amount: string;
   readonly currency: string;
   readonly verification_status: PaymentVerificationStatus;
   readonly duplicate_status?: string;
+  readonly source?: 'QADRA_SALE' | 'QUICK_CAPTURE' | 'EXTERNAL_SYSTEM';
+  readonly client_capture_id?: string | null;
   readonly occurred_at: string;
   readonly created_at: string;
-  readonly allocation: PaymentAllocationRead;
+  readonly allocation: PaymentAllocationRead | null;
+  readonly evidence_status?: string;
+  readonly evidence_count?: number;
 }
 
 export type CashPaymentRead = PaymentRead;

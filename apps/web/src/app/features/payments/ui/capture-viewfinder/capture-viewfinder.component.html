@@ -1,0 +1,137 @@
+<div class="viewfinder-container" data-testid="capture-viewfinder">
+  <!-- Top method selector / filter chips -->
+  <div class="method-bar">
+    <button
+      type="button"
+      class="chip-btn"
+      [class.active]="selectedMethod() === 'AUTO'"
+      (click)="setMethod('AUTO')"
+      data-testid="chip-auto"
+    >
+      Detectar
+    </button>
+    <button
+      type="button"
+      class="chip-btn"
+      [class.active]="selectedMethod() === 'YAPE'"
+      (click)="setMethod('YAPE')"
+      data-testid="chip-yape"
+    >
+      Yape
+    </button>
+    <button
+      type="button"
+      class="chip-btn"
+      [class.active]="selectedMethod() === 'PLIN'"
+      (click)="setMethod('PLIN')"
+      data-testid="chip-plin"
+    >
+      Plin
+    </button>
+    <button
+      type="button"
+      class="chip-btn"
+      [class.active]="selectedMethod() === 'BANK_TRANSFER'"
+      (click)="setMethod('BANK_TRANSFER')"
+      data-testid="chip-transfer"
+    >
+      Transferencia
+    </button>
+  </div>
+
+  <!-- Viewport box with guide frame -->
+  <div class="viewport-box">
+    <!-- Camera video stream -->
+    <video
+      #videoElement
+      class="camera-stream"
+      playsinline
+      muted
+      autoplay
+      [class.hidden]="!isCameraActive()"
+      data-testid="camera-video-feed"
+    ></video>
+
+    <!-- Overlay Framing Guide for Receipt -->
+    <div class="receipt-frame-overlay" [class.frame-active]="isCameraActive()">
+      <div class="corner corner-tl"></div>
+      <div class="corner corner-tr"></div>
+      <div class="corner corner-bl"></div>
+      <div class="corner corner-br"></div>
+      <div class="frame-instruction">
+        <span>Apunta la cámara al comprobante</span>
+      </div>
+    </div>
+
+    <!-- Error or permission fallback message inside viewfinder -->
+    @if (cameraError()) {
+      <div class="camera-fallback-card" role="alert" data-testid="camera-fallback">
+        <span nz-icon nzType="camera" class="fallback-icon" aria-hidden="true"></span>
+        <p class="fallback-msg">{{ cameraError() }}</p>
+        <button
+          type="button"
+          class="btn-fallback-action"
+          (click)="openGallery()"
+          data-testid="btn-fallback-gallery"
+        >
+          <span nz-icon nzType="upload" aria-hidden="true"></span>
+          <span>Subir imagen de comprobante</span>
+        </button>
+      </div>
+    }
+  </div>
+
+  <!-- Hidden native mobile file input -->
+  <input
+    #fileInput
+    type="file"
+    accept="image/jpeg,image/png,image/webp"
+    capture="environment"
+    style="display: none;"
+    (change)="onFileInputSelected($event)"
+    data-testid="viewfinder-file-input"
+  />
+
+  <!-- Bottom controls strip -->
+  <div class="controls-strip">
+    <!-- Gallery fallback button -->
+    <button
+      type="button"
+      class="btn-gallery-action"
+      (click)="openGallery()"
+      title="Subir de galería"
+      data-testid="btn-open-gallery"
+    >
+      <span nz-icon nzType="upload" class="ctrl-icon" aria-hidden="true"></span>
+      <span class="ctrl-label">Galería</span>
+    </button>
+
+    <!-- Shutter capture button -->
+    <button
+      type="button"
+      class="shutter-button"
+      [disabled]="isCapturing() || (!isCameraActive() && !cameraError())"
+      (click)="isCameraActive() ? captureFrame() : openGallery()"
+      data-testid="btn-shutter-capture"
+      aria-label="Capturar comprobante"
+    >
+      <div class="shutter-inner">
+        @if (isCapturing()) {
+          <span nz-icon nzType="sync" [nzSpin]="true" class="shutter-spin" aria-hidden="true"></span>
+        }
+      </div>
+    </button>
+
+    <!-- Cancel button -->
+    <button
+      type="button"
+      class="btn-cancel-action"
+      (click)="cancelCapture.emit()"
+      title="Cancelar"
+      data-testid="btn-viewfinder-cancel"
+    >
+      <span nz-icon nzType="close" class="ctrl-icon" aria-hidden="true"></span>
+      <span class="ctrl-label">Cerrar</span>
+    </button>
+  </div>
+</div>

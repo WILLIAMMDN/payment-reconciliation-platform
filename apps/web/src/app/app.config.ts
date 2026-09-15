@@ -74,6 +74,9 @@ import { SalesRepository } from './features/sales/data-access/sales.repository';
 import { HttpSalesRepository } from './features/sales/data-access/http-sales.repository';
 import { PaymentsRepository } from './features/payments/data-access/payments.repository';
 import { HttpPaymentsRepository } from './features/payments/data-access/http-payments.repository';
+import { CaptureQueueRepository } from './features/payments/data-access/capture-queue.repository';
+import { IndexedDbCaptureQueueRepository } from './features/payments/data-access/indexeddb-capture-queue.repository';
+import { CaptureRemoteAdapter, HttpCaptureRemoteAdapter } from './features/payments/data-access/capture-remote-adapter';
 import { CashRepository } from './features/cash/data-access/cash.repository';
 import { HttpCashRepository } from './features/cash/data-access/http-cash.repository';
 
@@ -161,5 +164,7 @@ export const appConfig: ApplicationConfig = {
     { provide: SalesRepository, useClass: HttpSalesRepository },
     { provide: PaymentsRepository, useClass: HttpPaymentsRepository },
     { provide: CashRepository, useClass: HttpCashRepository },
+    { provide: CaptureQueueRepository, useClass: IndexedDbCaptureQueueRepository },
+    { provide: CaptureRemoteAdapter, useClass: HttpCaptureRemoteAdapter },
   ],
 };

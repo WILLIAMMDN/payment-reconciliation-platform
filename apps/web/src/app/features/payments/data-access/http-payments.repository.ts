@@ -139,7 +139,7 @@ export class HttpPaymentsRepository extends PaymentsRepository {
 
     const payment: Payment = {
       id: paymentRead.id,
-      saleId: paymentRead.allocation.sale_id,
+      saleId: paymentRead.allocation?.sale_id,
       saleNumber,
       amount: paymentRead.amount,
       amountString: paymentRead.amount,

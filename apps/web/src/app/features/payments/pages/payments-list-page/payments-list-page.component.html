@@ -5,14 +5,28 @@
       <h2 class="page-title">Registro de Pagos y Cobranzas</h2>
       <p class="page-subtitle">Transacciones recibidas y clasificadas por medio de cobro</p>
     </div>
-    <div class="stats-bar">
-      <div class="stat-item">
-        <span class="stat-label">Movimientos:</span>
-        <span class="stat-value">{{ totalCount() }}</span>
+    <div class="header-right">
+      <div class="stats-bar">
+        <div class="stat-item">
+          <span class="stat-label">Movimientos:</span>
+          <span class="stat-value">{{ totalCount() }}</span>
+        </div>
+        <div class="stat-item highlight">
+          <span class="stat-label">Total cobrado:</span>
+          <app-money-display [amountString]="totalAmount()" size="md"></app-money-display>
+        </div>
       </div>
-      <div class="stat-item highlight">
-        <span class="stat-label">Total cobrado:</span>
-        <app-money-display [amountString]="totalAmount()" size="md"></app-money-display>
+      <div class="header-actions">
+        @if (pendingCaptureCount() > 0) {
+          <span class="pending-sync-pill" title="Capturas pendientes de sincronización" data-testid="pending-captures-pill">
+            <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+            <span>{{ pendingCaptureCount() }} pendiente(s)</span>
+          </span>
+        }
+        <a routerLink="/payments/capture" class="btn-scan-action" data-testid="btn-scan-payment">
+          <span nz-icon nzType="camera" aria-hidden="true"></span>
+          <span>Escanear Yape / Plin</span>
+        </a>
       </div>
     </div>
   </div>
@@ -116,11 +130,11 @@
             </td>
             <td>
               @if (payment.saleId) {
-                <a [routerLink]="['/sales', payment.saleId]" class="sale-link">
+                <a [routerLink]="['/sales', payment.saleId]" class="sale-link" data-testid="link-payment-sale">
                   {{ payment.saleNumber ? '#' + payment.saleNumber : 'Ver venta' }}
                 </a>
               } @else {
-                <span class="text-subtle">—</span>
+                <span class="badge-quick-capture" data-testid="badge-quick-capture">Cobro rápido</span>
               }
             </td>
             <td>
@@ -195,7 +209,11 @@
           </div>
         </div>
         <div class="card-row card-footer-row">
-          <span class="label-sub">Venta: {{ payment.saleNumber ? '#' + payment.saleNumber : (payment.saleId ? 'Ver venta' : '—') }}</span>
+          @if (payment.saleId) {
+            <span class="label-sub">Venta: {{ payment.saleNumber ? '#' + payment.saleNumber : 'Ver venta' }}</span>
+          } @else {
+            <span class="badge-quick-capture-sm">Cobro rápido (sin venta)</span>
+          }
           @if (payment.reference) {
             <span class="label-ref">{{ payment.reference }}</span>
           }

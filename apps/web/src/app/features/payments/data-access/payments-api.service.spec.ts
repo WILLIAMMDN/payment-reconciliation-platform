@@ -74,7 +74,8 @@ describe('PaymentsApiService', () => {
     service.recordCashPayment(payload, idempotencyKey).subscribe((res) => {
       expect(res.id).toBe('pay-uuid-777');
       expect(res.verification_status).toBe('RECORDED');
-      expect(res.allocation.allocated_amount).toBe('150.50');
+      expect(res.allocation).not.toBeNull();
+      expect(res.allocation?.allocated_amount).toBe('150.50');
     });
 
     const req = httpMock.expectOne('/api/v1/payments');

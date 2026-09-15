@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { signal } from '@angular/core';
 import { provideNzIcons } from 'ng-zorro-antd/icon';
 import {
   InfoCircleOutline,
@@ -18,12 +19,14 @@ import {
   WifiOutline,
   ArrowRightOutline,
   EyeOutline,
+  CameraOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { PaymentsListPageComponent } from './payments-list-page.component';
 import { PaymentsRepository } from '../../data-access/payments.repository';
 import { InMemoryPaymentsRepository } from '../../data-access/in-memory-payments.repository';
 import { Payment } from '../../domain/payment.model';
+import { CaptureOrchestratorService } from '../../data-access/capture-orchestrator.service';
 
 describe('PaymentsListPageComponent', () => {
   let component: PaymentsListPageComponent;
@@ -52,8 +55,10 @@ describe('PaymentsListPageComponent', () => {
           WifiOutline,
           ArrowRightOutline,
           EyeOutline,
+          CameraOutline,
         ]),
         { provide: PaymentsRepository, useClass: InMemoryPaymentsRepository },
+        { provide: CaptureOrchestratorService, useValue: { pendingCount: signal(0) } },
       ],
     }).compileComponents();
 
