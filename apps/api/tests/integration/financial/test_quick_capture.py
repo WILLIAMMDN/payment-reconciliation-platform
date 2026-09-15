@@ -328,9 +328,7 @@ async def test_quick_capture_reuses_secure_evidence_and_duplicate_pipeline(
             )
             assert finalized.status_code == 201
 
-        first_detail = await client.get(
-            f"/api/v1/payments/{payment_ids[0]}", headers=_headers(env)
-        )
+        first_detail = await client.get(f"/api/v1/payments/{payment_ids[0]}", headers=_headers(env))
         candidates = await client.get(
             f"/api/v1/payments/{payment_ids[0]}/duplicate-candidates",
             headers=_headers(env),

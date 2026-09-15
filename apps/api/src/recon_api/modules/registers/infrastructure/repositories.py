@@ -96,10 +96,12 @@ class SqlAlchemyRegisterRepository(RegisterRepository):
 
     async def has_open_shift(self, business_id: UUID, register_id: UUID) -> bool:
         result = await self._session.scalar(
-            select(ShiftRecord.id).where(
+            select(ShiftRecord.id)
+            .where(
                 ShiftRecord.business_id == business_id,
                 ShiftRecord.register_id == register_id,
                 ShiftRecord.status == ShiftStatus.OPEN.value,
-            ).limit(1)
+            )
+            .limit(1)
         )
         return result is not None

@@ -76,8 +76,7 @@ class DigitalPaymentSummaryQueries:
             )
         ).all()
         method_values = {
-            PaymentMethod(method): (int(count), amount)
-            for method, count, amount in method_rows
+            PaymentMethod(method): (int(count), amount) for method, count, amount in method_rows
         }
         by_method = [
             _method_summary(method, *method_values.get(method, (0, _ZERO)))

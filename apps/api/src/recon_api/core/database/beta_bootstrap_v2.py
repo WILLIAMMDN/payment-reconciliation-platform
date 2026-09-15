@@ -36,6 +36,7 @@ async def bootstrap() -> None:
                 text("select version_num from public.alembic_version")
             )
             if version == "0004_shift_currency_snapshot":
+
                 def inspect_state(sync_connection: Connection) -> tuple[set[str], set[str]]:
                     inspector = inspect(sync_connection)
                     names = set(inspector.get_table_names(schema="public"))

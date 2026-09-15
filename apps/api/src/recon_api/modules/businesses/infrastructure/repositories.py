@@ -97,14 +97,10 @@ class SqlAlchemyBusinessAdministrationRepository:
 
     async def get_for_update(self, *, business_id: UUID) -> Business | None:
         record = await self._session.scalar(
-            select(BusinessRecord)
-            .where(BusinessRecord.id == business_id)
-            .with_for_update()
+            select(BusinessRecord).where(BusinessRecord.id == business_id).with_for_update()
         )
         return (
-            SqlAlchemyBusinessContextRepository._to_business(record)
-            if record is not None
-            else None
+            SqlAlchemyBusinessContextRepository._to_business(record) if record is not None else None
         )
 
     async def update(self, business: Business) -> Business:
