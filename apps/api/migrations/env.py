@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from recon_api.core.config.settings import get_settings
 from recon_api.core.database.base import Base
 from recon_api.modules.branches.infrastructure.models import BranchRecord
+from recon_api.modules.business_branding.infrastructure.models import BusinessBrandingRecord
 from recon_api.modules.businesses.infrastructure.models import (
     BusinessInvitationRecord,
     BusinessRecord,
@@ -45,6 +46,7 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 _MAPPED_MODELS = (
     BusinessRecord,
+    BusinessBrandingRecord,
     MembershipRecord,
     BusinessInvitationRecord,
     UserRecord,

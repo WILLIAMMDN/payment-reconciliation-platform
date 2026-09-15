@@ -50,6 +50,7 @@ class Settings(BaseSettings):
     s3_endpoint_url: str = Field(default="http://localhost:9000")
     s3_region: str = Field(default="us-east-1")
     s3_bucket: str = Field(default="payment-evidence")
+    s3_branding_bucket: str = Field(default="business-branding")
     s3_access_key: str = Field(default="minio_admin")
     s3_secret_key: str = Field(default="minio_dev_password_change_me")
     s3_presign_ttl_seconds: int = Field(default=900, ge=1)

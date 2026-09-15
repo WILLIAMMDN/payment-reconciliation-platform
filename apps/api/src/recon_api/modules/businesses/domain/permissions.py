@@ -1,4 +1,4 @@
-"""Canonical permissions and role-based authorization policy."""
+﻿"""Canonical permissions and role-based authorization policy."""
 
 from enum import StrEnum
 from typing import Final
@@ -20,6 +20,7 @@ class Permission(StrEnum):
     VIEW_PAYMENT = "view_payment"
     MANAGE_MEMBERS = "manage_members"
     MANAGE_BUSINESS = "manage_business"
+    MANAGE_BUSINESS_SETTINGS = "manage_business_settings"
     MANAGE_BRANCH = "manage_branch"
     MANAGE_REGISTER = "manage_register"
 
@@ -59,6 +60,7 @@ ROLE_PERMISSIONS: Final[dict[BusinessRole, frozenset[Permission]]] = {
             Permission.VIEW_PAYMENT,
             Permission.MANAGE_MEMBERS,
             Permission.MANAGE_BUSINESS,
+            Permission.MANAGE_BUSINESS_SETTINGS,
             Permission.MANAGE_BRANCH,
             Permission.MANAGE_REGISTER,
             Permission.CREATE_SALE,
@@ -83,6 +85,7 @@ ROLE_PERMISSIONS: Final[dict[BusinessRole, frozenset[Permission]]] = {
             Permission.VIEW_SHIFT,
             Permission.VIEW_SALE,
             Permission.VIEW_PAYMENT,
+            Permission.MANAGE_BUSINESS_SETTINGS,
             Permission.MANAGE_BRANCH,
             Permission.MANAGE_REGISTER,
             Permission.CREATE_SALE,
@@ -141,3 +144,4 @@ class AuthorizationPolicy:
 def has_permission(role: BusinessRole, permission: Permission) -> bool:
     """Convenience function to check whether a role has a permission."""
     return AuthorizationPolicy.has_permission(role, permission)
+

@@ -1,4 +1,4 @@
-"""Unit tests for RBAC permissions and authorization policy."""
+﻿"""Unit tests for RBAC permissions and authorization policy."""
 
 from http import HTTPStatus
 
@@ -59,12 +59,22 @@ def test_worker_allowed_permissions(permission: Permission) -> None:
         Permission.VIEW_FINANCIAL_AUDIT,
         Permission.MANAGE_MEMBERS,
         Permission.MANAGE_BUSINESS,
+        Permission.MANAGE_BUSINESS_SETTINGS,
         Permission.MANAGE_BRANCH,
         Permission.MANAGE_REGISTER,
     ],
 )
 def test_worker_denied_permissions(permission: Permission) -> None:
     assert has_permission(BusinessRole.WORKER, permission) is False
+
+
+@pytest.mark.parametrize("role", [BusinessRole.OWNER, BusinessRole.ADMIN])
+def test_owner_and_admin_can_manage_business_settings(role: BusinessRole) -> None:
+    assert has_permission(role, Permission.MANAGE_BUSINESS_SETTINGS) is True
+
+
+def test_worker_cannot_manage_business_settings() -> None:
+    assert has_permission(BusinessRole.WORKER, Permission.MANAGE_BUSINESS_SETTINGS) is False
 
 
 def test_permission_denied_error_structure() -> None:
@@ -77,3 +87,4 @@ def test_permission_denied_error_structure() -> None:
     assert err.public_detail == "Operation not permitted for the active role."
     assert "WORKER" in str(err)
     assert "create_branch" in str(err)
+
