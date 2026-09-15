@@ -23,6 +23,8 @@ import {
   PlusCircleOutline,
   ShopOutline,
   TeamOutline,
+  AppstoreOutline,
+  SettingOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { ShellComponent } from './shell.component';
@@ -142,6 +144,8 @@ describe('ShellComponent', () => {
           PlusCircleOutline,
           ShopOutline,
           TeamOutline,
+          AppstoreOutline,
+          SettingOutline,
         ]),
         { provide: BusinessContextService, useValue: mockBusinessService },
       ],
@@ -391,6 +395,27 @@ describe('ShellComponent', () => {
         (a) => a.textContent?.includes('Equipo')
       );
       expect(teamDesktopLink).toBeTruthy();
+    });
+
+    it('should include Sucursales and Cajas when user holds view_branch and view_register capabilities', () => {
+      mockPermissions.set([...defaultOwnerBusiness.permissions, 'view_branch', 'view_register']);
+      fixture.detectChanges();
+
+      expect(component.canViewBranches()).toBe(true);
+      expect(component.canViewRegisters()).toBe(true);
+
+      const navItems = component.desktopNavItems();
+      expect(navItems.some((item) => item.path === '/branches' && item.label === 'Sucursales')).toBe(true);
+      expect(navItems.some((item) => item.path === '/registers' && item.label === 'Cajas')).toBe(true);
+    });
+
+    it('should include Configuración when user holds manage_business capability', () => {
+      mockPermissions.set([...defaultOwnerBusiness.permissions, 'manage_business']);
+      fixture.detectChanges();
+
+      expect(component.canManageBusiness()).toBe(true);
+      const navItems = component.desktopNavItems();
+      expect(navItems.some((item) => item.path === '/settings' && item.label === 'Configuración')).toBe(true);
     });
   });
 });

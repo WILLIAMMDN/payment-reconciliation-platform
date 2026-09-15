@@ -13,6 +13,11 @@ export interface BranchCreate {
   readonly address_text?: string | null;
 }
 
+export interface BranchUpdate {
+  readonly name?: string;
+  readonly address_text?: string | null;
+}
+
 export interface RegisterRead {
   readonly id: string;
   readonly business_id: string;
@@ -28,4 +33,9 @@ export interface RegisterCreate {
   readonly branch_id: string;
   readonly name: string;
   readonly code: string;
+}
+
+export interface RegisterUpdate {
+  readonly name?: string;
+  readonly code?: string;
 }

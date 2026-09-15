@@ -18,6 +18,7 @@ import { APP_CONFIG } from '../config/app-config.token';
 import {
   BusinessCreateDto,
   BusinessCreateResponse,
+  BusinessUpdateDto,
   CurrentBusiness,
   CurrentBusinessResponse,
   Permission,
@@ -28,6 +29,7 @@ import { ConnectivityService } from '../connectivity/connectivity.service';
 import { InMemorySessionStore } from '../session/in-memory-session.store';
 import { ShiftContextService } from '../shifts/shift-context.service';
 import { ReconciliationStore } from '../../features/cash/data-access/reconciliation.store';
+import { OperationalFeedService } from '../operations/operational-feed.service';
 import { getApiErrorMessage } from '../errors/api-error-mapper';
 
 @Injectable({
@@ -41,6 +43,7 @@ export class BusinessContextService {
   private readonly sessionStore = inject(InMemorySessionStore);
   private readonly shiftContext = inject(ShiftContextService);
   private readonly reconciliationStore = inject(ReconciliationStore);
+  private readonly operationalFeed = inject(OperationalFeedService);
 
   private inFlightBootstrap$: Observable<CurrentBusiness | null> | null = null;
   private readonly businessSelectionInvalidated$ = new Subject<void>();
@@ -187,6 +190,7 @@ export class BusinessContextService {
     this.sessionStore.clearTenantData();
     this.shiftContext.reset();
     this.reconciliationStore.reset();
+    this.operationalFeed.invalidate();
 
     this.state.setActiveBusinessId(businessId);
 
@@ -270,6 +274,53 @@ export class BusinessContextService {
       }),
       catchError((err: unknown) => {
         const msg = getApiErrorMessage(err, 'Error al registrar el negocio');
+        this.state.setErrorMessage(msg);
+        return throwError(() => err);
+      })
+    );
+  }
+
+  /**
+   * Update active business settings via PATCH /businesses/current.
+   */
+  updateCurrentBusiness(dto: BusinessUpdateDto): Observable<CurrentBusiness> {
+    if (!this.connectivity.isOnline()) {
+      const offlineMsg = 'Sin conexión. Actualizar el negocio requiere conectividad.';
+      this.state.setErrorMessage(offlineMsg);
+      return throwError(() => new Error(offlineMsg));
+    }
+
+    const url = `${this.config.apiBaseUrl}/businesses/current`;
+    return this.http.patch<CurrentBusinessResponse>(url, dto).pipe(
+      map((res) => ({
+        id: res.id,
+        name: res.name,
+        currency: res.currency,
+        timezone: res.timezone,
+        operating_mode: res.operating_mode,
+        role: res.role,
+        permissions: res.permissions,
+        created_at: res.created_at,
+        updated_at: res.updated_at,
+        createdAt: res.created_at,
+        updatedAt: res.updated_at,
+      })),
+      tap((updated) => {
+        this.state.setActiveBusiness(updated);
+        const updatedList = this.state.availableBusinesses().map((b) =>
+          b.id === updated.id
+            ? {
+                ...b,
+                name: updated.name,
+                timezone: updated.timezone,
+                operating_mode: updated.operating_mode,
+              }
+            : b
+        );
+        this.state.setAvailableBusinesses(updatedList);
+      }),
+      catchError((err: unknown) => {
+        const msg = getApiErrorMessage(err, 'Error al actualizar el negocio');
         this.state.setErrorMessage(msg);
         return throwError(() => err);
       })

@@ -81,6 +81,13 @@ export class ActiveBusinessState {
     }
   }
 
+  clear(): void {
+    this.setActiveBusiness(null);
+    this.setAvailableBusinesses([]);
+    this.setBootstrapStatus('loading');
+    this.setErrorMessage(null);
+  }
+
   setActiveBusinessId(id: string | null): void {
     this.activeBusinessId.set(id);
     this.saveStoredBusinessId(id);

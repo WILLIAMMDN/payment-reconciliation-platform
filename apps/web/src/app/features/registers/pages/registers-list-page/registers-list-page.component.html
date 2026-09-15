@@ -1,0 +1,387 @@
+<div class="registers-page-container" data-testid="registers-page">
+  <!-- Page Header -->
+  <header class="page-header">
+    <div class="header-titles">
+      <h1 class="page-title">Cajas Registradoras</h1>
+      <p class="page-subtitle">
+        Administra los terminales de cobro y apertura de turnos de {{ activeBusiness()?.name || 'tu negocio' }}.
+      </p>
+    </div>
+
+    @if (canCreateRegister()) {
+      <div class="header-actions">
+        <button
+          type="button"
+          class="btn-primary"
+          (click)="openCreateModal()"
+          data-testid="btn-create-register"
+        >
+          <span nz-icon nzType="plus" aria-hidden="true"></span>
+          <span>Nueva caja</span>
+        </button>
+      </div>
+    }
+  </header>
+
+  <!-- Error Banner -->
+  @if (errorMessage()) {
+    <div class="alert-banner alert-error" role="alert" data-testid="registers-error-banner">
+      <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
+      <span class="alert-text">{{ errorMessage() }}</span>
+      <button type="button" class="btn-text-retry" (click)="loadData()">Reintentar</button>
+    </div>
+  }
+
+  <!-- Branch Filter Bar -->
+  @if (branches().length > 1) {
+    <div class="filter-bar" data-testid="registers-filter-bar">
+      <span class="filter-label">Filtrar por sucursal:</span>
+      <div class="filter-chips">
+        <button
+          type="button"
+          class="filter-chip"
+          [class.active-chip]="selectedBranchFilter() === null"
+          (click)="setBranchFilter(null)"
+          data-testid="filter-all-branches"
+        >
+          Todas ({{ totalRegistersCount() }})
+        </button>
+        @for (branch of branches(); track branch.id) {
+          <button
+            type="button"
+            class="filter-chip"
+            [class.active-chip]="selectedBranchFilter() === branch.id"
+            (click)="setBranchFilter(branch.id)"
+            [attr.data-testid]="'filter-branch-' + branch.id"
+          >
+            {{ branch.name }}
+          </button>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- Main Content Area -->
+  <main class="page-content">
+    <!-- Loading State -->
+    @if (isLoading()) {
+      <div class="state-container state-loading" role="status" aria-live="polite" data-testid="registers-loading">
+        <span nz-icon nzType="sync" [nzSpin]="true" class="state-icon" aria-hidden="true"></span>
+        <p class="state-text">Cargando cajas registradoras…</p>
+      </div>
+    }
+
+    <!-- Empty State -->
+    @else if (filteredRegisters().length === 0) {
+      <div class="state-container state-empty" data-testid="registers-empty">
+        <span nz-icon nzType="appstore" class="state-icon" aria-hidden="true"></span>
+        <h2 class="empty-title">
+          {{ selectedBranchFilter() ? 'No hay cajas en esta sucursal' : 'No hay cajas registradoras' }}
+        </h2>
+        <p class="empty-desc">
+          {{ selectedBranchFilter() ? 'Cambia el filtro o crea una caja para esta sede.' : 'Crea una caja registradora asociada a una sucursal activa para empezar a operar.' }}
+        </p>
+        @if (canCreateRegister()) {
+          <button type="button" class="btn-primary" (click)="openCreateModal()" data-testid="btn-empty-create-register">
+            <span nz-icon nzType="plus" aria-hidden="true"></span>
+            <span>Crear primera caja</span>
+          </button>
+        }
+      </div>
+    }
+
+    <!-- Table Ready State -->
+    @else {
+      <div class="table-card" data-testid="registers-table-card">
+        <div class="table-responsive">
+          <table class="data-table" data-testid="registers-table">
+            <thead>
+              <tr>
+                <th scope="col">Código</th>
+                <th scope="col">Nombre</th>
+                <th scope="col">Sucursal</th>
+                <th scope="col">Estado</th>
+                <th scope="col" class="text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (register of filteredRegisters(); track register.id) {
+                <tr [attr.data-testid]="'register-row-' + register.id">
+                  <td class="col-code">
+                    <span class="code-badge">{{ register.code }}</span>
+                  </td>
+                  <td class="col-name">
+                    <span class="register-name">{{ register.name }}</span>
+                  </td>
+                  <td class="col-branch">
+                    <div class="branch-meta-cell">
+                      <span nz-icon nzType="shop" aria-hidden="true"></span>
+                      <span>{{ getBranchName(register.branch_id) }}</span>
+                    </div>
+                  </td>
+                  <td class="col-status">
+                    @if (register.status === 'ACTIVE') {
+                      <span class="status-badge badge-active" data-testid="badge-active">
+                        <span class="badge-dot" aria-hidden="true"></span>
+                        Activa
+                      </span>
+                    } @else {
+                      <span class="status-badge badge-inactive" data-testid="badge-inactive">
+                        <span class="badge-dot" aria-hidden="true"></span>
+                        Inactiva
+                      </span>
+                    }
+                  </td>
+                  <td class="col-actions text-right">
+                    @if (canManageRegister()) {
+                      <div class="action-buttons">
+                        <button
+                          type="button"
+                          class="btn-action-edit"
+                          (click)="openEditModal(register)"
+                          [attr.data-testid]="'btn-edit-register-' + register.id"
+                          title="Editar caja"
+                        >
+                          <span nz-icon nzType="edit" aria-hidden="true"></span>
+                          <span>Editar</span>
+                        </button>
+                        @if (register.status === 'ACTIVE') {
+                          <button
+                            type="button"
+                            class="btn-action-deactivate"
+                            (click)="openStatusModal(register, 'INACTIVE')"
+                            [attr.data-testid]="'btn-deactivate-register-' + register.id"
+                            title="Desactivar caja"
+                          >
+                            <span nz-icon nzType="stop" aria-hidden="true"></span>
+                            <span>Desactivar</span>
+                          </button>
+                        } @else {
+                          <button
+                            type="button"
+                            class="btn-action-activate"
+                            (click)="openStatusModal(register, 'ACTIVE')"
+                            [attr.data-testid]="'btn-activate-register-' + register.id"
+                            title="Activar caja"
+                          >
+                            <span nz-icon nzType="check-circle" aria-hidden="true"></span>
+                            <span>Activar</span>
+                          </button>
+                        }
+                      </div>
+                    } @else {
+                      <span class="text-muted text-sm">Solo lectura</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+  </main>
+
+  <!-- Create / Edit Modal -->
+  @if (isModalOpen()) {
+    <div class="modal-backdrop">
+      <div
+        class="modal-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="register-modal-title"
+        data-testid="register-modal"
+      >
+        <header class="modal-header">
+          <h2 id="register-modal-title" class="modal-title">
+            {{ editingRegister() ? 'Editar caja registradora' : 'Nueva caja registradora' }}
+          </h2>
+          <button
+            type="button"
+            class="btn-close-modal"
+            (click)="closeModal()"
+            [disabled]="isSubmitting()"
+            aria-label="Cerrar modal"
+          >
+            <span nz-icon nzType="close" aria-hidden="true"></span>
+          </button>
+        </header>
+
+        <form (ngSubmit)="submitModal()" class="modal-form">
+          @if (formError()) {
+            <div class="form-alert form-alert-error" role="alert" data-testid="register-form-error">
+              <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
+              <span>{{ formError() }}</span>
+            </div>
+          }
+
+          @if (!editingRegister()) {
+            <div class="form-field">
+              <label for="register-branch" class="field-label">Sucursal asignada <span class="required-mark">*</span></label>
+              @if (activeBranches().length === 0) {
+                <p class="field-warning-msg">
+                  No hay sucursales activas disponibles. Primero activa o crea una sucursal para poder registrar cajas.
+                </p>
+              } @else {
+                <select
+                  id="register-branch"
+                  class="field-select"
+                  [ngModel]="formBranchId()"
+                  (ngModelChange)="formBranchId.set($event)"
+                  name="registerBranch"
+                  [disabled]="isSubmitting()"
+                  required
+                  data-testid="select-register-branch"
+                >
+                  @for (branch of activeBranches(); track branch.id) {
+                    <option [value]="branch.id">{{ branch.name }}</option>
+                  }
+                </select>
+              }
+            </div>
+          } @else {
+            <div class="form-field">
+              <span class="field-label">Sucursal asignada</span>
+              <input
+                type="text"
+                class="field-input field-input-disabled"
+                [value]="getBranchName(editingRegister()!.branch_id)"
+                disabled
+                readonly
+              />
+              <span class="field-hint">La sucursal no puede transferirse para preservar la trazabilidad contable.</span>
+            </div>
+          }
+
+          <div class="form-field">
+            <label for="register-code" class="field-label">Código de caja <span class="required-mark">*</span></label>
+            <input
+              id="register-code"
+              type="text"
+              class="field-input text-uppercase"
+              [ngModel]="formCode()"
+              (ngModelChange)="formCode.set($event)"
+              name="registerCode"
+              placeholder="Ej: CAJA-01, CAJA-BAR"
+              [disabled]="isSubmitting()"
+              required
+              data-testid="input-register-code"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="register-name" class="field-label">Nombre descriptivo <span class="required-mark">*</span></label>
+            <input
+              id="register-name"
+              type="text"
+              class="field-input"
+              [ngModel]="formName()"
+              (ngModelChange)="formName.set($event)"
+              name="registerName"
+              placeholder="Ej: Caja Principal Salón, Caja Barra"
+              [disabled]="isSubmitting()"
+              required
+              data-testid="input-register-name"
+            />
+          </div>
+
+          <footer class="modal-footer">
+            <button
+              type="button"
+              class="btn-secondary"
+              (click)="closeModal()"
+              [disabled]="isSubmitting()"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              class="btn-primary"
+              [disabled]="isSubmitting() || !formName().trim() || !formCode().trim() || (!editingRegister() && !formBranchId())"
+              data-testid="btn-submit-register"
+            >
+              @if (isSubmitting()) {
+                <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+                <span>Guardando…</span>
+              } @else {
+                <span>{{ editingRegister() ? 'Guardar cambios' : 'Crear caja' }}</span>
+              }
+            </button>
+          </footer>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- Status Change Confirmation Modal -->
+  @if (statusChangeRegister() && statusChangeTarget()) {
+    <div class="modal-backdrop">
+      <div
+        class="modal-dialog modal-dialog-confirm"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="status-modal-title"
+        data-testid="register-status-modal"
+      >
+        <header class="modal-header">
+          <h2 id="status-modal-title" class="modal-title">
+            {{ statusChangeTarget() === 'ACTIVE' ? 'Activar caja registradora' : 'Desactivar caja registradora' }}
+          </h2>
+          <button
+            type="button"
+            class="btn-close-modal"
+            (click)="closeStatusModal()"
+            [disabled]="isChangingStatus()"
+            aria-label="Cerrar modal"
+          >
+            <span nz-icon nzType="close" aria-hidden="true"></span>
+          </button>
+        </header>
+
+        <div class="modal-body">
+          @if (statusChangeError()) {
+            <div class="form-alert form-alert-error" role="alert" data-testid="register-status-error">
+              <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
+              <span>{{ statusChangeError() }}</span>
+            </div>
+          }
+
+          <p class="confirm-message">
+            @if (statusChangeTarget() === 'ACTIVE') {
+              ¿Estás seguro de reactivar la caja <strong>{{ statusChangeRegister()?.name }} ({{ statusChangeRegister()?.code }})</strong>? Podrá ser seleccionada para abrir nuevos turnos operativos.
+            } @else {
+              ¿Estás seguro de desactivar la caja <strong>{{ statusChangeRegister()?.name }} ({{ statusChangeRegister()?.code }})</strong>?
+              <br><br>
+              <span class="warning-text">Nota: La caja no puede ser desactivada si actualmente cuenta con un turno abierto. Primero debe cerrarse la caja.</span>
+            }
+          </p>
+        </div>
+
+        <footer class="modal-footer">
+          <button
+            type="button"
+            class="btn-secondary"
+            (click)="closeStatusModal()"
+            [disabled]="isChangingStatus()"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            [class]="statusChangeTarget() === 'ACTIVE' ? 'btn-primary' : 'btn-danger'"
+            (click)="confirmStatusChange()"
+            [disabled]="isChangingStatus()"
+            data-testid="btn-confirm-status-register"
+          >
+            @if (isChangingStatus()) {
+              <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+              <span>Procesando…</span>
+            } @else {
+              <span>{{ statusChangeTarget() === 'ACTIVE' ? 'Activar' : 'Desactivar' }}</span>
+            }
+          </button>
+        </footer>
+      </div>
+    </div>
+  }
+</div>

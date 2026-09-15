@@ -5,6 +5,7 @@ import { Observable, catchError, finalize, from, map, of, shareReplay, throwErro
 
 import { SUPABASE_CLIENT } from './supabase-client.token';
 import { AuthState } from './auth-state.service';
+import { ActiveBusinessState } from '../business/active-business-state.service';
 import {
   AuthStatus,
   AuthUser,
@@ -26,6 +27,7 @@ import { getAuthErrorMessage } from './auth-error-mapper';
 export class AuthSessionService {
   private readonly client = inject(SUPABASE_CLIENT);
   private readonly state = inject(AuthState);
+  private readonly businessState = inject(ActiveBusinessState);
   private readonly router = inject(Router);
 
   readonly status = this.state.status;
@@ -266,6 +268,7 @@ export class AuthSessionService {
       this.state.setAccessToken(null);
       this.state.setUser(null);
       this.state.setStatus('unauthenticated');
+      this.businessState.clear();
       return;
     }
 

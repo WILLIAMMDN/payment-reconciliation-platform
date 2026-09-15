@@ -1,4 +1,4 @@
-﻿import { Routes } from '@angular/router';
+import { Routes } from '@angular/router';
 import { ShellComponent } from './layout/shell/shell.component';
 import { permissionGuard } from './core/guards/permission.guard';
 import { authGuard } from './core/guards/auth.guard';
@@ -74,6 +74,26 @@ export const routes: Routes = [
         canActivate: [permissionGuard('manage_members')],
         loadChildren: () =>
           import('./features/team/team.routes').then((m) => m.TEAM_ROUTES),
+      },
+      {
+        path: 'branches',
+        canActivate: [permissionGuard('view_branch')],
+        loadChildren: () =>
+          import('./features/branches/branches.routes').then((m) => m.BRANCHES_ROUTES),
+      },
+      {
+        path: 'registers',
+        canActivate: [permissionGuard('view_register')],
+        loadChildren: () =>
+          import('./features/registers/registers.routes').then((m) => m.REGISTERS_ROUTES),
+      },
+      {
+        path: 'settings',
+        canActivate: [permissionGuard('manage_business')],
+        loadChildren: () =>
+          import('./features/business-settings/business-settings.routes').then(
+            (m) => m.BUSINESS_SETTINGS_ROUTES
+          ),
       },
     ],
   },

@@ -12,6 +12,7 @@ import {
 import { InMemorySessionStore } from '../session/in-memory-session.store';
 import { ShiftContextService } from '../shifts/shift-context.service';
 import { ConnectivityService } from '../connectivity/connectivity.service';
+import { OperationalFeedService } from '../operations/operational-feed.service';
 
 describe('BusinessContextService', () => {
   let service: BusinessContextService;
@@ -19,6 +20,7 @@ describe('BusinessContextService', () => {
   let sessionStore: InMemorySessionStore;
   let shiftContext: ShiftContextService;
   let connectivity: ConnectivityService;
+  let operationalFeed: { invalidate: ReturnType<typeof vi.fn> };
 
   const mockConfig: AppConfig = {
     appName: 'Test App',
@@ -97,6 +99,9 @@ describe('BusinessContextService', () => {
     const mockStore = {
       clearTenantData: vi.fn(),
     };
+    const mockFeed = {
+      invalidate: vi.fn(),
+    };
 
     TestBed.configureTestingModule({
       providers: [
@@ -105,6 +110,7 @@ describe('BusinessContextService', () => {
         BusinessContextService,
         { provide: InMemorySessionStore, useValue: mockStore },
         { provide: ShiftContextService, useValue: mockShift },
+        { provide: OperationalFeedService, useValue: mockFeed },
         ConnectivityService,
         { provide: APP_CONFIG, useValue: mockConfig },
       ],
@@ -114,6 +120,7 @@ describe('BusinessContextService', () => {
     httpMock = TestBed.inject(HttpTestingController);
     sessionStore = TestBed.inject(InMemorySessionStore);
     shiftContext = TestBed.inject(ShiftContextService);
+    operationalFeed = mockFeed;
     connectivity = TestBed.inject(ConnectivityService);
   });
 
@@ -662,6 +669,42 @@ describe('BusinessContextService', () => {
       expect(service.hasPermission('view_financial_audit')).toBe(true);
       expect(service.hasPermission('reverse_cash_movement')).toBe(true);
       expect(service.hasPermission('create_branch')).toBe(true);
+    });
+
+    it('should invalidate operational feed when selectBusiness is executed', () => {
+      service.selectBusiness('biz-1').subscribe();
+      const req = httpMock.expectOne('/api/v1/businesses/current');
+      req.flush(sampleOwnerResponse);
+
+      expect(operationalFeed.invalidate).toHaveBeenCalled();
+      expect(sessionStore.clearTenantData).toHaveBeenCalled();
+      expect(shiftContext.reset).toHaveBeenCalled();
+    });
+
+    it('updateCurrentBusiness should send PATCH /businesses/current and update activeBusiness and availableBusinesses', () => {
+      const updatePayload = {
+        name: 'Bodega San José Renovada',
+        timezone: 'America/Lima',
+        operating_mode: 'TEAM' as const,
+      };
+
+      service.updateCurrentBusiness(updatePayload).subscribe((res) => {
+        expect(res.name).toBe('Bodega San José Renovada');
+        expect(res.operating_mode).toBe('TEAM');
+      });
+
+      const req = httpMock.expectOne('/api/v1/businesses/current');
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual(updatePayload);
+
+      req.flush({
+        ...sampleOwnerResponse,
+        name: 'Bodega San José Renovada',
+        operating_mode: 'TEAM',
+      });
+
+      expect(service.activeBusiness()?.name).toBe('Bodega San José Renovada');
+      expect(service.activeBusiness()?.operating_mode).toBe('TEAM');
     });
   });
 });

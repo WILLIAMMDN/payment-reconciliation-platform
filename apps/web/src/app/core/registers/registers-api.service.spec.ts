@@ -166,4 +166,87 @@ describe('RegistersApiService (Provisioning and WORKER safety)', () => {
       postRegReq.flush(createdRegister);
     });
   });
+
+  describe('Lifecycle and update HTTP endpoints', () => {
+    const mockBranch: BranchRead = {
+      id: 'branch-100',
+      business_id: 'biz-1',
+      name: 'Sucursal Miraflores',
+      address_text: 'Av. Larco 100',
+      status: 'ACTIVE',
+      created_at: '2026-09-01T00:00:00Z',
+      updated_at: '2026-09-01T00:00:00Z',
+    };
+
+    const mockRegister: RegisterRead = {
+      id: 'reg-200',
+      business_id: 'biz-1',
+      branch_id: 'branch-100',
+      name: 'Caja 01',
+      code: 'CAJA-01',
+      status: 'ACTIVE',
+      created_at: '2026-09-01T00:00:00Z',
+      updated_at: '2026-09-01T00:00:00Z',
+    };
+
+    it('getBranch calls GET /branches/{id}', () => {
+      service.getBranch('branch-100').subscribe((b) => expect(b).toEqual(mockBranch));
+      const req = httpMock.expectOne('/api/v1/branches/branch-100');
+      expect(req.request.method).toBe('GET');
+      req.flush(mockBranch);
+    });
+
+    it('updateBranch calls PATCH /branches/{id}', () => {
+      const payload = { name: 'Sucursal Renombrada', address_text: 'Calle Nueva 123' };
+      service.updateBranch('branch-100', payload).subscribe((b) => expect(b.name).toBe('Sucursal Renombrada'));
+      const req = httpMock.expectOne('/api/v1/branches/branch-100');
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual(payload);
+      req.flush({ ...mockBranch, ...payload });
+    });
+
+    it('activateBranch calls POST /branches/{id}/activate', () => {
+      service.activateBranch('branch-100').subscribe((b) => expect(b.status).toBe('ACTIVE'));
+      const req = httpMock.expectOne('/api/v1/branches/branch-100/activate');
+      expect(req.request.method).toBe('POST');
+      req.flush(mockBranch);
+    });
+
+    it('deactivateBranch calls POST /branches/{id}/deactivate', () => {
+      service.deactivateBranch('branch-100').subscribe((b) => expect(b.status).toBe('INACTIVE'));
+      const req = httpMock.expectOne('/api/v1/branches/branch-100/deactivate');
+      expect(req.request.method).toBe('POST');
+      req.flush({ ...mockBranch, status: 'INACTIVE' });
+    });
+
+    it('getRegister calls GET /registers/{id}', () => {
+      service.getRegister('reg-200').subscribe((r) => expect(r).toEqual(mockRegister));
+      const req = httpMock.expectOne('/api/v1/registers/reg-200');
+      expect(req.request.method).toBe('GET');
+      req.flush(mockRegister);
+    });
+
+    it('updateRegister calls PATCH /registers/{id}', () => {
+      const payload = { name: 'Caja Principal', code: 'CAJA-01P' };
+      service.updateRegister('reg-200', payload).subscribe((r) => expect(r.name).toBe('Caja Principal'));
+      const req = httpMock.expectOne('/api/v1/registers/reg-200');
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual(payload);
+      req.flush({ ...mockRegister, ...payload });
+    });
+
+    it('activateRegister calls POST /registers/{id}/activate', () => {
+      service.activateRegister('reg-200').subscribe((r) => expect(r.status).toBe('ACTIVE'));
+      const req = httpMock.expectOne('/api/v1/registers/reg-200/activate');
+      expect(req.request.method).toBe('POST');
+      req.flush(mockRegister);
+    });
+
+    it('deactivateRegister calls POST /registers/{id}/deactivate', () => {
+      service.deactivateRegister('reg-200').subscribe((r) => expect(r.status).toBe('INACTIVE'));
+      const req = httpMock.expectOne('/api/v1/registers/reg-200/deactivate');
+      expect(req.request.method).toBe('POST');
+      req.flush({ ...mockRegister, status: 'INACTIVE' });
+    });
+  });
 });

@@ -95,6 +95,18 @@ export class ShellComponent {
     this.businessService.hasPermission('manage_members')
   );
 
+  readonly canViewBranches = computed(() =>
+    this.businessService.hasPermission('view_branch')
+  );
+
+  readonly canViewRegisters = computed(() =>
+    this.businessService.hasPermission('view_register')
+  );
+
+  readonly canManageBusiness = computed(() =>
+    this.businessService.hasPermission('manage_business')
+  );
+
   readonly roleBadgeText = computed(() => {
     switch (this.role()) {
       case 'OWNER':
@@ -134,6 +146,18 @@ export class ShellComponent {
 
     if (this.canManageMembers()) {
       items.push({ label: 'Equipo', path: '/team', icon: 'team' });
+    }
+
+    if (this.canViewBranches()) {
+      items.push({ label: 'Sucursales', path: '/branches', icon: 'shop' });
+    }
+
+    if (this.canViewRegisters()) {
+      items.push({ label: 'Cajas', path: '/registers', icon: 'appstore' });
+    }
+
+    if (this.canManageBusiness()) {
+      items.push({ label: 'Configuración', path: '/settings', icon: 'setting' });
     }
 
     return items;

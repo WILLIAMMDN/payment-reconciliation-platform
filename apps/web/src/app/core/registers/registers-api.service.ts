@@ -6,8 +6,10 @@ import { APP_CONFIG } from '../config/app-config.token';
 import {
   BranchCreate,
   BranchRead,
+  BranchUpdate,
   RegisterCreate,
   RegisterRead,
+  RegisterUpdate,
 } from './registers-http.models';
 
 @Injectable({
@@ -22,9 +24,29 @@ export class RegistersApiService {
     return this.http.get<readonly BranchRead[]>(url);
   }
 
+  getBranch(branchId: string): Observable<BranchRead> {
+    const url = `${this.config.apiBaseUrl}/branches/${branchId}`;
+    return this.http.get<BranchRead>(url);
+  }
+
   createBranch(payload: BranchCreate): Observable<BranchRead> {
     const url = `${this.config.apiBaseUrl}/branches`;
     return this.http.post<BranchRead>(url, payload);
+  }
+
+  updateBranch(branchId: string, payload: BranchUpdate): Observable<BranchRead> {
+    const url = `${this.config.apiBaseUrl}/branches/${branchId}`;
+    return this.http.patch<BranchRead>(url, payload);
+  }
+
+  activateBranch(branchId: string): Observable<BranchRead> {
+    const url = `${this.config.apiBaseUrl}/branches/${branchId}/activate`;
+    return this.http.post<BranchRead>(url, {});
+  }
+
+  deactivateBranch(branchId: string): Observable<BranchRead> {
+    const url = `${this.config.apiBaseUrl}/branches/${branchId}/deactivate`;
+    return this.http.post<BranchRead>(url, {});
   }
 
   listRegisters(branchId?: string): Observable<readonly RegisterRead[]> {
@@ -35,14 +57,29 @@ export class RegistersApiService {
     return this.http.get<readonly RegisterRead[]>(url);
   }
 
+  getRegister(registerId: string): Observable<RegisterRead> {
+    const url = `${this.config.apiBaseUrl}/registers/${registerId}`;
+    return this.http.get<RegisterRead>(url);
+  }
+
   createRegister(payload: RegisterCreate): Observable<RegisterRead> {
     const url = `${this.config.apiBaseUrl}/registers`;
     return this.http.post<RegisterRead>(url, payload);
   }
 
-  getRegister(registerId: string): Observable<RegisterRead> {
+  updateRegister(registerId: string, payload: RegisterUpdate): Observable<RegisterRead> {
     const url = `${this.config.apiBaseUrl}/registers/${registerId}`;
-    return this.http.get<RegisterRead>(url);
+    return this.http.patch<RegisterRead>(url, payload);
+  }
+
+  activateRegister(registerId: string): Observable<RegisterRead> {
+    const url = `${this.config.apiBaseUrl}/registers/${registerId}/activate`;
+    return this.http.post<RegisterRead>(url, {});
+  }
+
+  deactivateRegister(registerId: string): Observable<RegisterRead> {
+    const url = `${this.config.apiBaseUrl}/registers/${registerId}/deactivate`;
+    return this.http.post<RegisterRead>(url, {});
   }
 
   /**

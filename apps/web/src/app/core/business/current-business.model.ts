@@ -26,7 +26,10 @@ export type Permission =
   | 'declare_observed_cash'
   | 'close_shift'
   | 'view_financial_audit'
-  | 'manage_members';
+  | 'manage_members'
+  | 'manage_business'
+  | 'manage_branch'
+  | 'manage_register';
 
 /**
  * A business available to the authenticated user via GET /api/v1/businesses.
@@ -94,5 +97,14 @@ export interface BusinessCreateResponse {
   readonly role: BusinessRole;
   readonly created_at: string;
   readonly updated_at: string;
+}
+
+/**
+ * Payload for PATCH /api/v1/businesses/current.
+ */
+export interface BusinessUpdateDto {
+  readonly name?: string;
+  readonly timezone?: string;
+  readonly operating_mode?: BusinessOperatingMode;
 }
 

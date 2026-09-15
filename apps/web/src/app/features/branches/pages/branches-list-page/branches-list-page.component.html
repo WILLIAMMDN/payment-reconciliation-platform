@@ -1,0 +1,311 @@
+<div class="branches-page-container" data-testid="branches-page">
+  <!-- Page Header -->
+  <header class="page-header">
+    <div class="header-titles">
+      <h1 class="page-title">Sucursales</h1>
+      <p class="page-subtitle">
+        Gestiona las sedes y puntos de operación de {{ activeBusiness()?.name || 'tu negocio' }}.
+      </p>
+    </div>
+
+    @if (canCreateBranch()) {
+      <div class="header-actions">
+        <button
+          type="button"
+          class="btn-primary"
+          (click)="openCreateModal()"
+          data-testid="btn-create-branch"
+        >
+          <span nz-icon nzType="plus" aria-hidden="true"></span>
+          <span>Nueva sucursal</span>
+        </button>
+      </div>
+    }
+  </header>
+
+  <!-- Error Banner -->
+  @if (errorMessage()) {
+    <div class="alert-banner alert-error" role="alert" data-testid="branches-error-banner">
+      <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
+      <span class="alert-text">{{ errorMessage() }}</span>
+      <button type="button" class="btn-text-retry" (click)="loadBranches()">Reintentar</button>
+    </div>
+  }
+
+  <!-- Main Content Area -->
+  <main class="page-content">
+    <!-- Loading State -->
+    @if (isLoading()) {
+      <div class="state-container state-loading" role="status" aria-live="polite" data-testid="branches-loading">
+        <span nz-icon nzType="sync" [nzSpin]="true" class="state-icon" aria-hidden="true"></span>
+        <p class="state-text">Cargando sucursales…</p>
+      </div>
+    }
+
+    <!-- Empty State -->
+    @else if (branches().length === 0) {
+      <div class="state-container state-empty" data-testid="branches-empty">
+        <span nz-icon nzType="shop" class="state-icon" aria-hidden="true"></span>
+        <h2 class="empty-title">No hay sucursales registradas</h2>
+        <p class="empty-desc">Crea tu primera sede para organizar tus cajas y puntos de venta.</p>
+        @if (canCreateBranch()) {
+          <button type="button" class="btn-primary" (click)="openCreateModal()" data-testid="btn-empty-create-branch">
+            <span nz-icon nzType="plus" aria-hidden="true"></span>
+            <span>Crear primera sucursal</span>
+          </button>
+        }
+      </div>
+    }
+
+    <!-- Table Ready State -->
+    @else {
+      <div class="table-card" data-testid="branches-table-card">
+        <div class="table-responsive">
+          <table class="data-table" data-testid="branches-table">
+            <thead>
+              <tr>
+                <th scope="col">Sucursal</th>
+                <th scope="col">Dirección</th>
+                <th scope="col">Estado</th>
+                <th scope="col" class="text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (branch of branches(); track branch.id) {
+                <tr [attr.data-testid]="'branch-row-' + branch.id">
+                  <td class="col-name">
+                    <div class="name-cell">
+                      <span nz-icon nzType="shop" class="branch-icon" aria-hidden="true"></span>
+                      <span class="branch-name">{{ branch.name }}</span>
+                    </div>
+                  </td>
+                  <td class="col-address">
+                    <span class="address-text">{{ branch.address_text || 'Sin dirección' }}</span>
+                  </td>
+                  <td class="col-status">
+                    @if (branch.status === 'ACTIVE') {
+                      <span class="status-badge badge-active" data-testid="badge-active">
+                        <span class="badge-dot" aria-hidden="true"></span>
+                        Activa
+                      </span>
+                    } @else {
+                      <span class="status-badge badge-inactive" data-testid="badge-inactive">
+                        <span class="badge-dot" aria-hidden="true"></span>
+                        Inactiva
+                      </span>
+                    }
+                  </td>
+                  <td class="col-actions text-right">
+                    @if (canManageBranch()) {
+                      <div class="action-buttons">
+                        <button
+                          type="button"
+                          class="btn-action-edit"
+                          (click)="openEditModal(branch)"
+                          [attr.data-testid]="'btn-edit-branch-' + branch.id"
+                          title="Editar sucursal"
+                        >
+                          <span nz-icon nzType="edit" aria-hidden="true"></span>
+                          <span>Editar</span>
+                        </button>
+                        @if (branch.status === 'ACTIVE') {
+                          <button
+                            type="button"
+                            class="btn-action-deactivate"
+                            (click)="openStatusModal(branch, 'INACTIVE')"
+                            [attr.data-testid]="'btn-deactivate-branch-' + branch.id"
+                            title="Desactivar sucursal"
+                          >
+                            <span nz-icon nzType="stop" aria-hidden="true"></span>
+                            <span>Desactivar</span>
+                          </button>
+                        } @else {
+                          <button
+                            type="button"
+                            class="btn-action-activate"
+                            (click)="openStatusModal(branch, 'ACTIVE')"
+                            [attr.data-testid]="'btn-activate-branch-' + branch.id"
+                            title="Activar sucursal"
+                          >
+                            <span nz-icon nzType="check-circle" aria-hidden="true"></span>
+                            <span>Activar</span>
+                          </button>
+                        }
+                      </div>
+                    } @else {
+                      <span class="text-muted text-sm">Solo lectura</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+  </main>
+
+  <!-- Create / Edit Modal -->
+  @if (isModalOpen()) {
+    <div class="modal-backdrop">
+      <div
+        class="modal-dialog"
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-labelledby]="'modal-title'"
+        data-testid="branch-modal"
+      >
+        <header class="modal-header">
+          <h2 id="modal-title" class="modal-title">
+            {{ editingBranch() ? 'Editar sucursal' : 'Nueva sucursal' }}
+          </h2>
+          <button
+            type="button"
+            class="btn-close-modal"
+            (click)="closeModal()"
+            [disabled]="isSubmitting()"
+            aria-label="Cerrar modal"
+          >
+            <span nz-icon nzType="close" aria-hidden="true"></span>
+          </button>
+        </header>
+
+        <form (ngSubmit)="submitModal()" class="modal-form">
+          @if (formError()) {
+            <div class="form-alert form-alert-error" role="alert" data-testid="branch-form-error">
+              <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
+              <span>{{ formError() }}</span>
+            </div>
+          }
+
+          <div class="form-field">
+            <label for="branch-name" class="field-label">Nombre de la sucursal <span class="required-mark">*</span></label>
+            <input
+              id="branch-name"
+              type="text"
+              class="field-input"
+              [ngModel]="formName()"
+              (ngModelChange)="formName.set($event)"
+              name="branchName"
+              placeholder="Ej: Sede Principal, Sucursal Miraflores"
+              [disabled]="isSubmitting()"
+              required
+              data-testid="input-branch-name"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="branch-address" class="field-label">Dirección (opcional)</label>
+            <input
+              id="branch-address"
+              type="text"
+              class="field-input"
+              [ngModel]="formAddress()"
+              (ngModelChange)="formAddress.set($event)"
+              name="branchAddress"
+              placeholder="Ej: Av. Larco 123, Miraflores"
+              [disabled]="isSubmitting()"
+              data-testid="input-branch-address"
+            />
+          </div>
+
+          <footer class="modal-footer">
+            <button
+              type="button"
+              class="btn-secondary"
+              (click)="closeModal()"
+              [disabled]="isSubmitting()"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              class="btn-primary"
+              [disabled]="isSubmitting() || !formName().trim()"
+              data-testid="btn-submit-branch"
+            >
+              @if (isSubmitting()) {
+                <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+                <span>Guardando…</span>
+              } @else {
+                <span>{{ editingBranch() ? 'Guardar cambios' : 'Crear sucursal' }}</span>
+              }
+            </button>
+          </footer>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- Status Change Confirmation Modal -->
+  @if (statusChangeBranch() && statusChangeTarget()) {
+    <div class="modal-backdrop">
+      <div
+        class="modal-dialog modal-dialog-confirm"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="status-modal-title"
+        data-testid="branch-status-modal"
+      >
+        <header class="modal-header">
+          <h2 id="status-modal-title" class="modal-title">
+            {{ statusChangeTarget() === 'ACTIVE' ? 'Activar sucursal' : 'Desactivar sucursal' }}
+          </h2>
+          <button
+            type="button"
+            class="btn-close-modal"
+            (click)="closeStatusModal()"
+            [disabled]="isChangingStatus()"
+            aria-label="Cerrar modal"
+          >
+            <span nz-icon nzType="close" aria-hidden="true"></span>
+          </button>
+        </header>
+
+        <div class="modal-body">
+          @if (statusChangeError()) {
+            <div class="form-alert form-alert-error" role="alert" data-testid="branch-status-error">
+              <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
+              <span>{{ statusChangeError() }}</span>
+            </div>
+          }
+
+          <p class="confirm-message">
+            @if (statusChangeTarget() === 'ACTIVE') {
+              ¿Estás seguro de reactivar la sucursal <strong>{{ statusChangeBranch()?.name }}</strong>? Sus cajas podrán ser utilizadas para aperturar turnos.
+            } @else {
+              ¿Estás seguro de desactivar la sucursal <strong>{{ statusChangeBranch()?.name }}</strong>?
+              <br><br>
+              <span class="warning-text">Nota: Para desactivar una sucursal, primero debes desactivar todas sus cajas registradoras.</span>
+            }
+          </p>
+        </div>
+
+        <footer class="modal-footer">
+          <button
+            type="button"
+            class="btn-secondary"
+            (click)="closeStatusModal()"
+            [disabled]="isChangingStatus()"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            [class]="statusChangeTarget() === 'ACTIVE' ? 'btn-primary' : 'btn-danger'"
+            (click)="confirmStatusChange()"
+            [disabled]="isChangingStatus()"
+            data-testid="btn-confirm-status-branch"
+          >
+            @if (isChangingStatus()) {
+              <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+              <span>Procesando…</span>
+            } @else {
+              <span>{{ statusChangeTarget() === 'ACTIVE' ? 'Activar' : 'Desactivar' }}</span>
+            }
+          </button>
+        </footer>
+      </div>
+    </div>
+  }
+</div>

@@ -283,8 +283,8 @@
           </ul>
         </div>
 
-        <!-- Section: Gestión (for roles with view_financial_audit or manage_members) -->
-        @if (canViewReports() || canManageMembers()) {
+        <!-- Section: Gestión (for roles with management permissions) -->
+        @if (canViewReports() || canManageMembers() || canViewBranches() || canViewRegisters() || canManageBusiness()) {
           <div class="drawer-section" data-testid="drawer-section-management">
             <span class="drawer-section-title">Gestión y Control</span>
             <ul class="drawer-nav-list">
@@ -301,6 +301,30 @@
                   <a routerLink="/team" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-team">
                     <span nz-icon nzType="team" class="drawer-nav-icon" aria-hidden="true"></span>
                     <span>Equipo y miembros</span>
+                  </a>
+                </li>
+              }
+              @if (canViewBranches()) {
+                <li class="drawer-nav-item">
+                  <a routerLink="/branches" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-branches">
+                    <span nz-icon nzType="shop" class="drawer-nav-icon" aria-hidden="true"></span>
+                    <span>Sucursales</span>
+                  </a>
+                </li>
+              }
+              @if (canViewRegisters()) {
+                <li class="drawer-nav-item">
+                  <a routerLink="/registers" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-registers">
+                    <span nz-icon nzType="appstore" class="drawer-nav-icon" aria-hidden="true"></span>
+                    <span>Cajas registradoras</span>
+                  </a>
+                </li>
+              }
+              @if (canManageBusiness()) {
+                <li class="drawer-nav-item">
+                  <a routerLink="/settings" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-settings">
+                    <span nz-icon nzType="setting" class="drawer-nav-icon" aria-hidden="true"></span>
+                    <span>Configuración del negocio</span>
                   </a>
                 </li>
               }

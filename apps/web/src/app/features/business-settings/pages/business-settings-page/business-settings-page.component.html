@@ -1,0 +1,160 @@
+<div class="settings-page-container" data-testid="business-settings-page">
+  <!-- Page Header -->
+  <header class="page-header">
+    <div class="header-titles">
+      <h1 class="page-title">Configuración del Negocio</h1>
+      <p class="page-subtitle">
+        Administra la identidad y los parámetros operativos de {{ activeBusiness()?.name || 'tu negocio' }}.
+      </p>
+    </div>
+  </header>
+
+  <!-- Error Banner -->
+  @if (errorMessage()) {
+    <div class="alert-banner alert-error" role="alert" data-testid="settings-error-banner">
+      <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
+      <span class="alert-text">{{ errorMessage() }}</span>
+    </div>
+  }
+
+  <!-- Main Settings Card -->
+  <main class="page-content">
+    <div class="settings-card">
+      <form (ngSubmit)="saveSettings()" class="settings-form">
+        <!-- Section: Identidad -->
+        <div class="form-section">
+          <h2 class="section-title">Identidad del Negocio</h2>
+          <p class="section-desc">Información básica visible para todo tu equipo.</p>
+
+          <div class="form-field">
+            <label for="biz-name" class="field-label">Nombre del negocio <span class="required-mark">*</span></label>
+            <input
+              id="biz-name"
+              type="text"
+              class="field-input"
+              [ngModel]="formName()"
+              (ngModelChange)="formName.set($event)"
+              name="bizName"
+              placeholder="Ej: Restaurante El Sol"
+              [disabled]="isSubmitting() || !canManageBusiness()"
+              [attr.disabled]="(isSubmitting() || !canManageBusiness()) ? '' : null"
+              required
+              data-testid="input-biz-name"
+            />
+          </div>
+        </div>
+
+        <hr class="section-divider" />
+
+        <!-- Section: Moneda y Contabilidad (Financial Invariant) -->
+        <div class="form-section">
+          <h2 class="section-title">Parámetros Financieros</h2>
+          <p class="section-desc">Reglas monetarias fijadas según los estándares de Qadra.</p>
+
+          <div class="form-field">
+            <span class="field-label">Moneda base</span>
+            <div class="immutable-currency-box" data-testid="immutable-currency">
+              <span class="currency-badge">PEN</span>
+              <span class="currency-text">Sol Peruano (S/)</span>
+              <span nz-icon nzType="lock" class="lock-icon" aria-hidden="true"></span>
+            </div>
+            <span class="field-hint">
+              Por invariante contable, la moneda base es estrictamente inmutable tras el registro inicial del negocio.
+            </span>
+          </div>
+
+          <div class="form-field">
+            <label for="biz-timezone" class="field-label">Zona horaria de operación</label>
+            <select
+              id="biz-timezone"
+              class="field-select"
+              [ngModel]="formTimezone()"
+              (ngModelChange)="formTimezone.set($event)"
+              name="bizTimezone"
+              [disabled]="isSubmitting() || !canManageBusiness()"
+              data-testid="select-biz-timezone"
+            >
+              @for (tz of availableTimezones; track tz.value) {
+                <option [value]="tz.value">{{ tz.label }}</option>
+              }
+            </select>
+            <span class="field-hint">Se utiliza para el cálculo exacto de turnos y cierres de caja diarios.</span>
+          </div>
+        </div>
+
+        <hr class="section-divider" />
+
+        <!-- Section: Modo Operativo -->
+        <div class="form-section">
+          <h2 class="section-title">Modo Operativo</h2>
+          <p class="section-desc">Define cómo interactúa tu equipo con las cajas y ventas.</p>
+
+          <div class="radio-group" role="radiogroup" aria-label="Modo operativo">
+            <label
+              class="radio-card"
+              [class.radio-selected]="formOperatingMode() === 'TEAM'"
+              [class.radio-disabled]="!canManageBusiness()"
+            >
+              <input
+                type="radio"
+                name="operatingMode"
+                value="TEAM"
+                [ngModel]="formOperatingMode()"
+                (ngModelChange)="formOperatingMode.set($event)"
+                [disabled]="isSubmitting() || !canManageBusiness()"
+                data-testid="radio-mode-team"
+              />
+              <div class="radio-content">
+                <span class="radio-title">Modo Equipo (TEAM)</span>
+                <span class="radio-desc">Permite invitar cajeros y administradores con roles y permisos específicos.</span>
+              </div>
+            </label>
+
+            <label
+              class="radio-card"
+              [class.radio-selected]="formOperatingMode() === 'SOLO'"
+              [class.radio-disabled]="!canManageBusiness()"
+            >
+              <input
+                type="radio"
+                name="operatingMode"
+                value="SOLO"
+                [ngModel]="formOperatingMode()"
+                (ngModelChange)="formOperatingMode.set($event)"
+                [disabled]="isSubmitting() || !canManageBusiness()"
+                data-testid="radio-mode-solo"
+              />
+              <div class="radio-content">
+                <span class="radio-title">Modo Individual (SOLO)</span>
+                <span class="radio-desc">Diseñado para negocios operados por una sola persona.</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Form Footer -->
+        @if (canManageBusiness()) {
+          <footer class="form-footer">
+            <button
+              type="submit"
+              class="btn-primary"
+              [disabled]="isSubmitting() || !formName().trim()"
+              data-testid="btn-save-settings"
+            >
+              @if (isSubmitting()) {
+                <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+                <span>Guardando cambios…</span>
+              } @else {
+                <span>Guardar cambios</span>
+              }
+            </button>
+          </footer>
+        } @else {
+          <footer class="form-footer">
+            <span class="text-muted text-sm">Solo el propietario del negocio puede modificar estos parámetros.</span>
+          </footer>
+        }
+      </form>
+    </div>
+  </main>
+</div>
