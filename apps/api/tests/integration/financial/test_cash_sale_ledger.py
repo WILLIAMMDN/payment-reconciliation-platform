@@ -170,7 +170,8 @@ async def test_cash_sale_payment_movement_reversal_and_replays(
         assert payment_body["shift_id"] == str(env.shift.id)
         assert payment_body["allocation"]["allocated_amount"] == "150.50"
         assert payment_body["allocation"]["sale_id"] == sale_body["id"]
-        assert "source" not in payment_body
+        assert payment_body["source"] == "QADRA_SALE"
+        assert payment_body["client_capture_id"] is None
 
         payment_replay = await client.post(
             "/api/v1/payments",

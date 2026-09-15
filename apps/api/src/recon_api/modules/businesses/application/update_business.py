@@ -9,7 +9,7 @@ from recon_api.modules.audit.application.ports import AuditWriter
 from recon_api.modules.audit.domain.entities import AuditEvent
 from recon_api.modules.businesses.application.ports import BusinessAdministrationRepository
 from recon_api.modules.businesses.domain.entities import Business
-from recon_api.modules.businesses.domain.enums import BusinessOperatingMode
+from recon_api.modules.businesses.domain.enums import BusinessOperatingMode, BusinessWorkflowMode
 from recon_api.modules.businesses.domain.errors import BusinessNotFoundError
 
 
@@ -21,6 +21,7 @@ def business_audit_snapshot(business: Business) -> dict[str, object]:
         "currency": business.currency,
         "timezone": business.timezone,
         "operating_mode": business.operating_mode.value,
+        "workflow_mode": business.workflow_mode.value,
         "created_at": business.created_at.isoformat(),
         "updated_at": business.updated_at.isoformat(),
     }
@@ -46,6 +47,7 @@ class UpdateBusiness:
         name: str | None = None,
         timezone: str | None = None,
         operating_mode: BusinessOperatingMode | None = None,
+        workflow_mode: BusinessWorkflowMode | None = None,
     ) -> Business:
         current = await self._repository.get_for_update(business_id=business_id)
         if current is None:
@@ -66,6 +68,7 @@ class UpdateBusiness:
             name=next_name,
             timezone=next_timezone,
             operating_mode=operating_mode or current.operating_mode,
+            workflow_mode=workflow_mode or current.workflow_mode,
             updated_at=datetime.now(UTC),
         )
         if updated == current:

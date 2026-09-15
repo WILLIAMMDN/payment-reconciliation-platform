@@ -2,6 +2,12 @@
 
 Status: IMPLEMENTED for VS03-001 foundation.
 
+Capture V2 adds period-based digital reconciliation at
+`GET /api/v1/payments/digital-summary`; see
+[`CAPTURE-V2-API-CONTRACT.md`](CAPTURE-V2-API-CONTRACT.md). Shiftless `QUICK_CAPTURE`
+Payments are intentionally absent from physical cash closing and are not classified as
+`PAYMENT_WITHOUT_SALE` in a Shift snapshot.
+
 This contract defines the public HTTP boundary for Shift-level reconciliation snapshots and explainable anomaly reads. In accordance with platform financial invariants, reconciliation is an observation and detection engine: **reconciliation snapshots and anomalies never mutate source financial facts, confirm funds, or alter cash close calculations**.
 
 ---
@@ -40,7 +46,7 @@ When comparing declared payment data against digital evidence, the detector reso
 | Anomaly Type | Description | Trigger Condition |
 | :--- | :--- | :--- |
 | `SALE_WITHOUT_PAYMENT` | Sale without complete payment allocation | Sale has allocated amount < total amount |
-| `PAYMENT_WITHOUT_SALE` | Payment without sale allocation | Payment unallocated (*Structurally impossible via public API*) |
+| `PAYMENT_WITHOUT_SALE` | Shift-associated Payment without sale allocation | Inconsistent Payment inside the reconciled Shift; shiftless `QUICK_CAPTURE` is outside this rule |
 | `POSSIBLE_DUPLICATE_PAYMENT` | Payment suspected of duplicate | `duplicate_status == 'POSSIBLE_DUPLICATE'` or active candidate |
 | `CONFIRMED_DUPLICATE_PAYMENT` | Payment confirmed duplicate | `duplicate_status == 'CONFIRMED_DUPLICATE'` |
 | `PAYMENT_AMOUNT_MISMATCH` | Evidence amount differs from declared payment | Authoritative evidence amount != Payment amount |

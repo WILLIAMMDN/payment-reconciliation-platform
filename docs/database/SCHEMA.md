@@ -1,10 +1,13 @@
 # PostgreSQL schema v1 — logical
 
 ## businesses
-id, name, currency, timezone, operating_mode, created_at, updated_at
+id, name, currency, timezone, operating_mode, workflow_mode, created_at, updated_at
 
 `operating_mode`: `SOLO` o `TEAM`. Es contexto de producto/UX y no concede permisos;
 la autorización depende exclusivamente del rol de la `Membership` activa.
+
+`workflow_mode`: `FULL` o `DIGITAL_ONLY`, con default seguro `FULL`. Es configuracion
+de producto/UX; no concede permisos ni reemplaza entitlements.
 
 ## users
 id, created_at
@@ -61,7 +64,14 @@ id, business_id, sale_id, description, quantity NUMERIC(12,3), unit_price NUMERI
 id, business_id, provider_code, institution_code, account_alias, destination_fingerprint, status
 
 ## payments
-id, business_id, shift_id, created_by_user_id, payment_account_id, method, provider_code, institution_code, currency, amount, occurred_at, reference, verification_status, duplicate_status, source, reversed_payment_id, created_at
+id, business_id, shift_id NULL, created_by_user_id, payment_account_id, method, provider_code,
+institution_code, currency, amount, occurred_at, reference, verification_status, duplicate_status,
+source, client_capture_id NULL, reversed_payment_id, created_at
+
+Persistencia Capture V2: `source` es `QADRA_SALE`, `QUICK_CAPTURE` o el valor reservado
+`EXTERNAL_SYSTEM`; `client_capture_id UUID` es nullable y unico por Business.
+`QADRA_SALE` exige Shift y asignacion total. `QUICK_CAPTURE` exige medio digital y
+`client_capture_id`, permite `shift_id NULL` y no fabrica Sale ni Shift.
 
 ## payment_allocations
 id, business_id, payment_id, sale_id, amount
@@ -119,12 +129,9 @@ and `related_payment_id` to the active `business_id`.
 Rows are append-only at the database boundary via a PostgreSQL trigger (`reconciliation_anomalies_append_only`);
 mutation and deletion are rejected.
 
-Note on structurally impossible cases:
-`PAYMENT_WITHOUT_SALE` is not representable under the current command/API schema because
-the `POST /api/v1/payments` contract strictly requires a valid `sale_id` and records a full
-allocation atomically. The detector rule remains implemented and verified for unallocated
-payment records should future decoupled payment ingestion or legacy states exist in the database.
-
+Note on Capture V2:
+`PAYMENT_WITHOUT_SALE` aplica a inconsistencias dentro de una reconciliacion de Shift.
+Un `QUICK_CAPTURE` sin Shift no es anomalia: se concilia por el resumen digital de periodo.
 
 ## cash_movements
 id, business_id, shift_id, type, amount, reason, created_by_user_id, occurred_at

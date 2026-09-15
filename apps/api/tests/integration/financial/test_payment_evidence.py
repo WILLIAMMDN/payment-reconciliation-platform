@@ -303,9 +303,19 @@ async def test_full_evidence_presigned_upload_flow_with_minio(
             headers=headers,
         )
         assert payment_read.status_code == 200
-        assert payment_read.json() == payment
+        assert payment_read.json() == {
+            **payment,
+            "evidence_status": "UPLOADED",
+            "evidence_count": 1,
+        }
         assert sale_payments.status_code == 200
-        assert sale_payments.json() == [payment]
+        assert sale_payments.json() == [
+            {
+                **payment,
+                "evidence_status": "UPLOADED",
+                "evidence_count": 1,
+            }
+        ]
         assert evidence_read.status_code == 200
         assert evidence_read.json() == [evidence]
 

@@ -42,6 +42,54 @@ class PaymentNotFoundError(ApplicationError):
         )
 
 
+class StandaloneCashPaymentNotAllowedError(ApplicationError):
+    """Raised when QUICK_CAPTURE attempts to create a physical cash fact."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            code="standalone_cash_not_allowed",
+            message="Standalone quick capture supports digital payment methods only.",
+            status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
+            public_detail="Standalone quick capture supports digital payment methods only.",
+        )
+
+
+class ClientCaptureConflictError(ApplicationError):
+    """Raised when a stable client capture identifier is reused incompatibly."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            code="client_capture_conflict",
+            message="The client capture identifier is already bound to another payload.",
+            status_code=HTTPStatus.CONFLICT,
+            public_detail="The client capture identifier is already in use.",
+        )
+
+
+class InvalidDigitalSummaryPeriodError(ApplicationError):
+    """Raised for unbounded, inverted, or timezone-ambiguous summary periods."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(
+            code="invalid_digital_summary_period",
+            message=detail,
+            status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
+            public_detail=detail,
+        )
+
+
+class InvalidPaymentAmountError(ApplicationError):
+    """Raised when a payment declaration is not strictly positive."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            code="invalid_payment_amount",
+            message="Payment amount must be greater than zero.",
+            status_code=HTTPStatus.UNPROCESSABLE_ENTITY,
+            public_detail="Payment amount must be greater than zero.",
+        )
+
+
 class EvidenceNotAllowedForCashError(ApplicationError):
     """Raised when upload intent or evidence is requested for a CASH payment."""
 

@@ -7,6 +7,7 @@ from uuid import UUID
 from recon_api.modules.businesses.domain.enums import (
     BusinessOperatingMode,
     BusinessRole,
+    BusinessWorkflowMode,
     MembershipStatus,
 )
 from recon_api.modules.identity_access.domain.entities import CurrentUser
@@ -23,6 +24,7 @@ class Business:
     operating_mode: BusinessOperatingMode
     created_at: datetime
     updated_at: datetime
+    workflow_mode: BusinessWorkflowMode = BusinessWorkflowMode.FULL
 
 
 @dataclass(frozen=True, slots=True)

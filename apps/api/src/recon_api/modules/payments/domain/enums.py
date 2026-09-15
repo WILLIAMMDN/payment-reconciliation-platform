@@ -18,6 +18,25 @@ class PaymentVerificationStatus(StrEnum):
     RECORDED = "RECORDED"
 
 
+class PaymentSource(StrEnum):
+    """Origin of a Payment financial declaration."""
+
+    QADRA_SALE = "QADRA_SALE"
+    QUICK_CAPTURE = "QUICK_CAPTURE"
+    EXTERNAL_SYSTEM = "EXTERNAL_SYSTEM"
+
+
+class PaymentEvidenceSummaryStatus(StrEnum):
+    """Payment-level evidence projection without implying bank confirmation."""
+
+    PENDING_UPLOAD = "PENDING_UPLOAD"
+    UPLOADED = "UPLOADED"
+    PROCESSING = "PROCESSING"
+    EXTRACTED = "EXTRACTED"
+    NEEDS_REVIEW = "NEEDS_REVIEW"
+    REVIEWED = "REVIEWED"
+
+
 class DuplicateStatus(StrEnum):
     """Duplicate evaluation vocabulary for payments."""
 

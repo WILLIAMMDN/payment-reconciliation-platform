@@ -1,5 +1,6 @@
 """Business HTTP contract tests independent of PostgreSQL."""
 
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -9,7 +10,11 @@ from httpx import ASGITransport, AsyncClient
 
 from recon_api.core.database.dependencies import get_database_session
 from recon_api.modules.businesses.domain.entities import Business, BusinessContext, Membership
-from recon_api.modules.businesses.domain.enums import BusinessOperatingMode, BusinessRole
+from recon_api.modules.businesses.domain.enums import (
+    BusinessOperatingMode,
+    BusinessRole,
+    BusinessWorkflowMode,
+)
 from recon_api.modules.businesses.domain.permissions import AuthorizationPolicy
 from recon_api.modules.businesses.presentation.dependencies import get_business_context
 from recon_api.modules.businesses.presentation.schemas import CurrentBusinessResponse
@@ -62,6 +67,7 @@ async def test_current_business_returns_role_and_canonical_permissions(
     body = CurrentBusinessResponse.model_validate(response.json())
     assert body.id == context.current_business.id
     assert body.operating_mode is BusinessOperatingMode.TEAM
+    assert body.workflow_mode is BusinessWorkflowMode.FULL
     assert body.role is role
     assert body.permissions == list(AuthorizationPolicy.permissions_for(role))
 
@@ -93,7 +99,7 @@ async def test_update_current_business_forbids_currency_modification(app: FastAP
     async def use_business_context() -> BusinessContext:
         return context
 
-    async def fake_session() -> None:
+    async def fake_session() -> AsyncIterator[None]:
         yield None
 
     app.dependency_overrides[get_business_context] = use_business_context
@@ -107,4 +113,3 @@ async def test_update_current_business_forbids_currency_modification(app: FastAP
         )
 
     assert response.status_code == 422
-

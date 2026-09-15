@@ -8,7 +8,11 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from recon_api.modules.businesses.domain.entities import BusinessContext
-from recon_api.modules.businesses.domain.enums import BusinessOperatingMode, BusinessRole
+from recon_api.modules.businesses.domain.enums import (
+    BusinessOperatingMode,
+    BusinessRole,
+    BusinessWorkflowMode,
+)
 from recon_api.modules.businesses.domain.permissions import AuthorizationPolicy, Permission
 
 
@@ -19,6 +23,7 @@ class BusinessCreateRequest(BaseModel):
 
     name: str = Field(min_length=1, max_length=200)
     operating_mode: BusinessOperatingMode
+    workflow_mode: BusinessWorkflowMode = BusinessWorkflowMode.FULL
     currency: Literal["PEN"]
     timezone: str = Field(min_length=1, max_length=64)
 
@@ -50,6 +55,7 @@ class BusinessCreateResponse(BaseModel):
     currency: str
     timezone: str
     operating_mode: BusinessOperatingMode
+    workflow_mode: BusinessWorkflowMode
     role: BusinessRole
     created_at: datetime
     updated_at: datetime
@@ -63,6 +69,7 @@ class BusinessUpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     timezone: str | None = Field(default=None, min_length=1, max_length=64)
     operating_mode: BusinessOperatingMode | None = None
+    workflow_mode: BusinessWorkflowMode | None = None
 
     @field_validator("name")
     @classmethod
@@ -87,7 +94,12 @@ class BusinessUpdateRequest(BaseModel):
 
     @model_validator(mode="after")
     def require_change(self) -> "BusinessUpdateRequest":
-        if self.name is None and self.timezone is None and self.operating_mode is None:
+        if (
+            self.name is None
+            and self.timezone is None
+            and self.operating_mode is None
+            and self.workflow_mode is None
+        ):
             raise ValueError("At least one mutable business field is required.")
         return self
 
@@ -102,6 +114,7 @@ class UserBusinessResponse(BaseModel):
     currency: str
     timezone: str
     operating_mode: BusinessOperatingMode
+    workflow_mode: BusinessWorkflowMode
     role: BusinessRole
 
     @classmethod
@@ -113,6 +126,7 @@ class UserBusinessResponse(BaseModel):
             currency=business.currency,
             timezone=business.timezone,
             operating_mode=business.operating_mode,
+            workflow_mode=business.workflow_mode,
             role=context.membership.role,
         )
 
@@ -127,6 +141,7 @@ class CurrentBusinessResponse(BaseModel):
     currency: str
     timezone: str
     operating_mode: BusinessOperatingMode
+    workflow_mode: BusinessWorkflowMode
     role: BusinessRole
     permissions: list[Permission] = Field(
         description=(
@@ -146,6 +161,7 @@ class CurrentBusinessResponse(BaseModel):
             currency=business.currency,
             timezone=business.timezone,
             operating_mode=business.operating_mode,
+            workflow_mode=business.workflow_mode,
             role=context.membership.role,
             permissions=list(AuthorizationPolicy.permissions_for(context.membership.role)),
             created_at=business.created_at,

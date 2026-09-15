@@ -12,7 +12,11 @@ from recon_api.bootstrap.app_factory import create_app
 from recon_api.core.config.settings import Environment, Settings
 from recon_api.core.database.boundary import Database
 from recon_api.core.database.dependencies import get_database
-from recon_api.modules.businesses.domain.enums import BusinessOperatingMode, BusinessRole
+from recon_api.modules.businesses.domain.enums import (
+    BusinessOperatingMode,
+    BusinessRole,
+    BusinessWorkflowMode,
+)
 from recon_api.modules.businesses.infrastructure.models import BusinessRecord, MembershipRecord
 from recon_api.modules.financial_controls.infrastructure.models import (
     AuditEventRecord,
@@ -49,6 +53,7 @@ async def _post_business(
     key: str,
     name: str = "Bodega William",
     operating_mode: str = "SOLO",
+    workflow_mode: str = "FULL",
     currency: str = "PEN",
     timezone: str = "America/Lima",
     raise_app_exceptions: bool = True,
@@ -64,19 +69,19 @@ async def _post_business(
             json={
                 "name": name,
                 "operating_mode": operating_mode,
+                "workflow_mode": workflow_mode,
                 "currency": currency,
                 "timezone": timezone,
             },
         )
 
 
-@pytest.mark.parametrize(
-    "operating_mode",
-    [BusinessOperatingMode.SOLO, BusinessOperatingMode.TEAM],
-)
+@pytest.mark.parametrize("workflow_mode", list(BusinessWorkflowMode))
+@pytest.mark.parametrize("operating_mode", list(BusinessOperatingMode))
 async def test_create_business_bootstraps_exactly_one_owner(
     database: Database,
     operating_mode: BusinessOperatingMode,
+    workflow_mode: BusinessWorkflowMode,
 ) -> None:
     user = await _persist_user(database)
     app = _app_using_database(database)
@@ -86,12 +91,14 @@ async def test_create_business_bootstraps_exactly_one_owner(
         user_id=user.id,
         key=f"create-{operating_mode.value.lower()}-{uuid4()}",
         operating_mode=operating_mode.value,
+        workflow_mode=workflow_mode.value,
     )
     await app.state.database.dispose()
 
     assert response.status_code == 201
     body = response.json()
     assert body["operating_mode"] == operating_mode.value
+    assert body["workflow_mode"] == workflow_mode.value
     assert body["role"] == BusinessRole.OWNER.value
 
     async with database.transaction() as session:
@@ -117,6 +124,7 @@ async def test_create_business_bootstraps_exactly_one_owner(
 
         assert business is not None
         assert business.operating_mode is operating_mode
+        assert business.workflow_mode is workflow_mode
         assert len(memberships) == 1
         assert memberships[0].user_id == user.id
         assert memberships[0].role is BusinessRole.OWNER
@@ -128,6 +136,7 @@ async def test_create_business_bootstraps_exactly_one_owner(
             "business_id": str(business_id),
             "owner_user_id": str(user.id),
             "operating_mode": operating_mode.value,
+            "workflow_mode": workflow_mode.value,
         }
 
 
@@ -147,6 +156,7 @@ async def test_create_business_replays_and_rejects_changed_payload(database: Dat
     await app.state.database.dispose()
 
     assert first.status_code == 201
+    assert first.json()["workflow_mode"] == "FULL"
     assert replay.status_code == 201
     assert replay.json() == first.json()
     assert conflict.status_code == 409

@@ -10,7 +10,7 @@ from recon_api.modules.audit.domain.entities import AuditEvent
 from recon_api.modules.businesses.application.ports import BusinessAdministrationRepository
 from recon_api.modules.businesses.application.update_business import UpdateBusiness
 from recon_api.modules.businesses.domain.entities import Business
-from recon_api.modules.businesses.domain.enums import BusinessOperatingMode
+from recon_api.modules.businesses.domain.enums import BusinessOperatingMode, BusinessWorkflowMode
 from recon_api.modules.businesses.domain.errors import BusinessNotFoundError
 
 
@@ -61,11 +61,13 @@ async def test_update_business_success_and_audit() -> None:
         name="  Updated SaaS Platform  ",
         timezone="America/Bogota",
         operating_mode=BusinessOperatingMode.TEAM,
+        workflow_mode=BusinessWorkflowMode.DIGITAL_ONLY,
     )
 
     assert updated.name == "Updated SaaS Platform"
     assert updated.timezone == "America/Bogota"
     assert updated.operating_mode == BusinessOperatingMode.TEAM
+    assert updated.workflow_mode == BusinessWorkflowMode.DIGITAL_ONLY
     # INVARIANT: Currency remains immutable PEN
     assert updated.currency == "PEN"
 
@@ -75,10 +77,13 @@ async def test_update_business_success_and_audit() -> None:
     assert event.entity_type == "Business"
     assert event.entity_id == biz_id
     assert event.actor_user_id == actor_id
+    assert event.before is not None and event.after is not None
     assert event.before["name"] == "Original Name"
     assert event.before["currency"] == "PEN"
     assert event.after["name"] == "Updated SaaS Platform"
     assert event.after["currency"] == "PEN"
+    assert event.before["workflow_mode"] == "FULL"
+    assert event.after["workflow_mode"] == "DIGITAL_ONLY"
 
 
 @pytest.mark.anyio

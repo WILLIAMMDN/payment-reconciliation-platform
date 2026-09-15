@@ -178,6 +178,7 @@ async def test_update_branch() -> None:
 
     assert len(audit.events) == 1
     assert audit.events[0].action == "BRANCH_UPDATED"
+    assert audit.events[0].before is not None and audit.events[0].after is not None
     assert audit.events[0].before["name"] == "Old Name"
     assert audit.events[0].after["name"] == "New Name"
 

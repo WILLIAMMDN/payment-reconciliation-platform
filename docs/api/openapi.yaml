@@ -127,6 +127,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+    patch:
+      tags:
+      - businesses
+      summary: Update Current Business
+      description: Update audited, non-financial Business administration fields.
+      operationId: update_current_business_api_v1_businesses_current_patch
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BusinessUpdateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentBusinessResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/team/invitations:
     post:
       tags:
@@ -934,6 +969,22 @@ paths:
           minimum: 0
           default: 0
           title: Offset
+      - name: source
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/PaymentSource'
+          - type: 'null'
+          title: Source
+      - name: method
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - $ref: '#/components/schemas/PaymentMethod'
+          - type: 'null'
+          title: Method
       - name: X-Business-Id
         in: header
         required: true
@@ -951,6 +1002,92 @@ paths:
                 items:
                   $ref: '#/components/schemas/PaymentRead'
                 title: Response List Payments Api V1 Payments Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/payments/quick-capture:
+    post:
+      tags:
+      - payments
+      summary: Record Quick Capture
+      description: Record a standalone digital declaration without a Sale or cash Shift.
+      operationId: record_quick_capture_api_v1_payments_quick_capture_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          title: Idempotency-Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuickCapturePaymentCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentRead'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/payments/digital-summary:
+    get:
+      tags:
+      - payments
+      summary: Get Digital Summary
+      description: Return provider/day totals and evidence exceptions for one bounded period.
+      operationId: get_digital_summary_api_v1_payments_digital_summary_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: period_start
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date-time
+          title: Period Start
+      - name: period_end
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date-time
+          title: Period End
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DigitalPaymentSummaryRead'
         '422':
           description: Validation Error
           content:
@@ -1838,6 +1975,9 @@ components:
           title: Name
         operating_mode:
           $ref: '#/components/schemas/BusinessOperatingMode'
+        workflow_mode:
+          $ref: '#/components/schemas/BusinessWorkflowMode'
+          default: FULL
         currency:
           type: string
           const: PEN
@@ -1873,6 +2013,8 @@ components:
           title: Timezone
         operating_mode:
           $ref: '#/components/schemas/BusinessOperatingMode'
+        workflow_mode:
+          $ref: '#/components/schemas/BusinessWorkflowMode'
         role:
           $ref: '#/components/schemas/BusinessRole'
         created_at:
@@ -1891,6 +2033,7 @@ components:
       - currency
       - timezone
       - operating_mode
+      - workflow_mode
       - role
       - created_at
       - updated_at
@@ -1912,6 +2055,41 @@ components:
       - WORKER
       title: BusinessRole
       description: Initial product roles without an enterprise RBAC hierarchy.
+    BusinessUpdateRequest:
+      properties:
+        name:
+          anyOf:
+          - type: string
+            maxLength: 200
+            minLength: 1
+          - type: 'null'
+          title: Name
+        timezone:
+          anyOf:
+          - type: string
+            maxLength: 64
+            minLength: 1
+          - type: 'null'
+          title: Timezone
+        operating_mode:
+          anyOf:
+          - $ref: '#/components/schemas/BusinessOperatingMode'
+          - type: 'null'
+        workflow_mode:
+          anyOf:
+          - $ref: '#/components/schemas/BusinessWorkflowMode'
+          - type: 'null'
+      additionalProperties: false
+      type: object
+      title: BusinessUpdateRequest
+      description: Safe mutable Business administration fields; currency is intentionally absent.
+    BusinessWorkflowMode:
+      type: string
+      enum:
+      - FULL
+      - DIGITAL_ONLY
+      title: BusinessWorkflowMode
+      description: Product workflow preference, intentionally separate from RBAC and plans.
     CaptureSource:
       type: string
       enum:
@@ -2327,6 +2505,8 @@ components:
           title: Timezone
         operating_mode:
           $ref: '#/components/schemas/BusinessOperatingMode'
+        workflow_mode:
+          $ref: '#/components/schemas/BusinessWorkflowMode'
         role:
           $ref: '#/components/schemas/BusinessRole'
         permissions:
@@ -2352,6 +2532,7 @@ components:
       - currency
       - timezone
       - operating_mode
+      - workflow_mode
       - role
       - permissions
       - created_at
@@ -3043,6 +3224,120 @@ components:
       - opening_cash
       title: OpenShiftRequest
       description: Payload to open a new shift.
+    DigitalExceptionSummaryRead:
+      properties:
+        pending_evidence:
+          type: integer
+          minimum: 0
+          title: Pending Evidence
+        processing_evidence:
+          type: integer
+          minimum: 0
+          title: Processing Evidence
+        needs_review:
+          type: integer
+          minimum: 0
+          title: Needs Review
+        possible_duplicates:
+          type: integer
+          minimum: 0
+          title: Possible Duplicates
+      type: object
+      required:
+      - pending_evidence
+      - processing_evidence
+      - needs_review
+      - possible_duplicates
+      title: DigitalExceptionSummaryRead
+    DigitalMethodSummaryRead:
+      properties:
+        method:
+          $ref: '#/components/schemas/PaymentMethod'
+        count:
+          type: integer
+          minimum: 0
+          title: Count
+        total_amount:
+          type: string
+          pattern: ^[0-9]+\.[0-9]{2}$
+          title: Total Amount
+      type: object
+      required:
+      - method
+      - count
+      - total_amount
+      title: DigitalMethodSummaryRead
+    DigitalDaySummaryRead:
+      properties:
+        day:
+          type: string
+          format: date
+          title: Day
+        count:
+          type: integer
+          minimum: 0
+          title: Count
+        total_amount:
+          type: string
+          pattern: ^[0-9]+\.[0-9]{2}$
+          title: Total Amount
+        by_method:
+          type: array
+          items:
+            $ref: '#/components/schemas/DigitalMethodSummaryRead'
+          title: By Method
+      type: object
+      required:
+      - day
+      - count
+      - total_amount
+      - by_method
+      title: DigitalDaySummaryRead
+    DigitalPaymentSummaryRead:
+      properties:
+        period_start:
+          type: string
+          format: date-time
+          title: Period Start
+        period_end:
+          type: string
+          format: date-time
+          title: Period End
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          title: Currency
+        count:
+          type: integer
+          minimum: 0
+          title: Count
+        total_amount:
+          type: string
+          pattern: ^[0-9]+\.[0-9]{2}$
+          title: Total Amount
+        by_method:
+          type: array
+          items:
+            $ref: '#/components/schemas/DigitalMethodSummaryRead'
+          title: By Method
+        by_day:
+          type: array
+          items:
+            $ref: '#/components/schemas/DigitalDaySummaryRead'
+          title: By Day
+        exceptions:
+          $ref: '#/components/schemas/DigitalExceptionSummaryRead'
+      type: object
+      required:
+      - period_start
+      - period_end
+      - currency
+      - count
+      - total_amount
+      - by_method
+      - by_day
+      - exceptions
+      title: DigitalPaymentSummaryRead
     PaymentAllocationRead:
       properties:
         payment_id:
@@ -3106,6 +3401,41 @@ components:
       - currency
       title: PaymentCreate
       description: One full payment tender for one Sale; Shift is server-derived.
+    QuickCapturePaymentCreate:
+      properties:
+        client_capture_id:
+          type: string
+          format: uuid
+          title: Client Capture Id
+        method:
+          $ref: '#/components/schemas/PaymentMethod'
+        amount:
+          type: string
+          pattern: ^[0-9]+\.[0-9]{2}$
+          title: Amount
+          description: Positive exact major-unit amount with exactly two fractional digits.
+          examples:
+          - '18.50'
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          title: Currency
+          examples:
+          - PEN
+        occurred_at:
+          type: string
+          format: date-time
+          title: Occurred At
+      additionalProperties: false
+      type: object
+      required:
+      - client_capture_id
+      - method
+      - amount
+      - currency
+      - occurred_at
+      title: QuickCapturePaymentCreate
+      description: Standalone digital declaration correlated to a durable client queue item.
     PaymentDuplicateCandidateRead:
       properties:
         candidate_id:
@@ -3203,6 +3533,25 @@ components:
       - BANK_TRANSFER
       title: PaymentMethod
       description: Payment methods accepted in VS02-001.
+    PaymentEvidenceSummaryStatus:
+      type: string
+      enum:
+      - PENDING_UPLOAD
+      - UPLOADED
+      - PROCESSING
+      - EXTRACTED
+      - NEEDS_REVIEW
+      - REVIEWED
+      title: PaymentEvidenceSummaryStatus
+      description: Payment-level evidence projection without implying bank confirmation.
+    PaymentSource:
+      type: string
+      enum:
+      - QADRA_SALE
+      - QUICK_CAPTURE
+      - EXTERNAL_SYSTEM
+      title: PaymentSource
+      description: Origin of a Payment financial declaration.
     PaymentRead:
       properties:
         id:
@@ -3214,8 +3563,10 @@ components:
           format: uuid
           title: Business Id
         shift_id:
-          type: string
-          format: uuid
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
           title: Shift Id
         created_by_user_id:
           type: string
@@ -3244,6 +3595,15 @@ components:
         duplicate_status:
           $ref: '#/components/schemas/DuplicateStatus'
           default: NONE
+        source:
+          $ref: '#/components/schemas/PaymentSource'
+          default: QADRA_SALE
+        client_capture_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: Client Capture Id
         occurred_at:
           type: string
           format: date-time
@@ -3253,7 +3613,17 @@ components:
           format: date-time
           title: Created At
         allocation:
-          $ref: '#/components/schemas/PaymentAllocationRead'
+          anyOf:
+          - $ref: '#/components/schemas/PaymentAllocationRead'
+          - type: 'null'
+        evidence_status:
+          $ref: '#/components/schemas/PaymentEvidenceSummaryStatus'
+          default: PENDING_UPLOAD
+        evidence_count:
+          type: integer
+          minimum: 0
+          title: Evidence Count
+          default: 0
       type: object
       required:
       - id
@@ -3268,7 +3638,7 @@ components:
       - created_at
       - allocation
       title: PaymentRead
-      description: Public Payment with its atomically persisted allocation.
+      description: Public Payment with an optional Sale allocation and evidence projection.
     Permission:
       type: string
       enum:
@@ -3808,6 +4178,8 @@ components:
           title: Timezone
         operating_mode:
           $ref: '#/components/schemas/BusinessOperatingMode'
+        workflow_mode:
+          $ref: '#/components/schemas/BusinessWorkflowMode'
         role:
           $ref: '#/components/schemas/BusinessRole'
       additionalProperties: false
@@ -3818,6 +4190,7 @@ components:
       - currency
       - timezone
       - operating_mode
+      - workflow_mode
       - role
       title: UserBusinessResponse
       description: One business available to the authenticated user after login.

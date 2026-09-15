@@ -71,6 +71,7 @@ class SqlAlchemyBusinessContextRepository:
             currency=record.currency,
             timezone=record.timezone,
             operating_mode=record.operating_mode,
+            workflow_mode=record.workflow_mode,
             created_at=record.created_at,
             updated_at=record.updated_at,
         )
@@ -113,6 +114,7 @@ class SqlAlchemyBusinessAdministrationRepository:
         record.name = business.name
         record.timezone = business.timezone
         record.operating_mode = business.operating_mode
+        record.workflow_mode = business.workflow_mode
         record.updated_at = business.updated_at
         await self._session.flush()
         return SqlAlchemyBusinessContextRepository._to_business(record)

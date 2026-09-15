@@ -1,10 +1,10 @@
 """Strict HTTP schemas for Payment and Evidence commands."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from recon_api.core.money import CurrencyCode, ExactNonNegativeMoney
 from recon_api.modules.payments.domain.duplicates import (
@@ -16,7 +16,9 @@ from recon_api.modules.payments.domain.enums import (
     DuplicateStatus,
     EvidenceStatus,
     EvidenceType,
+    PaymentEvidenceSummaryStatus,
     PaymentMethod,
+    PaymentSource,
     PaymentVerificationStatus,
 )
 
@@ -30,6 +32,18 @@ class PaymentCreate(BaseModel):
     method: PaymentMethod
     amount: ExactNonNegativeMoney
     currency: CurrencyCode
+
+
+class QuickCapturePaymentCreate(BaseModel):
+    """One standalone digital declaration correlated to a durable client queue item."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    client_capture_id: UUID
+    method: PaymentMethod
+    amount: ExactNonNegativeMoney = Field(gt=0)
+    currency: CurrencyCode
+    occurred_at: AwareDatetime
 
 
 # Backward compatibility alias
@@ -54,16 +68,20 @@ class PaymentRead(BaseModel):
 
     id: UUID
     business_id: UUID
-    shift_id: UUID
+    shift_id: UUID | None
     created_by_user_id: UUID
     method: PaymentMethod
     amount: ExactNonNegativeMoney
     currency: CurrencyCode
     verification_status: Literal[PaymentVerificationStatus.RECORDED]
     duplicate_status: DuplicateStatus = DuplicateStatus.NONE
+    source: PaymentSource = PaymentSource.QADRA_SALE
+    client_capture_id: UUID | None = None
     occurred_at: datetime
     created_at: datetime
-    allocation: PaymentAllocationRead
+    allocation: PaymentAllocationRead | None
+    evidence_status: PaymentEvidenceSummaryStatus = PaymentEvidenceSummaryStatus.PENDING_UPLOAD
+    evidence_count: int = Field(default=0, ge=0)
 
 
 # Backward compatibility alias
@@ -135,3 +153,50 @@ class PaymentDuplicateCandidateRead(BaseModel):
     signals: list[DuplicateSignal]
     detected_at: datetime
     status: DuplicateCandidateStatus
+
+
+class DigitalMethodSummaryRead(BaseModel):
+    """Count and exact total for one digital provider/method."""
+
+    model_config = ConfigDict(frozen=True)
+
+    method: PaymentMethod
+    count: int = Field(ge=0)
+    total_amount: ExactNonNegativeMoney
+
+
+class DigitalDaySummaryRead(BaseModel):
+    """One calendar day in the Business timezone."""
+
+    model_config = ConfigDict(frozen=True)
+
+    day: date
+    count: int = Field(ge=0)
+    total_amount: ExactNonNegativeMoney
+    by_method: list[DigitalMethodSummaryRead]
+
+
+class DigitalExceptionSummaryRead(BaseModel):
+    """Payment-level exception counts; each Payment is counted at most once per field."""
+
+    model_config = ConfigDict(frozen=True)
+
+    pending_evidence: int = Field(ge=0)
+    processing_evidence: int = Field(ge=0)
+    needs_review: int = Field(ge=0)
+    possible_duplicates: int = Field(ge=0)
+
+
+class DigitalPaymentSummaryRead(BaseModel):
+    """Period reconciliation projection for valid digital declarations."""
+
+    model_config = ConfigDict(frozen=True)
+
+    period_start: AwareDatetime
+    period_end: AwareDatetime
+    currency: CurrencyCode
+    count: int = Field(ge=0)
+    total_amount: ExactNonNegativeMoney
+    by_method: list[DigitalMethodSummaryRead]
+    by_day: list[DigitalDaySummaryRead]
+    exceptions: DigitalExceptionSummaryRead

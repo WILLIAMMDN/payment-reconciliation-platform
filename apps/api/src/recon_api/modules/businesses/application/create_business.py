@@ -15,6 +15,7 @@ from recon_api.core.database.boundary import Database
 from recon_api.modules.businesses.domain.enums import (
     BusinessOperatingMode,
     BusinessRole,
+    BusinessWorkflowMode,
     MembershipStatus,
 )
 from recon_api.modules.businesses.infrastructure.models import BusinessRecord, MembershipRecord
@@ -44,21 +45,26 @@ class CreateBusinessCommand:
     idempotency_key: str
     name: str
     operating_mode: BusinessOperatingMode
+    workflow_mode: BusinessWorkflowMode
     currency: str
     timezone: str
     request_id: str
 
     @property
     def request_hash(self) -> str:
+        payload = {
+            "currency": self.currency,
+            "name": self.name,
+            "operating_mode": self.operating_mode.value,
+            "timezone": self.timezone,
+        }
+        # Preserve replay identity for pre-Capture-V2 FULL business commands.
+        if self.workflow_mode is not BusinessWorkflowMode.FULL:
+            payload["workflow_mode"] = self.workflow_mode.value
         canonical = {
             "actor_user_id": str(self.actor_user_id),
             "command_name": _COMMAND_NAME,
-            "payload": {
-                "currency": self.currency,
-                "name": self.name,
-                "operating_mode": self.operating_mode.value,
-                "timezone": self.timezone,
-            },
+            "payload": payload,
         }
         encoded = json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode()
         return hashlib.sha256(encoded).hexdigest()
@@ -106,7 +112,9 @@ class CreateBusiness:
             raise IdempotencyConflictError
         if record.response_status != 201 or record.response_body is None:
             raise IdempotencyStateError
-        return dict(record.response_body)
+        body = dict(record.response_body)
+        body.setdefault("workflow_mode", BusinessWorkflowMode.FULL.value)
+        return body
 
     @staticmethod
     async def _create(
@@ -117,6 +125,7 @@ class CreateBusiness:
             id=uuid4(),
             name=command.name,
             operating_mode=command.operating_mode,
+            workflow_mode=command.workflow_mode,
             currency=command.currency,
             timezone=command.timezone,
         )
@@ -157,6 +166,7 @@ class CreateBusiness:
             "business_id": str(business.id),
             "owner_user_id": str(command.actor_user_id),
             "operating_mode": command.operating_mode.value,
+            "workflow_mode": command.workflow_mode.value,
         }
         session.add_all(
             [
@@ -189,6 +199,7 @@ class CreateBusiness:
             "currency": business.currency,
             "timezone": business.timezone,
             "operating_mode": business.operating_mode.value,
+            "workflow_mode": business.workflow_mode.value,
             "role": BusinessRole.OWNER.value,
             "created_at": business.created_at.isoformat(),
             "updated_at": business.updated_at.isoformat(),

@@ -58,6 +58,7 @@ async def create_business(
             idempotency_key=idempotency_key,
             name=payload.name,
             operating_mode=payload.operating_mode,
+            workflow_mode=payload.workflow_mode,
             currency=payload.currency,
             timezone=payload.timezone,
             request_id=get_request_id(),
@@ -106,6 +107,7 @@ async def update_current_business(
         name=payload.name,
         timezone=payload.timezone,
         operating_mode=payload.operating_mode,
+        workflow_mode=payload.workflow_mode,
     )
     return CurrentBusinessResponse.from_context(
         BusinessContext(

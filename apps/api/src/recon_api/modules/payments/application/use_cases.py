@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -32,17 +32,21 @@ from recon_api.modules.payments.domain.enums import (
     EvidenceStatus,
     EvidenceType,
     PaymentMethod,
+    PaymentSource,
     PaymentVerificationStatus,
 )
 from recon_api.modules.payments.domain.errors import (
+    ClientCaptureConflictError,
     EvidenceAlreadyFinalizedError,
     EvidenceNotAllowedForCashError,
     EvidencePayloadTooLargeError,
     EvidenceVerificationFailedError,
     InvalidEvidenceMimeTypeError,
+    InvalidPaymentAmountError,
     PaymentAmountMismatchError,
     PaymentNotFoundError,
     SaleAlreadyAllocatedError,
+    StandaloneCashPaymentNotAllowedError,
 )
 from recon_api.modules.payments.infrastructure.repositories import SqlAlchemyPaymentRepository
 from recon_api.modules.payments.infrastructure.storage import (
@@ -60,27 +64,35 @@ MAX_EVIDENCE_SIZE_BYTES = 10 * 1024 * 1024
 
 def payment_response(
     payment: Payment,
-    allocation: PaymentAllocation,
+    allocation: PaymentAllocation | None,
 ) -> dict[str, Any]:
     """Build the canonical nested Payment response."""
     return {
         "id": str(payment.id),
         "business_id": str(payment.business_id),
-        "shift_id": str(payment.shift_id),
+        "shift_id": str(payment.shift_id) if payment.shift_id is not None else None,
         "created_by_user_id": str(payment.created_by_user_id),
         "method": payment.method.value,
         "amount": f"{payment.amount:.2f}",
         "currency": payment.currency,
         "verification_status": payment.verification_status.value,
         "duplicate_status": payment.duplicate_status.value,
+        "source": payment.source.value,
+        "client_capture_id": (
+            str(payment.client_capture_id) if payment.client_capture_id is not None else None
+        ),
         "occurred_at": payment.occurred_at.isoformat().replace("+00:00", "Z"),
         "created_at": payment.created_at.isoformat().replace("+00:00", "Z"),
-        "allocation": {
-            "payment_id": str(allocation.payment_id),
-            "sale_id": str(allocation.sale_id),
-            "allocated_amount": f"{allocation.allocated_amount:.2f}",
-            "currency": allocation.currency,
-        },
+        "allocation": (
+            {
+                "payment_id": str(allocation.payment_id),
+                "sale_id": str(allocation.sale_id),
+                "allocated_amount": f"{allocation.allocated_amount:.2f}",
+                "currency": allocation.currency,
+            }
+            if allocation is not None
+            else None
+        ),
     }
 
 
@@ -198,6 +210,8 @@ class RecordPayment:
                 occurred_at=now,
                 created_at=now,
                 duplicate_status=DuplicateStatus.NONE,
+                source=PaymentSource.QADRA_SALE,
+                client_capture_id=None,
             )
         )
         allocation = await repository.create_allocation(
@@ -233,6 +247,133 @@ class RecordPayment:
 
 
 RecordCashPayment = RecordPayment
+
+
+class RecordQuickCapturePayment:
+    """Record one shiftless, unallocated digital Payment declaration idempotently."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def execute(
+        self,
+        *,
+        business_id: UUID,
+        business_currency: str,
+        actor_user_id: UUID,
+        client_capture_id: UUID,
+        method: PaymentMethod,
+        amount: Decimal,
+        currency: str,
+        occurred_at: datetime,
+        idempotency_key: str,
+        request_id: str,
+    ) -> dict[str, Any]:
+        if method == PaymentMethod.CASH:
+            raise StandaloneCashPaymentNotAllowedError
+        if currency != business_currency:
+            raise CurrencyMismatchError
+        if amount <= Decimal("0.00"):
+            raise InvalidPaymentAmountError
+
+        canonical_occurred_at = (
+            occurred_at.astimezone(UTC)
+            if occurred_at.tzinfo is not None
+            else occurred_at.replace(tzinfo=UTC)
+        )
+        identity = CommandIdentity(
+            business_id=business_id,
+            key=idempotency_key,
+            command_name="RECORD_QUICK_CAPTURE_PAYMENT",
+            target_id=str(client_capture_id),
+            actor_user_id=actor_user_id,
+            payload={
+                "client_capture_id": str(client_capture_id),
+                "method": method.value,
+                "amount": f"{amount:.2f}",
+                "currency": currency,
+                "occurred_at": canonical_occurred_at.isoformat().replace("+00:00", "Z"),
+            },
+        )
+        replay = await find_completed_command(self._session, identity)
+        if replay is not None:
+            return replay.replay_body or {}
+
+        decision = await claim_command(self._session, identity)
+        if decision.is_replay:
+            return decision.replay_body or {}
+
+        await self._session.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
+            {"lock_key": f"quick-capture:{business_id}:{client_capture_id}"},
+        )
+        repository = SqlAlchemyPaymentRepository(self._session)
+        existing = await repository.get_by_client_capture_id(business_id, client_capture_id)
+        if existing is not None:
+            existing_occurred_at = (
+                existing.occurred_at.astimezone(UTC)
+                if existing.occurred_at.tzinfo is not None
+                else existing.occurred_at.replace(tzinfo=UTC)
+            )
+            if (
+                existing.source != PaymentSource.QUICK_CAPTURE
+                or existing.created_by_user_id != actor_user_id
+                or existing.method != method
+                or existing.amount != amount
+                or existing.currency != currency
+                or existing_occurred_at != canonical_occurred_at
+            ):
+                raise ClientCaptureConflictError
+            body = payment_response(existing, None)
+            await complete_command(
+                self._session,
+                record_id=decision.record_id,
+                response_status=201,
+                response_body=body,
+                result_entity_type="Payment",
+                result_entity_id=existing.id,
+            )
+            return body
+
+        now = datetime.now(UTC)
+        payment = await repository.create_payment(
+            Payment(
+                id=uuid4(),
+                business_id=business_id,
+                shift_id=None,
+                created_by_user_id=actor_user_id,
+                method=method,
+                amount=amount,
+                currency=currency,
+                verification_status=PaymentVerificationStatus.RECORDED,
+                occurred_at=canonical_occurred_at,
+                created_at=now,
+                duplicate_status=DuplicateStatus.NONE,
+                source=PaymentSource.QUICK_CAPTURE,
+                client_capture_id=client_capture_id,
+            )
+        )
+        body = payment_response(payment, None)
+        await record_financial_event(
+            self._session,
+            business_id=business_id,
+            actor_user_id=actor_user_id,
+            entity_type="Payment",
+            entity_id=payment.id,
+            action="DIGITAL_PAYMENT_QUICK_CAPTURE_RECORDED",
+            occurred_at=now,
+            request_id=request_id,
+            after=body,
+        )
+        await complete_command(
+            self._session,
+            record_id=decision.record_id,
+            response_status=201,
+            response_body=body,
+            result_entity_type="Payment",
+            result_entity_id=payment.id,
+        )
+        return body
 
 
 class CreateEvidenceUploadIntent:

@@ -11,8 +11,8 @@ from recon_api.modules.registers.application.ports import RegisterRepository
 from recon_api.modules.registers.domain.entities import Register
 from recon_api.modules.registers.domain.enums import RegisterStatus
 from recon_api.modules.registers.domain.errors import (
-    BranchNotFoundInBusinessError,
     BranchNotActiveError,
+    BranchNotFoundInBusinessError,
     RegisterCodeAlreadyExistsError,
     RegisterHasOpenShiftError,
     RegisterNotFoundError,

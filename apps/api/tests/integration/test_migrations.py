@@ -15,7 +15,7 @@ from sqlalchemy.pool import NullPool
 pytestmark = pytest.mark.integration
 
 _API_ROOT = Path(__file__).parents[2]
-_HEAD_REVISION = "0016_plan_subscriptions"
+_HEAD_REVISION = "0017_capture_v2_payment_workflow"
 
 
 async def _create_database(database_url: str, database_name: str) -> None:
@@ -122,6 +122,7 @@ def test_migration_chain_step_by_step(
         "0014_guard_search_path",
         "0015_business_branding",
         "0016_plan_subscriptions",
+        "0017_capture_v2_payment_workflow",
     ]
 
     asyncio.run(_create_database(integration_database_url, database_name))
@@ -194,6 +195,49 @@ def test_team_migration_backfills_existing_memberships_active(
         asyncio.run(_insert_pre_team_membership())
         command.upgrade(config, "0013_team_membership_lifecycle")
         assert asyncio.run(_membership_status()) == "ACTIVE"
+    finally:
+        asyncio.run(_drop_database(integration_database_url, database_name))
+
+
+def test_capture_v2_migration_defaults_existing_businesses_to_full(
+    integration_database_url: str,
+) -> None:
+    database_name = f"recon_capture_v2_default_{uuid4().hex}"
+    migration_url = make_url(integration_database_url).set(database=database_name)
+    rendered_migration_url = migration_url.render_as_string(hide_password=False)
+    config = Config(str(_API_ROOT / "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", rendered_migration_url.replace("%", "%%"))
+    business_id = uuid4()
+
+    async def _insert_business() -> None:
+        engine = create_async_engine(rendered_migration_url, poolclass=NullPool)
+        try:
+            async with engine.begin() as connection:
+                await connection.execute(
+                    text("INSERT INTO businesses (id, name) VALUES (:id, 'Legacy Business')"),
+                    {"id": business_id},
+                )
+        finally:
+            await engine.dispose()
+
+    async def _read_workflow_mode() -> str | None:
+        engine = create_async_engine(rendered_migration_url, poolclass=NullPool)
+        try:
+            async with engine.connect() as connection:
+                value = await connection.scalar(
+                    text("SELECT workflow_mode FROM businesses WHERE id = :id"),
+                    {"id": business_id},
+                )
+                return str(value) if value is not None else None
+        finally:
+            await engine.dispose()
+
+    asyncio.run(_create_database(integration_database_url, database_name))
+    try:
+        command.upgrade(config, "0016_plan_subscriptions")
+        asyncio.run(_insert_business())
+        command.upgrade(config, "0017_capture_v2_payment_workflow")
+        assert asyncio.run(_read_workflow_mode()) == "FULL"
     finally:
         asyncio.run(_drop_database(integration_database_url, database_name))
 

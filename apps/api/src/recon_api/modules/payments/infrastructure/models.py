@@ -1,4 +1,4 @@
-"""SQLAlchemy persistence for cash Payments and full allocations."""
+"""SQLAlchemy persistence for Payment declarations, allocations, and evidence."""
 
 from datetime import datetime
 from decimal import Decimal
@@ -28,6 +28,7 @@ from recon_api.modules.payments.domain.enums import (
     EvidenceStatus,
     EvidenceType,
     PaymentMethod,
+    PaymentSource,
     PaymentVerificationStatus,
 )
 from recon_api.modules.sales.infrastructure.models import SaleRecord  # noqa: F401
@@ -35,7 +36,7 @@ from recon_api.modules.shifts.infrastructure.models import ShiftRecord  # noqa: 
 
 
 class PaymentRecord(Base):
-    """Persistent payment tender with immutable currency and Shift snapshots."""
+    """Persistent tender; Shift is required only for the QADRA_SALE source."""
 
     __tablename__ = "payments"
     __table_args__ = (
@@ -52,20 +53,41 @@ class PaymentRecord(Base):
             ")",
             name="ck_payments_duplicate_status",
         ),
+        CheckConstraint(
+            "source IN ('QADRA_SALE', 'QUICK_CAPTURE', 'EXTERNAL_SYSTEM')",
+            name="ck_payments_source",
+        ),
+        CheckConstraint(
+            "(source = 'QADRA_SALE' AND shift_id IS NOT NULL "
+            "AND client_capture_id IS NULL) OR "
+            "(source = 'QUICK_CAPTURE' AND shift_id IS NULL "
+            "AND method <> 'CASH' AND client_capture_id IS NOT NULL) OR "
+            "(source = 'EXTERNAL_SYSTEM' AND method <> 'CASH')",
+            name="ck_payments_source_context",
+        ),
         UniqueConstraint("id", "business_id", name="uq_payments_id_business_id"),
+        UniqueConstraint(
+            "business_id", "client_capture_id", name="uq_payments_business_client_capture"
+        ),
         ForeignKeyConstraint(
             ["shift_id", "business_id"],
             ["shifts.id", "shifts.business_id"],
             name="fk_payments_shift_business",
         ),
         Index("ix_payments_business_id_shift_id", "business_id", "shift_id"),
+        Index(
+            "ix_payments_business_occurred_method",
+            "business_id",
+            "occurred_at",
+            "method",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(PostgreSQLUUID(as_uuid=True), primary_key=True, default=uuid4)
     business_id: Mapped[UUID] = mapped_column(
         PostgreSQLUUID(as_uuid=True), ForeignKey("businesses.id"), nullable=False
     )
-    shift_id: Mapped[UUID] = mapped_column(PostgreSQLUUID(as_uuid=True), nullable=False)
+    shift_id: Mapped[UUID | None] = mapped_column(PostgreSQLUUID(as_uuid=True), nullable=True)
     created_by_user_id: Mapped[UUID] = mapped_column(
         PostgreSQLUUID(as_uuid=True), ForeignKey("users.id"), nullable=False
     )
@@ -74,6 +96,12 @@ class PaymentRecord(Base):
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     verification_status: Mapped[str] = mapped_column(String(24), nullable=False)
     duplicate_status: Mapped[str] = mapped_column(String(32), default="NONE", nullable=False)
+    source: Mapped[str] = mapped_column(
+        String(24), default="QADRA_SALE", server_default="QADRA_SALE", nullable=False
+    )
+    client_capture_id: Mapped[UUID | None] = mapped_column(
+        PostgreSQLUUID(as_uuid=True), nullable=True
+    )
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
@@ -90,6 +118,8 @@ class PaymentRecord(Base):
             occurred_at=self.occurred_at,
             created_at=self.created_at,
             duplicate_status=DuplicateStatus(self.duplicate_status),
+            source=PaymentSource(self.source),
+            client_capture_id=self.client_capture_id,
         )
 
 

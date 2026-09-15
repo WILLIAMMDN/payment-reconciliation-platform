@@ -4,7 +4,7 @@ from http import HTTPStatus
 
 import pytest
 
-from recon_api.modules.businesses.domain.enums import BusinessRole
+from recon_api.modules.businesses.domain.enums import BusinessRole, BusinessWorkflowMode
 from recon_api.modules.businesses.domain.errors import PermissionDeniedError
 from recon_api.modules.businesses.domain.permissions import (
     AuthorizationPolicy,
@@ -94,3 +94,13 @@ def test_permission_denied_error_structure() -> None:
     assert "WORKER" in str(err)
     assert "create_branch" in str(err)
 
+
+@pytest.mark.parametrize("workflow_mode", list(BusinessWorkflowMode))
+@pytest.mark.parametrize("role", list(BusinessRole))
+def test_workflow_mode_does_not_change_role_permissions(
+    workflow_mode: BusinessWorkflowMode, role: BusinessRole
+) -> None:
+    assert workflow_mode in BusinessWorkflowMode
+    assert AuthorizationPolicy.permissions_for(role) == tuple(
+        permission for permission in Permission if has_permission(role, permission)
+    )

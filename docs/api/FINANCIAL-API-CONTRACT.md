@@ -1,7 +1,9 @@
 # Financial API Contract — Vertical Slice 01
 
 Status: Implemented contract, corrected by FLOW-STABILIZATION-001-API for operational
-Sale and Payment reads.
+Sale and Payment reads, and extended by
+[`CAPTURE-V2-API-CONTRACT.md`](CAPTURE-V2-API-CONTRACT.md). Capture V2 supersedes legacy
+statements below that every Payment must have an allocation or that `source` is absent.
 
 This document defines the HTTP boundary for FIN-001 and prepares the read and
 close boundary for FIN-002. The implemented API remains documented separately
@@ -114,7 +116,9 @@ outbox event commit atomically.
 | `/api/v1/sales/{sale_id}` | GET | IMPLEMENTED | `sale_id` path UUID | `200 SaleRead` | N/A | `view_sale` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | `GetSale` |
 | `/api/v1/sales/{sale_id}/payments` | GET | IMPLEMENTED | `sale_id` path UUID | `200 PaymentRead[]` | N/A | `view_payment` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | `PaymentQueries.list_for_sale` |
 | `/api/v1/payments` | POST | IMPLEMENTED | `PaymentCreate` | `201 PaymentRead` | REQUIRED | `create_cash_payment` or `create_digital_payment`, selected by method | `RecordPayment` |
+| `/api/v1/payments/quick-capture` | POST | IMPLEMENTED | `QuickCapturePaymentCreate` | `201 PaymentRead` | REQUIRED | `create_digital_payment` | `RecordQuickCapturePayment` |
 | `/api/v1/payments` | GET | IMPLEMENTED | `limit` (`1..100`, default `50`), `offset` (`>=0`, default `0`) | `200 PaymentRead[]`, newest first | N/A | `view_payment` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | `PaymentQueries.list_payments` |
+| `/api/v1/payments/digital-summary` | GET | IMPLEMENTED | offset-aware `period_start`, `period_end` (max 366 days) | `200 DigitalPaymentSummaryRead` | N/A | `view_payment` | `DigitalPaymentSummaryQueries` |
 | `/api/v1/payments/{payment_id}` | GET | IMPLEMENTED | `payment_id` path UUID | `200 PaymentRead` | N/A | `view_payment` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | `PaymentQueries.get_payment` |
 | `/api/v1/payments/{payment_id}/allocations` | POST | DEFERRED | None in VS01 | None in VS01 | N/A | Not exposed | NOT IMPLEMENTED |
 | `/api/v1/cash-movements` | POST | IMPLEMENTED | `CashMovementCreate` | `201 CashMovementRead` | REQUIRED | `create_cash_movement` (see [PERMISSIONS.md](../security/PERMISSIONS.md)) | `CreateCashMovement` |

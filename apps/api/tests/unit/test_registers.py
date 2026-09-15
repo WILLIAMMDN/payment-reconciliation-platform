@@ -234,7 +234,9 @@ async def test_update_register() -> None:
     now = datetime.now(UTC)
     repo = InMemoryRegisterRepository(valid_branches={(biz_id, branch_id)})
     audit = InMemoryAuditWriter()
-    reg = Register(uuid4(), biz_id, branch_id, "Old Name", "CAJA-01", RegisterStatus.ACTIVE, now, now)
+    reg = Register(
+        uuid4(), biz_id, branch_id, "Old Name", "CAJA-01", RegisterStatus.ACTIVE, now, now
+    )
     await repo.create(reg)
 
     use_case = UpdateRegister(repo, audit)
@@ -252,6 +254,7 @@ async def test_update_register() -> None:
 
     assert len(audit.events) == 1
     assert audit.events[0].action == "REGISTER_UPDATED"
+    assert audit.events[0].before is not None and audit.events[0].after is not None
     assert audit.events[0].before["name"] == "Old Name"
     assert audit.events[0].after["name"] == "Caja Actualizada"
 
@@ -270,7 +273,9 @@ async def test_change_register_status_and_open_shift_protection() -> None:
         registers_with_open_shift={(biz_id, register_id)},
     )
     audit = InMemoryAuditWriter()
-    reg = Register(register_id, biz_id, branch_id, "Caja 1", "CAJA-01", RegisterStatus.ACTIVE, now, now)
+    reg = Register(
+        register_id, biz_id, branch_id, "Caja 1", "CAJA-01", RegisterStatus.ACTIVE, now, now
+    )
     await repo.create(reg)
 
     change_status = ChangeRegisterStatus(repo, audit)

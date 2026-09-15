@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -146,8 +147,24 @@ async def test_digital_payment_records_and_allocates_successfully(
         assert body["currency"] == "PEN"
         assert body["verification_status"] == "RECORDED"
         assert body["duplicate_status"] == "NONE"
+        assert body["source"] == "QADRA_SALE"
+        assert body["client_capture_id"] is None
+        assert body["shift_id"] == str(env.shift.id)
         assert body["allocation"]["sale_id"] == sale["id"]
         assert body["allocation"]["allocated_amount"] == "75.50"
+
+        period_start = body["occurred_at"]
+        period_end = (
+            datetime.fromisoformat(period_start.replace("Z", "+00:00")) + timedelta(seconds=1)
+        ).isoformat()
+        summary = await client.get(
+            "/api/v1/payments/digital-summary",
+            params={"period_start": period_start, "period_end": period_end},
+            headers=headers,
+        )
+        assert summary.status_code == 200
+        assert summary.json()["count"] == 1
+        assert summary.json()["total_amount"] == "75.50"
 
         # Verify DB persistence
         payment_id = UUID(body["id"])
@@ -158,6 +175,8 @@ async def test_digital_payment_records_and_allocates_successfully(
         assert payment_row.method == method
         assert payment_row.verification_status == "RECORDED"
         assert payment_row.duplicate_status == "NONE"
+        assert payment_row.source == "QADRA_SALE"
+        assert payment_row.client_capture_id is None
 
         # Verify Audit and Outbox events
         audit = await business_session.scalar(
@@ -249,6 +268,20 @@ async def test_digital_payment_does_not_alter_expected_cash(
             headers={**headers, "Idempotency-Key": f"pay-yape-{uuid4().hex}"},
         )
         assert pay_res.status_code == 201
+
+        quick_capture = await client.post(
+            "/api/v1/payments/quick-capture",
+            json={
+                "client_capture_id": str(uuid4()),
+                "method": "PLIN",
+                "amount": "25.00",
+                "currency": "PEN",
+                "occurred_at": "2026-09-15T15:30:00Z",
+            },
+            headers={**headers, "Idempotency-Key": f"quick-plin-{uuid4().hex}"},
+        )
+        assert quick_capture.status_code == 201
+        assert quick_capture.json()["shift_id"] is None
 
         # Check cash position again: cash_payments must still be 0.00, expected_cash still 100.00!
         pos_res_after = await client.get(

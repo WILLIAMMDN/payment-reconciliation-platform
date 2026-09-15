@@ -1,4 +1,4 @@
-"""Persistence operations for the atomic cash Payment unit."""
+"""Persistence operations for Payment, allocation, and evidence transaction units."""
 
 from uuid import UUID
 
@@ -40,6 +40,17 @@ class SqlAlchemyPaymentRepository:
         )
         return record.to_entity() if record is not None else None
 
+    async def get_by_client_capture_id(
+        self, business_id: UUID, client_capture_id: UUID
+    ) -> Payment | None:
+        record = await self._session.scalar(
+            select(PaymentRecord).where(
+                PaymentRecord.business_id == business_id,
+                PaymentRecord.client_capture_id == client_capture_id,
+            )
+        )
+        return record.to_entity() if record is not None else None
+
     async def create_payment(self, payment: Payment) -> Payment:
         record = PaymentRecord(
             id=payment.id,
@@ -51,6 +62,8 @@ class SqlAlchemyPaymentRepository:
             currency=payment.currency,
             verification_status=payment.verification_status.value,
             duplicate_status=payment.duplicate_status.value,
+            source=payment.source.value,
+            client_capture_id=payment.client_capture_id,
             occurred_at=payment.occurred_at,
             created_at=payment.created_at,
         )

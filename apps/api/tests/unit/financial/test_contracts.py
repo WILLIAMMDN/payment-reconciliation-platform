@@ -11,7 +11,10 @@ from recon_api.modules.cash_movements.presentation.schemas import (
     CashMovementReversalCreate,
 )
 from recon_api.modules.financial_controls.application.service import CommandIdentity
-from recon_api.modules.payments.presentation.schemas import CashPaymentCreate
+from recon_api.modules.payments.presentation.schemas import (
+    CashPaymentCreate,
+    QuickCapturePaymentCreate,
+)
 from recon_api.modules.sales.presentation.schemas import SaleCreate
 
 
@@ -39,6 +42,26 @@ def test_money_boundary_preserves_decimal_exactness() -> None:
     first = SaleCreate.model_validate(_sale_payload())
     second = SaleCreate.model_validate({**_sale_payload(), "total_amount": "0.20"})
     assert first.total_amount + second.total_amount == Decimal("0.30")
+
+
+def test_quick_capture_boundary_preserves_exact_money_and_requires_aware_time() -> None:
+    payload = {
+        "client_capture_id": str(uuid4()),
+        "method": "YAPE",
+        "amount": "0.10",
+        "currency": "PEN",
+        "occurred_at": "2026-09-15T10:30:00-05:00",
+    }
+    model = QuickCapturePaymentCreate.model_validate(payload)
+    assert model.amount + Decimal("0.20") == Decimal("0.30")
+
+    for invalid in (0.1, "0.001", "0.00", "-1.00"):
+        with pytest.raises(ValidationError):
+            QuickCapturePaymentCreate.model_validate({**payload, "amount": invalid})
+    with pytest.raises(ValidationError):
+        QuickCapturePaymentCreate.model_validate(
+            {**payload, "occurred_at": "2026-09-15T10:30:00"}
+        )
 
 
 def test_payment_rejects_shift_source_and_unsupported_methods() -> None:

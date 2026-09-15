@@ -24,6 +24,10 @@ Todas las mutaciones críticas → AuditEvent
   `BusinessContextService` (bootstrap 0/1/N negocios tras autenticarse).
 
 ## Conceptos
+- Relacion Capture V2: `Payment` es la declaracion financiera unica.
+  `source=QADRA_SALE` exige asignacion total a Sale y conserva el Shift abierto derivado;
+  `source=QUICK_CAPTURE` es digital, no fabrica Sale ni Shift de caja y converge por
+  `client_capture_id`. `EXTERNAL_SYSTEM` queda reservado sin endpoint de ingreso.
 - Sale: obligación comercial registrada por el negocio.
 - Payment: intento/registro de pago por un medio concreto.
 - Evidence: artefacto que respalda un pago (imagen, captura, notificación, etc.).

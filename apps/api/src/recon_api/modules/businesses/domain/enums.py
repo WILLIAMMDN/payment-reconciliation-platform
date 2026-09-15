@@ -32,3 +32,10 @@ class BusinessOperatingMode(StrEnum):
 
     SOLO = "SOLO"
     TEAM = "TEAM"
+
+
+class BusinessWorkflowMode(StrEnum):
+    """Product workflow preference, intentionally separate from RBAC and plans."""
+
+    FULL = "FULL"
+    DIGITAL_ONLY = "DIGITAL_ONLY"

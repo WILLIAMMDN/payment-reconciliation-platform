@@ -4,6 +4,10 @@ Status: VS02-001 ingestion contract extended by VS02-002 historical extraction,
 VS02-004 append-only human review, VS02-005 conservative duplicate detection, and
 ADR-012 retirement of OCR from the Render runtime.
 
+Capture V2 extends this same evidence pipeline to shiftless standalone digital Payments; see
+[`CAPTURE-V2-API-CONTRACT.md`](CAPTURE-V2-API-CONTRACT.md). No storage, finalization, extraction,
+review, or duplicate-detection path is duplicated.
+
 This contract defines the public HTTP boundary for digital payment recording, evidence upload intent, and evidence finalization. It guarantees that funds confirmation and OCR extraction remain strictly separate from payment and evidence ingestion (**Financial Invariant: Evidence analyzed != funds confirmed**).
 
 ---
@@ -368,8 +372,9 @@ the same key replays the exact response. A changed payload with that key returns
 - **Authorization**: `view_payment` (allowed for OWNER, ADMIN, WORKER)
 - **Query**: `limit` defaults to `50` and is constrained to `1..100`; `offset`
   defaults to `0` and must be non-negative.
-- Returns canonical `PaymentRead` objects newest first. Both Payment and allocation
-  are constrained by the active Business in the database query.
+- Returns canonical `PaymentRead` objects newest first. Payment, optional allocation, and evidence
+  projection are constrained by the active Business in the database query. Optional `source` and
+  `method` query filters support standalone capture history.
 
 ---
 

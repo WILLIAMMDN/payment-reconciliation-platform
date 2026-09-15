@@ -11,6 +11,7 @@ from recon_api.modules.payments.domain.enums import (
     EvidenceStatus,
     EvidenceType,
     PaymentMethod,
+    PaymentSource,
     PaymentVerificationStatus,
 )
 
@@ -31,7 +32,7 @@ class Payment:
 
     id: UUID
     business_id: UUID
-    shift_id: UUID
+    shift_id: UUID | None
     created_by_user_id: UUID
     method: PaymentMethod
     amount: Decimal
@@ -40,6 +41,8 @@ class Payment:
     occurred_at: datetime
     created_at: datetime
     duplicate_status: DuplicateStatus = DuplicateStatus.NONE
+    source: PaymentSource = PaymentSource.QADRA_SALE
+    client_capture_id: UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)

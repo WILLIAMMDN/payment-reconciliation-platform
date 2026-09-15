@@ -1,5 +1,6 @@
 """FastAPI route for atomic Payment recording and evidence ingestion."""
 
+from datetime import datetime
 from functools import lru_cache
 from typing import Annotated
 from uuid import UUID
@@ -22,14 +23,18 @@ from recon_api.modules.extraction.presentation.schemas import EvidenceExtraction
 from recon_api.modules.financial_controls.presentation.dependencies import require_idempotency_key
 from recon_api.modules.payments.application.ports import StoragePort
 from recon_api.modules.payments.application.queries import PaymentQueries
+from recon_api.modules.payments.application.summaries import DigitalPaymentSummaryQueries
 from recon_api.modules.payments.application.use_cases import (
     CreateEvidenceUploadIntent,
     FinalizePaymentEvidence,
     RecordPayment,
+    RecordQuickCapturePayment,
 )
-from recon_api.modules.payments.domain.enums import PaymentMethod
+from recon_api.modules.payments.domain.enums import PaymentMethod, PaymentSource
+from recon_api.modules.payments.domain.errors import InvalidDigitalSummaryPeriodError
 from recon_api.modules.payments.infrastructure.storage import S3CompatibleStorageAdapter
 from recon_api.modules.payments.presentation.schemas import (
+    DigitalPaymentSummaryRead,
     EvidenceFinalizeRequest,
     EvidenceUploadIntentRequest,
     EvidenceUploadIntentResponse,
@@ -37,6 +42,7 @@ from recon_api.modules.payments.presentation.schemas import (
     PaymentDuplicateCandidateRead,
     PaymentEvidenceRead,
     PaymentRead,
+    QuickCapturePaymentCreate,
 )
 
 router = APIRouter(prefix="/payments", tags=["payments"])
@@ -117,18 +123,72 @@ async def record_payment(
     )
 
 
+@router.post(
+    "/quick-capture",
+    response_model=PaymentRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def record_quick_capture(
+    payload: QuickCapturePaymentCreate,
+    context: Annotated[
+        BusinessContext,
+        Depends(require_permission(Permission.CREATE_DIGITAL_PAYMENT)),
+    ],
+    idempotency_key: Annotated[str, Depends(require_idempotency_key)],
+    session: Annotated[AsyncSession, Depends(get_database_session)],
+) -> dict[str, object]:
+    """Record a standalone digital declaration without a Sale or cash Shift."""
+    return await RecordQuickCapturePayment(session).execute(
+        business_id=context.current_business.id,
+        business_currency=context.current_business.currency,
+        actor_user_id=context.current_user.id,
+        client_capture_id=payload.client_capture_id,
+        method=payload.method,
+        amount=payload.amount,
+        currency=payload.currency,
+        occurred_at=payload.occurred_at,
+        idempotency_key=idempotency_key,
+        request_id=get_request_id(),
+    )
+
+
+@router.get("/digital-summary", response_model=DigitalPaymentSummaryRead)
+async def get_digital_summary(
+    period_start: Annotated[datetime, Query()],
+    period_end: Annotated[datetime, Query()],
+    context: Annotated[BusinessContext, Depends(require_permission(Permission.VIEW_PAYMENT))],
+    session: Annotated[AsyncSession, Depends(get_database_session)],
+) -> dict[str, object]:
+    """Return provider/day totals and evidence exceptions for one bounded period."""
+    if period_start.tzinfo is None or period_end.tzinfo is None:
+        raise InvalidDigitalSummaryPeriodError(
+            "period_start and period_end must include timezone offsets."
+        )
+    return await DigitalPaymentSummaryQueries(session).summarize(
+        business_id=context.current_business.id,
+        business_currency=context.current_business.currency,
+        business_timezone=context.current_business.timezone,
+        period_start=period_start,
+        period_end=period_end,
+    )
+
+
 @router.get("", response_model=list[PaymentRead])
 async def list_payments(
     context: Annotated[BusinessContext, Depends(require_permission(Permission.VIEW_PAYMENT))],
     session: Annotated[AsyncSession, Depends(get_database_session)],
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
+    source: Annotated[PaymentSource | None, Query()] = None,
+    method: Annotated[PaymentMethod | None, Query()] = None,
 ) -> list[dict[str, object]]:
     """List a bounded newest-first Payment history in the active Business."""
     return await PaymentQueries(session).list_payments(
         business_id=context.current_business.id,
         limit=limit,
         offset=offset,
+        source=source,
+        method=method,
     )
 
 

@@ -21,6 +21,7 @@ from recon_api.core.database.base import Base
 from recon_api.modules.businesses.domain.enums import (
     BusinessOperatingMode,
     BusinessRole,
+    BusinessWorkflowMode,
     InvitationStatus,
     MembershipStatus,
 )
@@ -37,6 +38,10 @@ class BusinessRecord(Base):
             "operating_mode IN ('SOLO', 'TEAM')",
             name="ck_businesses_operating_mode",
         ),
+        CheckConstraint(
+            "workflow_mode IN ('FULL', 'DIGITAL_ONLY')",
+            name="ck_businesses_workflow_mode",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(PostgreSQLUUID(as_uuid=True), primary_key=True, default=uuid4)
@@ -52,6 +57,12 @@ class BusinessRecord(Base):
         nullable=False,
         default=BusinessOperatingMode.SOLO,
         server_default=BusinessOperatingMode.SOLO.value,
+    )
+    workflow_mode: Mapped[BusinessWorkflowMode] = mapped_column(
+        Enum(BusinessWorkflowMode, native_enum=False, create_constraint=False, length=16),
+        nullable=False,
+        default=BusinessWorkflowMode.FULL,
+        server_default=BusinessWorkflowMode.FULL.value,
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()

@@ -173,7 +173,9 @@ class ChangeBranchStatus:
             raise BranchHasActiveRegistersError(branch_id)
 
         updated = replace(current, status=target_status, updated_at=datetime.now(UTC))
-        action = "BRANCH_ACTIVATED" if target_status == BranchStatus.ACTIVE else "BRANCH_DEACTIVATED"
+        action = (
+            "BRANCH_ACTIVATED" if target_status == BranchStatus.ACTIVE else "BRANCH_DEACTIVATED"
+        )
         return await _persist_branch_change(
             repository=self._repository,
             audit_writer=self._audit_writer,

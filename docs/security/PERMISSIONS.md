@@ -29,6 +29,10 @@ The platform models multi-tenant authorization through explicit business members
 4. **Autonomous Solo Operator (*"Trabajo solo"*)**: An `OWNER` can execute every operational and financial capability directly. The platform never requires an artificial `WORKER` account to run daily sales or shifts.
 5. **Team Delegation (*"Tengo equipo"*)**: In multi-user stores, `WORKER` users independently open shifts, record sales, take cash payments, record authorized operational movements, and close their own shifts without administrative bottlenecking.
 6. **Identity and Membership Lifecycle**: One authentication account represents one person. Memberships are never physically deleted; `INACTIVE` memberships cannot establish `BusinessContext`. Invitations grant only `ADMIN` or `WORKER`, persist only a one-way token hash, and require a normalized authenticated-email match for acceptance.
+7. **Workflow Preferences Are Not Authority**: `operating_mode` (`SOLO` / `TEAM`) and
+   `workflow_mode` (`FULL` / `DIGITAL_ONLY`) shape product experience only. Neither changes
+   Membership-derived permissions or plan entitlements. Standalone digital capture still requires
+   `create_digital_payment`; its evidence lifecycle still requires the existing evidence permissions.
 
 ---
 
