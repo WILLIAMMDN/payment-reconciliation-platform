@@ -89,11 +89,43 @@ export const routes: Routes = [
       },
       {
         path: 'settings',
-        canActivate: [permissionGuard('manage_business')],
-        loadChildren: () =>
-          import('./features/business-settings/business-settings.routes').then(
-            (m) => m.BUSINESS_SETTINGS_ROUTES
-          ),
+        children: [
+          {
+            path: '',
+            pathMatch: 'full',
+            canActivate: [permissionGuard('manage_business')],
+            loadChildren: () =>
+              import('./features/business-settings/business-settings.routes').then(
+                (m) => m.BUSINESS_SETTINGS_ROUTES
+              ),
+          },
+          {
+            path: 'identity',
+            canActivate: [permissionGuard('manage_business_settings')],
+            loadChildren: () =>
+              import('./features/business-identity/business-identity.routes').then(
+                (m) => m.BUSINESS_IDENTITY_ROUTES
+              ),
+          },
+          {
+            path: 'plan',
+            canActivate: [permissionGuard('view_subscription')],
+            loadChildren: () =>
+              import('./features/subscription/subscription.routes').then(
+                (m) => m.SUBSCRIPTION_ROUTES
+              ),
+          },
+        ],
+      },
+      {
+        path: 'business-identity',
+        pathMatch: 'full',
+        redirectTo: 'settings/identity',
+      },
+      {
+        path: 'plan',
+        pathMatch: 'full',
+        redirectTo: 'settings/plan',
       },
     ],
   },

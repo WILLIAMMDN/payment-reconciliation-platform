@@ -107,6 +107,14 @@ export class ShellComponent {
     this.businessService.hasPermission('manage_business')
   );
 
+  readonly canManageBusinessIdentity = computed(() =>
+    this.businessService.hasPermission('manage_business_settings')
+  );
+
+  readonly canViewSubscription = computed(() =>
+    this.businessService.hasPermission('view_subscription')
+  );
+
   readonly roleBadgeText = computed(() => {
     switch (this.role()) {
       case 'OWNER':
@@ -158,6 +166,14 @@ export class ShellComponent {
 
     if (this.canManageBusiness()) {
       items.push({ label: 'Configuración', path: '/settings', icon: 'setting' });
+    }
+
+    if (this.canManageBusinessIdentity()) {
+      items.push({ label: 'Identidad', path: '/settings/identity', icon: 'setting' });
+    }
+
+    if (this.canViewSubscription()) {
+      items.push({ label: 'Mi plan', path: '/settings/plan', icon: 'appstore' });
     }
 
     return items;

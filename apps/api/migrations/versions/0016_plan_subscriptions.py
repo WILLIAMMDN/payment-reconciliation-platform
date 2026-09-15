@@ -1,7 +1,7 @@
 """Add global plan catalog and tenant-scoped SaaS subscriptions.
 
-Revision ID: 0015_plan_subscriptions
-Revises: 0014_guard_search_path
+Revision ID: 0016_plan_subscriptions
+Revises: 0015_business_branding
 Create Date: 2026-09-14
 """
 
@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = "0015_plan_subscriptions"
-down_revision: str | Sequence[str] | None = "0014_guard_search_path"
+revision: str = "0016_plan_subscriptions"
+down_revision: str | Sequence[str] | None = "0015_business_branding"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

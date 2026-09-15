@@ -15,7 +15,7 @@ from sqlalchemy.pool import NullPool
 pytestmark = pytest.mark.integration
 
 _API_ROOT = Path(__file__).parents[2]
-_HEAD_REVISION = "0015_plan_subscriptions"
+_HEAD_REVISION = "0016_plan_subscriptions"
 
 
 async def _create_database(database_url: str, database_name: str) -> None:
@@ -120,7 +120,8 @@ def test_migration_chain_step_by_step(
         "0012_reconciliation_anomalies",
         "0013_team_membership_lifecycle",
         "0014_guard_search_path",
-        "0015_plan_subscriptions",
+        "0015_business_branding",
+        "0016_plan_subscriptions",
     ]
 
     asyncio.run(_create_database(integration_database_url, database_name))

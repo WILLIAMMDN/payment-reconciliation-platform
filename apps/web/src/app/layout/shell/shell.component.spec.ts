@@ -417,5 +417,25 @@ describe('ShellComponent', () => {
       const navItems = component.desktopNavItems();
       expect(navItems.some((item) => item.path === '/settings' && item.label === 'Configuración')).toBe(true);
     });
+
+    it('should expose Identidad only with manage_business_settings capability', () => {
+      mockPermissions.set(['manage_business_settings']);
+      fixture.detectChanges();
+
+      expect(component.canManageBusinessIdentity()).toBe(true);
+      expect(component.canManageBusiness()).toBe(false);
+      const navItems = component.desktopNavItems();
+      expect(navItems.some((item) => item.path === '/settings/identity' && item.label === 'Identidad')).toBe(true);
+      expect(navItems.some((item) => item.path === '/settings' && item.label === 'Configuración')).toBe(false);
+    });
+
+    it('should expose Mi plan to roles with view_subscription capability', () => {
+      mockPermissions.set(['view_subscription']);
+      fixture.detectChanges();
+
+      expect(component.canViewSubscription()).toBe(true);
+      const navItems = component.desktopNavItems();
+      expect(navItems.some((item) => item.path === '/settings/plan' && item.label === 'Mi plan')).toBe(true);
+    });
   });
 });
