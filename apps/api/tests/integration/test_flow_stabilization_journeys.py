@@ -201,7 +201,8 @@ async def test_business_to_reconciliation_http_journey(database: Database) -> No
             .select_from(OutboxEventRecord)
             .where(OutboxEventRecord.business_id == first_business_id)
         )
-        assert audit_count == 5
+        # Five financial events plus append-only BRANCH_CREATED and REGISTER_CREATED audits.
+        assert audit_count == 7
         assert outbox_count == 5
 
     await app.state.database.dispose()
