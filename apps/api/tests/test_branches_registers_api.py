@@ -1,5 +1,6 @@
 """HTTP contract and RBAC tests for branches and registers APIs."""
 
+from collections.abc import AsyncGenerator
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -64,7 +65,7 @@ async def test_worker_denied_from_mutating_branches_and_registers(
     async def use_business_context() -> BusinessContext:
         return context
 
-    async def fake_session() -> None:
+    async def fake_session() -> AsyncGenerator[None, None]:
         yield None
 
     app.dependency_overrides[get_business_context] = use_business_context

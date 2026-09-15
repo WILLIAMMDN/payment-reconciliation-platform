@@ -20,6 +20,7 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID, insert
+from sqlalchemy.engine import Connection
 
 from recon_api.core.config.settings import get_settings
 from recon_api.core.database.factories import create_database_engine
@@ -110,10 +111,14 @@ async def bootstrap() -> None:
             version_table = metadata.tables["alembic_version"]
             version = await connection.scalar(select(version_table.c.version_num))
             if version == "0004_shift_currency_snapshot":
-                def inspect_state(sync_connection):
+                def inspect_state(sync_connection: Connection) -> tuple[set[str], set[str]]:
                     inspector = inspect(sync_connection)
                     names = set(inspector.get_table_names())
-                    uniques = {item["name"] for item in inspector.get_unique_constraints("shifts")}
+                    uniques = {
+                        item["name"]
+                        for item in inspector.get_unique_constraints("shifts")
+                        if item["name"] is not None
+                    }
                     return names, uniques
 
                 names, uniques = await connection.run_sync(inspect_state)

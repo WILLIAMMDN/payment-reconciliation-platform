@@ -3,6 +3,7 @@
 import asyncio
 
 from sqlalchemy import inspect, text
+from sqlalchemy.engine import Connection
 
 from recon_api.core.config.settings import get_settings
 from recon_api.core.database.factories import create_database_engine
@@ -35,12 +36,13 @@ async def bootstrap() -> None:
                 text("select version_num from public.alembic_version")
             )
             if version == "0004_shift_currency_snapshot":
-                def inspect_state(sync_connection):
+                def inspect_state(sync_connection: Connection) -> tuple[set[str], set[str]]:
                     inspector = inspect(sync_connection)
                     names = set(inspector.get_table_names(schema="public"))
                     shift_uniques = {
                         item["name"]
                         for item in inspector.get_unique_constraints("shifts", schema="public")
+                        if item["name"] is not None
                     }
                     return names, shift_uniques
 
