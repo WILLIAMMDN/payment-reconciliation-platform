@@ -46,14 +46,14 @@
   color: #ffffff;
 }
 
-.pending-sync-pill {
+.pending-sync-status {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
   background: #fef3c7;
   border: 1px solid #fde68a;
-  border-radius: 20px;
+  border-radius: 8px;
   font-size: 12px;
   font-weight: 600;
   color: #92400e;
@@ -135,7 +135,6 @@
   color: var(--recon-color-ink);
 }
 
-/* Invariant Notice Card */
 .audit-notice-card {
   display: flex;
   align-items: flex-start;
@@ -170,7 +169,6 @@
   line-height: 1.4;
 }
 
-/* Filter bar */
 .filter-bar {
   display: flex;
   align-items: center;
@@ -216,7 +214,6 @@
   font-weight: 600;
 }
 
-/* Table */
 .table-container {
   background-color: var(--recon-color-surface);
   border: 1px solid var(--recon-color-border);
@@ -364,7 +361,6 @@
   font-size: 13px;
 }
 
-/* Mobile cards */
 .mobile-only {
   display: none;
 }
