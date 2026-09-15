@@ -45,6 +45,7 @@
 - Reportes
 - Sucursales
 - Usuarios/trabajadores
+- Mi plan (suscripción SaaS del negocio; OWNER/ADMIN en modo lectura)
 - Cuentas/medios de cobro
 - Auditoría
 
@@ -93,4 +94,3 @@ Estados de bootstrap y acceso:
 - `ready`: shell operacional según permisos autoritativos del backend.
 
 Nota: varios elementos son estados de una misma pantalla, no rutas independientes.
-

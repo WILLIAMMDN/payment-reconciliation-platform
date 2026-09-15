@@ -1,0 +1,109 @@
+<main class="plan-page" aria-labelledby="plan-page-title">
+  <header class="page-header">
+    <div>
+      <p class="eyebrow">Suscripción del negocio</p>
+      <h1 id="plan-page-title">Mi plan</h1>
+      <p class="page-description">Revisa las capacidades configuradas para el negocio activo.</p>
+    </div>
+  </header>
+
+  @if (state() === 'loading') {
+    <app-notice-banner
+      data-testid="subscription-loading"
+      variant="loading"
+      title="Cargando plan"
+      message="Estamos consultando la configuración del negocio activo."
+    />
+  } @else if (state() === 'error') {
+    <app-notice-banner
+      data-testid="subscription-error"
+      variant="error"
+      title="No pudimos cargar tu plan"
+      [message]="errorMessage()"
+      actionLabel="Reintentar"
+      (actionClick)="retry()"
+    />
+  } @else if (state() === 'empty') {
+    <app-empty-state
+      data-testid="subscription-empty"
+      icon="info-circle"
+      title="Este negocio no tiene un plan asociado"
+      message="La ausencia está registrada en el sistema. La gestión de facturación todavía no está configurada."
+    />
+  } @else if (subscription(); as current) {
+    <section class="plan-summary" data-testid="subscription-ready">
+      <div class="plan-identity">
+        <div>
+          <p class="section-label">Plan actual</p>
+          <h2>{{ current.plan.display_name }}</h2>
+          <p class="plan-code">Código: {{ current.plan.code }}</p>
+          @if (current.plan.description) {
+            <p class="plan-description">{{ current.plan.description }}</p>
+          }
+        </div>
+        <span
+          class="status-label"
+          [class.status-inactive]="statusLabel() === 'Inactivo'"
+          data-testid="subscription-status"
+        >
+          {{ statusLabel() }}
+        </span>
+      </div>
+
+      <app-notice-banner
+        variant="info"
+        title="Facturación no configurada"
+        message="Por ahora esta pantalla es informativa. No hay cobros, renovaciones ni cambios de plan disponibles desde Qadra."
+      />
+    </section>
+
+    <section class="capabilities" aria-labelledby="capabilities-title">
+      <div class="section-heading">
+        <h2 id="capabilities-title">Capacidades y límites</h2>
+        <p>Sólo se muestran valores configurados en el catálogo.</p>
+      </div>
+
+      @if (visibleCapabilities().length === 0) {
+        <app-empty-state
+          data-testid="capabilities-empty"
+          icon="info-circle"
+          title="Sin capacidades visibles"
+          message="Este plan aún no tiene capacidades visibles configuradas."
+        />
+      } @else {
+        <ul class="capability-list" data-testid="capabilities-list">
+          @for (capability of visibleCapabilities(); track capability.key) {
+            <li class="capability-row" [attr.data-testid]="'capability-' + capability.key">
+              <div class="capability-copy">
+                <div class="capability-title-line">
+                  <h3>{{ capability.display_name }}</h3>
+                  <span class="technical-key">{{ capability.key }}</span>
+                </div>
+                @if (capability.description) {
+                  <p>{{ capability.description }}</p>
+                }
+              </div>
+
+              <div class="capability-value">
+                @if (capability.value_type === 'BOOLEAN') {
+                  <span [class.value-disabled]="!capability.enabled">
+                    {{ capability.enabled ? 'Habilitada' : 'No habilitada' }}
+                  </span>
+                } @else {
+                  <span [class.value-disabled]="!capability.enabled">
+                    Límite: {{ capability.limit }}
+                  </span>
+                  @if (capability.usage !== null) {
+                    <small>Uso: {{ capability.usage }} de {{ capability.limit }}</small>
+                  } @else {
+                    <small>Uso no disponible</small>
+                  }
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+</main>

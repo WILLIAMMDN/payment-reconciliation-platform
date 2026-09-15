@@ -1692,6 +1692,70 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/subscription/current:
+    get:
+      tags:
+      - subscription
+      summary: Get the current business SaaS subscription
+      description: Return the subscription selected by the validated X-Business-Id context.
+      operationId: get_current_subscription_api_v1_subscription_current_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentSubscriptionRead'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/subscription/plans:
+    get:
+      tags:
+      - subscription
+      summary: List visible active plans
+      description: Return only real, operator-configured catalog rows; an empty catalog
+        is valid.
+      operationId: list_visible_plans_api_v1_subscription_plans_get
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/PlanRead'
+                type: array
+                title: Response List Visible Plans Api V1 Subscription Plans Get
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
 components:
   schemas:
     AnomalyDetailValue:
@@ -3217,6 +3281,8 @@ components:
       - view_sale
       - view_payment
       - manage_members
+      - view_subscription
+      - manage_subscription
       - create_sale
       - create_cash_payment
       - create_digital_payment
@@ -3755,6 +3821,219 @@ components:
       - role
       title: UserBusinessResponse
       description: One business available to the authenticated user after login.
+    BusinessSubscriptionRead:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        status:
+          $ref: '#/components/schemas/SubscriptionStatus'
+        plan:
+          $ref: '#/components/schemas/PlanRead'
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - status
+      - plan
+      - created_at
+      - updated_at
+      title: BusinessSubscriptionRead
+      description: Current internal plan assignment for the active Business.
+    CapabilityRead:
+      properties:
+        key:
+          type: string
+          title: Key
+        display_name:
+          type: string
+          title: Display Name
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        value_type:
+          $ref: '#/components/schemas/EntitlementValueType'
+        enabled:
+          type: boolean
+          title: Enabled
+        boolean_value:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Boolean Value
+        limit:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Limit
+        usage:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Usage
+          description: Null until a real, deterministic usage source exists for this key.
+        is_visible:
+          type: boolean
+          title: Is Visible
+        sort_order:
+          type: integer
+          title: Sort Order
+      additionalProperties: false
+      type: object
+      required:
+      - key
+      - display_name
+      - description
+      - value_type
+      - enabled
+      - boolean_value
+      - limit
+      - usage
+      - is_visible
+      - sort_order
+      title: CapabilityRead
+      description: Resolved semantic capability with optional measured usage.
+    CurrentSubscriptionRead:
+      properties:
+        business_id:
+          type: string
+          format: uuid
+          title: Business Id
+        subscription:
+          anyOf:
+          - $ref: '#/components/schemas/BusinessSubscriptionRead'
+          - type: 'null'
+        capabilities:
+          items:
+            $ref: '#/components/schemas/CapabilityRead'
+          type: array
+          title: Capabilities
+        billing_management_configured:
+          type: boolean
+          const: false
+          title: Billing Management Configured
+          default: false
+      additionalProperties: false
+      type: object
+      required:
+      - business_id
+      - subscription
+      - capabilities
+      title: CurrentSubscriptionRead
+      description: Tenant-scoped subscription summary safe for the business settings UI.
+    EntitlementValueType:
+      type: string
+      enum:
+      - BOOLEAN
+      - LIMIT
+      title: EntitlementValueType
+      description: Supported, strictly validated entitlement value shapes.
+    PlanEntitlementRead:
+      properties:
+        key:
+          type: string
+          title: Key
+        display_name:
+          type: string
+          title: Display Name
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        value_type:
+          $ref: '#/components/schemas/EntitlementValueType'
+        boolean_value:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Boolean Value
+        limit_value:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Limit Value
+        is_visible:
+          type: boolean
+          title: Is Visible
+        sort_order:
+          type: integer
+          title: Sort Order
+      additionalProperties: false
+      type: object
+      required:
+      - key
+      - display_name
+      - description
+      - value_type
+      - boolean_value
+      - limit_value
+      - is_visible
+      - sort_order
+      title: PlanEntitlementRead
+      description: Typed entitlement definition from the operator-configured catalog.
+    PlanRead:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        code:
+          type: string
+          title: Code
+        display_name:
+          type: string
+          title: Display Name
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        is_active:
+          type: boolean
+          title: Is Active
+        is_visible:
+          type: boolean
+          title: Is Visible
+        sort_order:
+          type: integer
+          title: Sort Order
+        entitlements:
+          items:
+            $ref: '#/components/schemas/PlanEntitlementRead'
+          type: array
+          title: Entitlements
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - code
+      - display_name
+      - description
+      - is_active
+      - is_visible
+      - sort_order
+      - entitlements
+      title: PlanRead
+      description: Real plan catalog data; pricing is intentionally absent.
+    SubscriptionStatus:
+      type: string
+      enum:
+      - ACTIVE
+      - INACTIVE
+      title: SubscriptionStatus
+      description: Internal access state, independent from any billing provider lifecycle.
     ValidationError:
       properties:
         loc:

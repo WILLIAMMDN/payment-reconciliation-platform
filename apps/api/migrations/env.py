@@ -37,6 +37,11 @@ from recon_api.modules.reconciliation.infrastructure.models import (
 from recon_api.modules.registers.infrastructure.models import RegisterRecord
 from recon_api.modules.sales.infrastructure.models import SaleRecord
 from recon_api.modules.shifts.infrastructure.models import ShiftRecord
+from recon_api.modules.subscriptions.infrastructure.models import (
+    BusinessSubscriptionRecord,
+    PlanEntitlementRecord,
+    PlanRecord,
+)
 
 config = context.config
 
@@ -66,6 +71,9 @@ _MAPPED_MODELS = (
     PaymentDuplicateCandidateRecord,
     ReconciliationRunRecord,
     ReconciliationAnomalyRecord,
+    PlanRecord,
+    PlanEntitlementRecord,
+    BusinessSubscriptionRecord,
 )
 
 

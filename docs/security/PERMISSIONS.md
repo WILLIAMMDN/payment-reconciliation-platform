@@ -2,7 +2,8 @@
 
 Status: Frozen by **AUTHZ-001**, extended by **VS02-004** for human evidence review,
 corrected by **FLOW-STABILIZATION-001-API** for operational Sale and Payment reads,
-and extended by **TEAM-API-001** for team governance.
+extended by **TEAM-API-001** for team governance, and extended by the subscription foundation
+for read-only SaaS plan visibility.
 
 This document defines the formal authorization policy, role definitions, permission matrix, operational enforcement, and denial semantics for the platform.
 
@@ -50,6 +51,8 @@ Allowed values:
 | `view_sale` | `ALLOW` | `ALLOW` | `ALLOW` | Sale history and Sale detail are operational views required by daily cashier work. They expose immutable Sale facts, not financial audit snapshots. |
 | `view_payment` | `ALLOW` | `ALLOW` | `ALLOW` | Payment history, Payment detail, allocation, evidence status, extraction, and duplicate-candidate reads are operational views. They do not expose audit before/after snapshots. |
 | `manage_members` | `ALLOW` | `DENY` | `DENY` | Invitations, member listing, role changes, and membership activation are ownership governance. OWNER memberships are immutable and cannot be deactivated. |
+| `view_subscription` | `ALLOW` | `ALLOW` | `DENY` | Owners and administrators may inspect the active Business plan and capabilities. This does not grant billing mutation authority. |
+| `manage_subscription` | `ALLOW` | `DENY` | `DENY` | Reserved authority for a future secure billing/admin boundary. No runtime mutation endpoint exists in the current foundation. |
 | **Financial Actions (Enforced in FIN-001 / FIN-002 / VS02)** | | | | |
 | `create_sale` | `ALLOW` | `ALLOW` | `ALLOW` | Recording commercial sales obligations is a core cashier activity, also executable by owners/admins. |
 | `create_cash_payment` | `ALLOW` | `ALLOW` | `ALLOW` | Receiving physical cash and recording payment tender is performed at the point of sale. |

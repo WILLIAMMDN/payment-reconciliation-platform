@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Canonical operating modes and membership roles per AUTHZ-001 and PRODUCT-FLOW-001A.
  */
 export type BusinessOperatingMode = 'SOLO' | 'TEAM';
@@ -16,6 +16,8 @@ export type Permission =
   | 'view_shift'
   | 'view_sale'
   | 'view_payment'
+  | 'view_subscription'
+  | 'manage_subscription'
   | 'create_sale'
   | 'create_cash_payment'
   | 'create_digital_payment'
@@ -108,5 +110,3 @@ export interface BusinessUpdateDto {
   readonly timezone?: string;
   readonly operating_mode?: BusinessOperatingMode;
 }
-
-

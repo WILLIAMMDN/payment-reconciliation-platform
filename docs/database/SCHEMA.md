@@ -15,6 +15,28 @@ UNIQUE(business_id,user_id)
 
 Roles iniciales: OWNER, ADMIN, WORKER.
 
+## plans
+id, code, display_name, description, is_active, is_visible, sort_order, created_at, updated_at
+UNIQUE(code)
+
+Catálogo SaaS global: no se duplica por Business. La migración no crea nombres comerciales,
+precios, ciclos ni un plan beta implícito.
+
+## plan_entitlements
+id, plan_id, key, display_name, description, value_type, boolean_value, limit_value,
+is_visible, sort_order
+UNIQUE(plan_id,key)
+
+`value_type`: `BOOLEAN` exige exclusivamente `boolean_value`; `LIMIT` exige exclusivamente
+`limit_value >= 0`. La clave semántica desacopla capacidades de nombres de plan.
+
+## business_subscriptions
+id, business_id, plan_id, status, created_at, updated_at
+UNIQUE(business_id)
+
+`status`: `ACTIVE` o `INACTIVE`, como estado interno de disponibilidad, no como estado de un
+proveedor de cobro. No existe tabla de uso hasta definir una métrica autoritativa calculable.
+
 `Business` es la entidad de producto. "Tenant" se reserva para describir el aislamiento técnico;
 las tablas siguientes son futuras y usarán `business_id`, no una entidad `Tenant` duplicada.
 

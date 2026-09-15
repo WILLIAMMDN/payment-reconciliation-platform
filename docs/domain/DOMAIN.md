@@ -2,6 +2,7 @@
 
 Tenant → Branch → Register → Shift
 Tenant → Membership → User
+Business → BusinessSubscription → Plan → Entitlement
 Shift → Sale → SaleItem
 Sale ↔ Payment mediante PaymentAllocation
 Payment → PaymentEvidence → Extraction
@@ -9,6 +10,9 @@ Payment/Sale/Shift → Reconciliation → Anomaly
 Shift → CashMovement
 Shift → CashClose
 Todas las mutaciones críticas → AuditEvent
+
+`BusinessSubscription` es el plan SaaS del negocio y no una `Membership` de equipo. Ver
+`docs/domain/SUBSCRIPTIONS.md`.
 
 ## Cuenta vs. negocio (ACCOUNT-FLOW-001)
 - Account (identidad Supabase, `signup`): representa exactamente UNA persona. Nunca hay

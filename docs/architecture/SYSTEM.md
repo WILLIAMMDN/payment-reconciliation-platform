@@ -17,6 +17,7 @@ Modular monolith + workers asíncronos. Separación fuerte por módulos; extracc
 - anomalies
 - closing
 - audit
+- subscriptions (plan/capability reads; provider-agnostic)
 - billing_admin (posterior)
 
 ## Frontend

@@ -1,4 +1,4 @@
-﻿"""Canonical permissions and role-based authorization policy."""
+"""Canonical permissions and role-based authorization policy."""
 
 from enum import StrEnum
 from typing import Final
@@ -23,6 +23,8 @@ class Permission(StrEnum):
     MANAGE_BUSINESS_SETTINGS = "manage_business_settings"
     MANAGE_BRANCH = "manage_branch"
     MANAGE_REGISTER = "manage_register"
+    VIEW_SUBSCRIPTION = "view_subscription"
+    MANAGE_SUBSCRIPTION = "manage_subscription"
 
     # Financial permissions (enforced in FIN-001 / FIN-002 / VS02)
     CREATE_SALE = "create_sale"
@@ -63,6 +65,8 @@ ROLE_PERMISSIONS: Final[dict[BusinessRole, frozenset[Permission]]] = {
             Permission.MANAGE_BUSINESS_SETTINGS,
             Permission.MANAGE_BRANCH,
             Permission.MANAGE_REGISTER,
+            Permission.VIEW_SUBSCRIPTION,
+            Permission.MANAGE_SUBSCRIPTION,
             Permission.CREATE_SALE,
             Permission.CREATE_CASH_PAYMENT,
             Permission.CREATE_DIGITAL_PAYMENT,
@@ -88,6 +92,7 @@ ROLE_PERMISSIONS: Final[dict[BusinessRole, frozenset[Permission]]] = {
             Permission.MANAGE_BUSINESS_SETTINGS,
             Permission.MANAGE_BRANCH,
             Permission.MANAGE_REGISTER,
+            Permission.VIEW_SUBSCRIPTION,
             Permission.CREATE_SALE,
             Permission.CREATE_CASH_PAYMENT,
             Permission.CREATE_DIGITAL_PAYMENT,

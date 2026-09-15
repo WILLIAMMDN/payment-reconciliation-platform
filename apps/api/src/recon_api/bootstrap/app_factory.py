@@ -29,6 +29,7 @@ from recon_api.modules.reconciliation.presentation.router import router as recon
 from recon_api.modules.registers.presentation.router import router as registers_router
 from recon_api.modules.sales.presentation.router import router as sales_router
 from recon_api.modules.shifts.presentation.router import router as shifts_router
+from recon_api.modules.subscriptions.presentation.router import router as subscriptions_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -82,5 +83,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(cash_movements_router, prefix=resolved_settings.api_prefix)
     app.include_router(closing_router, prefix=resolved_settings.api_prefix)
     app.include_router(reconciliation_router, prefix=resolved_settings.api_prefix)
+    app.include_router(subscriptions_router, prefix=resolved_settings.api_prefix)
 
     return app
