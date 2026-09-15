@@ -12,7 +12,10 @@ import { NzIconDirective } from 'ng-zorro-antd/icon';
 import { NzMessageService } from 'ng-zorro-antd/message';
 
 import { BusinessContextService } from '../../../../core/business/business-context.service';
-import { BusinessOperatingMode } from '../../../../core/business/current-business.model';
+import {
+  BusinessOperatingMode,
+  BusinessWorkflowMode,
+} from '../../../../core/business/current-business.model';
 import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
 
 @Component({
@@ -38,6 +41,7 @@ export class BusinessSettingsPageComponent implements OnInit {
   readonly formName = signal<string>('');
   readonly formTimezone = signal<string>('America/Lima');
   readonly formOperatingMode = signal<BusinessOperatingMode>('TEAM');
+  readonly formWorkflowMode = signal<BusinessWorkflowMode>('FULL');
 
   readonly isSubmitting = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
@@ -60,6 +64,7 @@ export class BusinessSettingsPageComponent implements OnInit {
       this.formName.set(biz.name);
       this.formTimezone.set(biz.timezone || 'America/Lima');
       this.formOperatingMode.set(biz.operating_mode || 'TEAM');
+      this.formWorkflowMode.set(biz.workflow_mode || 'FULL');
     }
   }
 
@@ -78,6 +83,7 @@ export class BusinessSettingsPageComponent implements OnInit {
         name,
         timezone: this.formTimezone(),
         operating_mode: this.formOperatingMode(),
+        workflow_mode: this.formWorkflowMode(),
       })
       .subscribe({
         next: () => {

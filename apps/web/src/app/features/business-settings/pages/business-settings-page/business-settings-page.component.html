@@ -132,6 +132,56 @@
           </div>
         </div>
 
+        <hr class="section-divider" />
+
+        <!-- Section: Flujo de Operación (Workflow Mode) -->
+        <div class="form-section">
+          <h2 class="section-title">Flujo de Operación</h2>
+          <p class="section-desc">Personaliza la experiencia diaria del sistema sin alterar permisos de seguridad.</p>
+
+          <div class="radio-group" role="radiogroup" aria-label="Flujo de operación">
+            <label
+              class="radio-card"
+              [class.radio-selected]="formWorkflowMode() === 'FULL'"
+              [class.radio-disabled]="!canManageBusiness()"
+            >
+              <input
+                type="radio"
+                name="workflowMode"
+                value="FULL"
+                [ngModel]="formWorkflowMode()"
+                (ngModelChange)="formWorkflowMode.set($event)"
+                [disabled]="isSubmitting() || !canManageBusiness()"
+                data-testid="radio-workflow-full"
+              />
+              <div class="radio-content">
+                <span class="radio-title">Ventas + Cobros (Completo)</span>
+                <span class="radio-desc">Ideal si Qadra es tu sistema principal para registrar ventas, cobros, caja y cierre de turno.</span>
+              </div>
+            </label>
+
+            <label
+              class="radio-card"
+              [class.radio-selected]="formWorkflowMode() === 'DIGITAL_ONLY'"
+              [class.radio-disabled]="!canManageBusiness()"
+            >
+              <input
+                type="radio"
+                name="workflowMode"
+                value="DIGITAL_ONLY"
+                [ngModel]="formWorkflowMode()"
+                (ngModelChange)="formWorkflowMode.set($event)"
+                [disabled]="isSubmitting() || !canManageBusiness()"
+                data-testid="radio-workflow-digital-only"
+              />
+              <div class="radio-content">
+                <span class="radio-title">Solo Cobros Digitales (Yape / Plin)</span>
+                <span class="radio-desc">Diseñado para negocios que ya poseen otro POS o ERP y usan Qadra como capa de control y conciliación digital.</span>
+              </div>
+            </label>
+          </div>
+        </div>
+
         <!-- Form Footer -->
         @if (canManageBusiness()) {
           <footer class="form-footer">

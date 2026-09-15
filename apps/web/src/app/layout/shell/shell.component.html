@@ -106,17 +106,30 @@
           <div class="header-business-info" data-testid="header-business-info">
             <h1 class="header-heading" data-testid="business-name">{{ businessDisplayName() }}</h1>
             <span class="header-context">
-              {{ roleBadgeText() }}@if (roleBadgeText() && modeBadgeText()) {<span aria-hidden="true"> · </span>}{{ modeBadgeText() }}
+              {{ roleBadgeText() }}@if (roleBadgeText() && modeBadgeText()) {<span aria-hidden="true"> · </span>}{{ modeBadgeText() }}@if (workflowBadgeText()) {<span aria-hidden="true"> · </span><span class="workflow-badge" [attr.data-testid]="'badge-workflow-' + (workflowMode().toLowerCase())">{{ workflowBadgeText() }}</span>}
             </span>
           </div>
         </div>
 
         <div class="header-end">
-          @if (canCreateSale()) {
-            <a routerLink="/sales/new" class="header-primary-action desktop-only" aria-label="Registrar nueva venta">
+          @if (isFullMode() && canCreateSale()) {
+            <a routerLink="/sales/new" class="header-primary-action desktop-only" aria-label="Registrar nueva venta" data-testid="header-btn-new-sale">
               <span nz-icon nzType="plus" aria-hidden="true"></span>
               <span>Nueva venta</span>
             </a>
+          }
+
+          @if (canCaptureDigital()) {
+          <a
+            routerLink="/payments/capture"
+            class="header-capture-action desktop-only"
+            [class.primary-accent]="isDigitalOnlyMode()"
+            aria-label="Escanear cobro digital"
+            data-testid="header-btn-capture"
+          >
+            <span nz-icon nzType="scan" aria-hidden="true"></span>
+            <span>{{ isDigitalOnlyMode() ? 'Escanear Yape / Plin' : 'Escanear cobro' }}</span>
+          </a>
           }
 
           @if (availableBusinesses().length > 1) {
@@ -149,7 +162,7 @@
       @if (!isOnline()) {
         <div class="offline-strip" role="alert" aria-live="assertive" data-testid="offline-banner">
           <span nz-icon nzType="wifi" class="strip-icon" aria-hidden="true"></span>
-          <span class="strip-text">Sin conexión. Para registrar ventas o pagos necesitas volver a estar en línea.</span>
+          <span class="strip-text">Sin conexión. Para registrar operaciones necesitas volver a estar en línea.</span>
         </div>
       }
 
@@ -194,32 +207,61 @@
           <span class="bottom-tab-label">Inicio</span>
         </a>
 
-        <!-- 2. Nueva Venta (Prominent Thumb CTA) -->
-        <a
-          routerLink="/sales/new"
-          routerLinkActive="active-bottom-tab"
-          class="bottom-nav-item thumb-cta-item"
-          aria-label="Nueva venta"
-          data-testid="bottom-nav-nueva-venta"
-        >
-          <div class="thumb-cta-button">
-            <span nz-icon nzType="plus" class="thumb-cta-icon" aria-hidden="true"></span>
-          </div>
-          <span class="bottom-tab-label thumb-label">Nueva venta</span>
-        </a>
+        @if (isFullMode()) {
+          <!-- 2. Nueva Venta (Thumb CTA in FULL mode) -->
+          <a
+            routerLink="/sales/new"
+            routerLinkActive="active-bottom-tab"
+            class="bottom-nav-item thumb-cta-item"
+            aria-label="Nueva venta"
+            data-testid="bottom-nav-nueva-venta"
+          >
+            <div class="thumb-cta-button">
+              <span nz-icon nzType="plus" class="thumb-cta-icon" aria-hidden="true"></span>
+            </div>
+            <span class="bottom-tab-label thumb-label">Nueva venta</span>
+          </a>
 
-        <!-- 3. Caja -->
-        <a
-          routerLink="/cash"
-          routerLinkActive="active-bottom-tab"
-          [routerLinkActiveOptions]="{ exact: false }"
-          class="bottom-nav-item"
-          aria-label="Caja"
-          data-testid="bottom-nav-caja"
-        >
-          <span nz-icon nzType="wallet" class="bottom-tab-icon" aria-hidden="true"></span>
-          <span class="bottom-tab-label">Caja</span>
-        </a>
+          <!-- 3. Caja -->
+          <a
+            routerLink="/cash"
+            routerLinkActive="active-bottom-tab"
+            [routerLinkActiveOptions]="{ exact: false }"
+            class="bottom-nav-item"
+            aria-label="Caja"
+            data-testid="bottom-nav-caja"
+          >
+            <span nz-icon nzType="wallet" class="bottom-tab-icon" aria-hidden="true"></span>
+            <span class="bottom-tab-label">Caja</span>
+          </a>
+        } @else {
+          <!-- 2. Escanear (Thumb CTA in DIGITAL_ONLY mode) -->
+          <a
+            routerLink="/payments/capture"
+            routerLinkActive="active-bottom-tab"
+            class="bottom-nav-item thumb-cta-item"
+            aria-label="Escanear cobro digital"
+            data-testid="bottom-nav-escanear"
+          >
+            <div class="thumb-cta-button scanner-cta">
+              <span nz-icon nzType="scan" class="thumb-cta-icon" aria-hidden="true"></span>
+            </div>
+            <span class="bottom-tab-label thumb-label">Escanear</span>
+          </a>
+
+          <!-- 3. Cobros Digitales -->
+          <a
+            routerLink="/payments"
+            routerLinkActive="active-bottom-tab"
+            [routerLinkActiveOptions]="{ exact: false }"
+            class="bottom-nav-item"
+            aria-label="Cobros digitales"
+            data-testid="bottom-nav-cobros"
+          >
+            <span nz-icon nzType="credit-card" class="bottom-tab-icon" aria-hidden="true"></span>
+            <span class="bottom-tab-label">Cobros</span>
+          </a>
+        }
 
         <!-- 4. Más (Drawer Trigger) -->
         <button
@@ -254,7 +296,7 @@
         <div class="drawer-business-summary">
           <div class="drawer-biz-info">
             <span class="drawer-biz-name">{{ businessDisplayName() }}</span>
-            <span class="drawer-biz-context">{{ roleBadgeText() }} · {{ modeBadgeText() }}</span>
+            <span class="drawer-biz-context">{{ roleBadgeText() }} · {{ modeBadgeText() }} · {{ workflowBadgeText() }}</span>
           </div>
         </div>
 
@@ -262,24 +304,45 @@
         <div class="drawer-section">
           <span class="drawer-section-title">Operación y Registros</span>
           <ul class="drawer-nav-list">
-            <li class="drawer-nav-item">
-              <a routerLink="/sales" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-sales">
-                <span nz-icon nzType="shopping-cart" class="drawer-nav-icon" aria-hidden="true"></span>
-                <span>Ventas registradas</span>
-              </a>
-            </li>
-            <li class="drawer-nav-item">
-              <a routerLink="/payments" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-payments">
-                <span nz-icon nzType="credit-card" class="drawer-nav-icon" aria-hidden="true"></span>
-                <span>Pagos y comprobantes OCR</span>
-              </a>
-            </li>
-            <li class="drawer-nav-item">
-              <a routerLink="/cash/close" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-cash-close">
-                <span nz-icon nzType="wallet" class="drawer-nav-icon" aria-hidden="true"></span>
-                <span>Cierre de caja</span>
-              </a>
-            </li>
+            @if (isFullMode()) {
+              <li class="drawer-nav-item">
+                <a routerLink="/sales" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-sales">
+                  <span nz-icon nzType="shopping-cart" class="drawer-nav-icon" aria-hidden="true"></span>
+                  <span>Ventas registradas</span>
+                </a>
+              </li>
+              <li class="drawer-nav-item">
+                <a routerLink="/payments" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-payments">
+                  <span nz-icon nzType="credit-card" class="drawer-nav-icon" aria-hidden="true"></span>
+                  <span>Pagos y comprobantes OCR</span>
+                </a>
+              </li>
+              <li class="drawer-nav-item">
+                <a routerLink="/payments/capture" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-capture">
+                  <span nz-icon nzType="scan" class="drawer-nav-icon" aria-hidden="true"></span>
+                  <span>Escanear cobro digital</span>
+                </a>
+              </li>
+              <li class="drawer-nav-item">
+                <a routerLink="/cash/close" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-cash-close">
+                  <span nz-icon nzType="wallet" class="drawer-nav-icon" aria-hidden="true"></span>
+                  <span>Cierre de caja</span>
+                </a>
+              </li>
+            } @else {
+              <li class="drawer-nav-item">
+                <a routerLink="/payments/capture" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-capture">
+                  <span nz-icon nzType="scan" class="drawer-nav-icon" aria-hidden="true"></span>
+                  <span>Escanear Yape / Plin</span>
+                </a>
+              </li>
+              <li class="drawer-nav-item">
+                <a routerLink="/payments" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-payments">
+                  <span nz-icon nzType="credit-card" class="drawer-nav-icon" aria-hidden="true"></span>
+                  <span>Cobros digitales y evidencia</span>
+                </a>
+              </li>
+            }
           </ul>
         </div>
 
@@ -312,7 +375,7 @@
                   </a>
                 </li>
               }
-              @if (canViewRegisters()) {
+              @if (isFullMode() && canViewRegisters()) {
                 <li class="drawer-nav-item">
                   <a routerLink="/registers" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-registers">
                     <span nz-icon nzType="appstore" class="drawer-nav-icon" aria-hidden="true"></span>

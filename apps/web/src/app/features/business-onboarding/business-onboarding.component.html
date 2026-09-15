@@ -1,62 +1,130 @@
 <div class="onboarding-viewport">
   <div class="onboarding-card">
-    <header class="onboarding-header">
-      <div class="brand-badge" aria-hidden="true">
-        <span nz-icon nzType="shop" aria-hidden="true"></span>
-      </div>
-      <h1 class="onboarding-title">Configura tu negocio</h1>
-      <p class="onboarding-subtitle">
-        Crea tu espacio de trabajo para comenzar a registrar ventas y cuadrar tu caja.
-      </p>
-    </header>
 
+    <!-- Step Navigation Top Bar -->
+    <div class="step-nav-bar">
+      @if (currentStep() > 1 && currentStep() < 5) {
+        <button
+          type="button"
+          class="btn-back-step"
+          (click)="goToPreviousStep()"
+          [attr.aria-label]="'Volver al paso anterior'"
+          [attr.data-testid]="'btn-back-step-' + currentStep()"
+        >
+          <span nz-icon nzType="left" aria-hidden="true"></span>
+          <span class="back-text">Atrás</span>
+        </button>
+      } @else if (currentStep() === 1 && availableBusinesses().length > 0) {
+        <button
+          type="button"
+          class="btn-back-step"
+          (click)="cancelToSelection()"
+          aria-label="Volver a mis negocios"
+          data-testid="btn-cancel-onboarding-top"
+        >
+          <span nz-icon nzType="left" aria-hidden="true"></span>
+          <span class="back-text">Mis negocios</span>
+        </button>
+      } @else {
+        <div class="step-nav-spacer"></div>
+      }
+
+      <div class="step-badge-indicator" data-testid="step-indicator">
+        @if (currentStep() === 1) {
+          <span>1 de 4</span>
+        } @else if (currentStep() === 2) {
+          <span>2 de 4</span>
+        } @else if (currentStep() === 3) {
+          <span>3 de 4</span>
+        } @else if (currentStep() === 4) {
+          <span>4 de 4</span>
+        } @else {
+          <span class="ready-badge">Listo</span>
+        }
+      </div>
+    </div>
+
+    <!-- Common Offline & Error Notices -->
     @if (!isOnline()) {
-      <div class="offline-warning-banner" role="alert">
+      <div class="offline-warning-banner" role="alert" data-testid="onboarding-offline-banner">
         <span nz-icon nzType="wifi" aria-hidden="true"></span>
-        <span>Sin conexión. No es posible crear un negocio sin conexión.</span>
+        <span>Sin conexión. Para configurar o registrar tu negocio necesitas estar en línea.</span>
       </div>
     }
 
     @if (errorMessage()) {
-      <div class="error-banner" role="alert">
+      <div class="error-banner" role="alert" data-testid="onboarding-error-banner">
         <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
         <span>{{ errorMessage() }}</span>
       </div>
     }
 
-    <form class="onboarding-form" (ngSubmit)="submitOnboarding()" novalidate>
-      <!-- Business Name Field -->
-      <div class="form-group">
-        <label for="business-name-input" class="form-label">
-          Nombre del negocio
-          <span class="required-mark" aria-hidden="true">*</span>
-        </label>
-        <input
-          id="business-name-input"
-          name="businessName"
-          type="text"
-          class="text-input"
-          placeholder="Ej. Bodega Don Lucho"
-          [(ngModel)]="businessName"
-          maxlength="200"
-          required
-          autocomplete="organization"
-          [disabled]="isSubmitting()"
-          data-testid="onboarding-name-input"
-        />
-        <span class="field-hint">Hasta 200 caracteres.</span>
-      </div>
+    <!-- STEP 1: Sin negocios / Overview (Screen 02 / Sin negocios) -->
+    @if (currentStep() === 1) {
+      <div class="step-container step-1" data-testid="onboarding-step-1">
+        <header class="onboarding-header">
+          <div class="brand-badge" aria-hidden="true">
+            <span class="brand-badge-text">Qadra</span>
+          </div>
+          <h1 class="onboarding-title">Configura tu negocio</h1>
+          <p class="onboarding-subtitle">
+            Todavía no tienes negocios asociados. Dejaremos Qadra listo sin pasos innecesarios.
+          </p>
+        </header>
 
-      <!-- Operating Mode Selection -->
-      <div class="form-group">
-        <span id="operating-mode-label" class="form-label">
-          ¿Cómo trabajas?
-        </span>
+        <div class="info-callout-card">
+          <div class="callout-header">
+            <span nz-icon nzType="info-circle" class="callout-icon" aria-hidden="true"></span>
+            <span class="callout-title">Lo que configuraremos</span>
+          </div>
+          <p class="callout-text">
+            Cómo trabajas · cómo usarás Qadra · datos básicos. Equipo e identidad pueden completarse después.
+          </p>
+        </div>
+
+        <div class="form-actions">
+          <button
+            type="button"
+            class="cta-submit-btn"
+            (click)="startConfig()"
+            [disabled]="!isOnline()"
+            data-testid="btn-start-config"
+          >
+            <span>Empezar configuración</span>
+            <span nz-icon nzType="arrow-right" aria-hidden="true"></span>
+          </button>
+
+          @if (availableBusinesses().length > 0) {
+            <button
+              type="button"
+              class="btn-cancel"
+              (click)="cancelToSelection()"
+              data-testid="btn-cancel-onboarding"
+            >
+              Volver a mis negocios
+            </button>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- STEP 2: Solo o equipo (Screen 03 / Solo o equipo) -->
+    @if (currentStep() === 2) {
+      <div class="step-container step-2" data-testid="onboarding-step-2">
+        <header class="onboarding-header">
+          <div class="brand-badge" aria-hidden="true">
+            <span class="brand-badge-text">Qadra</span>
+          </div>
+          <h1 class="onboarding-title">¿Cómo trabajas hoy?</h1>
+          <p class="onboarding-subtitle">
+            Esto adapta la experiencia; no cambia tus permisos como dueño.
+          </p>
+        </header>
 
         <div
           class="mode-options-grid"
           role="radiogroup"
-          aria-labelledby="operating-mode-label"
+          aria-label="¿Cómo trabajas hoy?"
         >
           <!-- SOLO Option -->
           <div
@@ -78,7 +146,7 @@
               ></span>
             </div>
             <p class="mode-description">
-              Yo atiendo y controlo el negocio.
+              Operas ventas, cobros y cierres sin crear un trabajador artificial.
             </p>
           </div>
 
@@ -102,48 +170,252 @@
               ></span>
             </div>
             <p class="mode-description">
-              Trabajo con una o más personas.
+              Las demás personas entran con cuentas propias mediante invitación.
             </p>
           </div>
         </div>
-      </div>
 
-      <!-- Peru MVP Defaults Indicator (Clean, non-intrusive) -->
-      <div class="peru-defaults-note">
-        <span class="defaults-label">Valores iniciales (Perú):</span>
-        <span class="defaults-item">Moneda: PEN (S/)</span>
-        <span class="defaults-item">Zona horaria: America/Lima</span>
-      </div>
+        <div class="step-security-note">
+          <span nz-icon nzType="safety" class="note-icon" aria-hidden="true"></span>
+          <span>SOLO / TEAM es experiencia, no un rol de seguridad.</span>
+        </div>
 
-      <!-- Actions -->
-      <div class="form-actions">
-        <button
-          type="submit"
-          class="cta-submit-btn"
-          [disabled]="!isValid() || isSubmitting() || !isOnline()"
-          data-testid="btn-create-business"
-        >
-          @if (isSubmitting()) {
-            <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
-            <span>Creando negocio…</span>
-          } @else {
-            <span nz-icon nzType="check" aria-hidden="true"></span>
-            <span>Crear mi negocio</span>
-          }
-        </button>
-
-        @if (availableBusinesses().length > 0) {
+        <div class="form-actions">
           <button
             type="button"
-            class="btn-cancel"
-            (click)="cancelToSelection()"
-            [disabled]="isSubmitting()"
-            data-testid="btn-cancel-onboarding"
+            class="cta-submit-btn"
+            (click)="goToWorkflowStep()"
+            data-testid="btn-continue-step-2"
           >
-            Volver a mis negocios
+            <span>Continuar</span>
+            <span nz-icon nzType="arrow-right" aria-hidden="true"></span>
           </button>
-        }
+        </div>
       </div>
-    </form>
+    }
+
+    <!-- STEP 3: Uso de Qadra (Screen 04 / Uso de Qadra) -->
+    @if (currentStep() === 3) {
+      <div class="step-container step-3" data-testid="onboarding-step-3">
+        <header class="onboarding-header">
+          <div class="brand-badge" aria-hidden="true">
+            <span class="brand-badge-text">Qadra</span>
+          </div>
+          <h1 class="onboarding-title">¿Qué quieres que haga Qadra?</h1>
+          <p class="onboarding-subtitle">
+            El scanner de Yape/Plin será el mismo en ambos modos.
+          </p>
+        </header>
+
+        <div
+          class="mode-options-grid"
+          role="radiogroup"
+          aria-label="¿Qué quieres que haga Qadra?"
+        >
+          <!-- FULL Option -->
+          <div
+            class="mode-card"
+            [class.selected]="workflowMode() === 'FULL'"
+            role="radio"
+            [attr.aria-checked]="workflowMode() === 'FULL'"
+            tabindex="0"
+            (click)="selectWorkflowMode('FULL')"
+            (keydown)="onWorkflowKeydown($event, 'FULL')"
+            data-testid="workflow-option-full"
+          >
+            <div class="mode-card-header">
+              <span class="mode-title">Ventas + cobros</span>
+              <span
+                class="radio-indicator"
+                [class.checked]="workflowMode() === 'FULL'"
+                aria-hidden="true"
+              ></span>
+            </div>
+            <p class="mode-description">
+              Qadra registra venta, pago, evidencia, caja y cierre. Ideal si no usas otro sistema.
+            </p>
+          </div>
+
+          <!-- DIGITAL_ONLY Option -->
+          <div
+            class="mode-card"
+            [class.selected]="workflowMode() === 'DIGITAL_ONLY'"
+            role="radio"
+            [attr.aria-checked]="workflowMode() === 'DIGITAL_ONLY'"
+            tabindex="0"
+            (click)="selectWorkflowMode('DIGITAL_ONLY')"
+            (keydown)="onWorkflowKeydown($event, 'DIGITAL_ONLY')"
+            data-testid="workflow-option-digital-only"
+          >
+            <div class="mode-card-header">
+              <span class="mode-title">Solo cobros digitales</span>
+              <span
+                class="radio-indicator"
+                [class.checked]="workflowMode() === 'DIGITAL_ONLY'"
+                aria-hidden="true"
+              ></span>
+            </div>
+            <p class="mode-description">
+              Ya tienes POS/ERP. Qadra registra Yape/Plin y evidencia sin duplicar la venta.
+            </p>
+          </div>
+        </div>
+
+        <div class="step-security-note">
+          <span nz-icon nzType="info-circle" class="note-icon" aria-hidden="true"></span>
+          <span>Puedes cambiar esta preferencia después. No modifica tus permisos.</span>
+        </div>
+
+        <div class="form-actions">
+          <button
+            type="button"
+            class="cta-submit-btn"
+            (click)="goToDetailsStep()"
+            data-testid="btn-continue-step-3"
+          >
+            <span>Continuar</span>
+            <span nz-icon nzType="arrow-right" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
+    }
+
+    <!-- STEP 4: Datos del negocio (Screen 05 / Datos negocio) -->
+    @if (currentStep() === 4) {
+      <div class="step-container step-4" data-testid="onboarding-step-4">
+        <header class="onboarding-header">
+          <div class="brand-badge" aria-hidden="true">
+            <span class="brand-badge-text">Qadra</span>
+          </div>
+          <h1 class="onboarding-title">Datos del negocio</h1>
+          <p class="onboarding-subtitle">
+            Solo pedimos lo necesario para empezar.
+          </p>
+        </header>
+
+        <form class="onboarding-form" (ngSubmit)="submitOnboarding()" novalidate>
+          <div class="form-group">
+            <label for="business-name-input" class="form-label">
+              Nombre comercial
+              <span class="required-mark" aria-hidden="true">*</span>
+            </label>
+            <input
+              id="business-name-input"
+              name="businessName"
+              type="text"
+              class="text-input"
+              placeholder="Ej. Arca del Ángel"
+              [(ngModel)]="businessName"
+              maxlength="200"
+              required
+              autocomplete="organization"
+              [disabled]="isSubmitting()"
+              data-testid="onboarding-name-input"
+            />
+            <span class="field-hint">Hasta 200 caracteres.</span>
+          </div>
+
+          <div class="peru-defaults-box">
+            <div class="default-row">
+              <span class="default-label">Moneda:</span>
+              <span class="default-val">PEN · Sol peruano</span>
+            </div>
+            <div class="default-row">
+              <span class="default-label">Zona horaria:</span>
+              <span class="default-val">America/Lima</span>
+            </div>
+          </div>
+
+          <div class="context-helper-card">
+            <span nz-icon nzType="branches" class="helper-icon" aria-hidden="true"></span>
+            <p class="helper-text">
+              Qadra puede crear un contexto “Principal” para empezar y permitir que sucursales/cajas se afinen después.
+            </p>
+          </div>
+
+          <div class="form-actions">
+            <button
+              type="submit"
+              class="cta-submit-btn"
+              [disabled]="!isValid() || isSubmitting() || !isOnline()"
+              data-testid="btn-create-business"
+            >
+              @if (isSubmitting()) {
+                <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+                <span>Creando negocio…</span>
+              } @else {
+                <span nz-icon nzType="check" aria-hidden="true"></span>
+                <span>Crear negocio</span>
+              }
+            </button>
+          </div>
+        </form>
+      </div>
+    }
+
+    <!-- STEP 5: Listo (Screen 06 / Listo) -->
+    @if (currentStep() === 5) {
+      <div class="step-container step-5" data-testid="onboarding-step-5">
+        <header class="onboarding-header">
+          <div class="brand-badge success-badge" aria-hidden="true">
+            <span nz-icon nzType="check-circle" aria-hidden="true"></span>
+          </div>
+          <h1 class="onboarding-title">Tu negocio está listo</h1>
+          <p class="onboarding-subtitle">
+            {{ trimmedName() }} ya puede empezar a operar con Qadra.
+          </p>
+        </header>
+
+        <div class="summary-ready-card" data-testid="onboarding-summary-card">
+          <div class="summary-card-header">
+            <span nz-icon nzType="check" class="check-icon" aria-hidden="true"></span>
+            <span class="summary-card-title">Configuración completada</span>
+          </div>
+          <ul class="summary-list">
+            <li class="summary-item">
+              <span class="item-label">Modo:</span>
+              <span class="item-value">{{ operatingMode() === 'SOLO' ? 'Trabajo solo' : 'Tengo equipo' }}</span>
+            </li>
+            <li class="summary-item">
+              <span class="item-label">Experiencia:</span>
+              <span class="item-value">{{ workflowMode() === 'FULL' ? 'Ventas + cobros' : 'Solo cobros digitales' }}</span>
+            </li>
+            <li class="summary-item">
+              <span class="item-label">Negocio:</span>
+              <span class="item-value">{{ trimmedName() }}</span>
+            </li>
+          </ul>
+        </div>
+
+        <div class="form-actions">
+          <button
+            type="button"
+            class="cta-submit-btn btn-enter-qadra"
+            (click)="enterBusiness()"
+            data-testid="btn-enter-business"
+          >
+            <span>Entrar a Qadra</span>
+            <span nz-icon nzType="arrow-right" aria-hidden="true"></span>
+          </button>
+
+          @if (operatingMode() === 'TEAM') {
+            <button
+              type="button"
+              class="btn-cancel"
+              (click)="enterBusiness()"
+              data-testid="btn-team-later"
+            >
+              Configurar equipo después
+            </button>
+          }
+        </div>
+
+        <div class="single-biz-note">
+          <span nz-icon nzType="info-circle" class="note-icon" aria-hidden="true"></span>
+          <span>Si luego tienes un solo negocio, Qadra entrará directamente sin selector.</span>
+        </div>
+      </div>
+    }
+
   </div>
 </div>

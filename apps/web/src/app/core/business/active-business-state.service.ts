@@ -1,6 +1,7 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import {
+  BusinessWorkflowMode,
   CurrentBusiness,
   Permission,
   UserBusiness,
@@ -44,6 +45,13 @@ export class ActiveBusinessState {
 
   readonly isSoloMode = computed(() => this.operatingMode() === 'SOLO');
   readonly isTeamMode = computed(() => this.operatingMode() === 'TEAM');
+
+  readonly workflowMode = computed<BusinessWorkflowMode>(
+    () => this.activeBusiness()?.workflow_mode ?? 'FULL'
+  );
+
+  readonly isFullMode = computed(() => this.workflowMode() === 'FULL');
+  readonly isDigitalOnlyMode = computed(() => this.workflowMode() === 'DIGITAL_ONLY');
 
   readonly businessDisplayName = computed(() => {
     const status = this.bootstrapStatus();

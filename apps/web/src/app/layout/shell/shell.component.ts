@@ -61,6 +61,9 @@ export class ShellComponent {
   readonly businessDisplayName = this.businessService.businessDisplayName;
   readonly role = this.businessService.role;
   readonly operatingMode = this.businessService.operatingMode;
+  readonly workflowMode = this.businessService.workflowMode;
+  readonly isFullMode = this.businessService.isFullMode;
+  readonly isDigitalOnlyMode = this.businessService.isDigitalOnlyMode;
   readonly isSoloMode = this.businessService.isSoloMode;
   readonly isTeamMode = this.businessService.isTeamMode;
   readonly errorMessage = this.businessService.errorMessage;
@@ -77,9 +80,19 @@ export class ShellComponent {
     this.businessService.hasPermission('create_sale')
   );
 
+  readonly canViewSales = computed(() =>
+    this.businessService.hasPermission('view_sale')
+  );
+
   readonly canViewPayments = computed(() =>
+    this.businessService.hasPermission('view_payment') ||
     this.businessService.hasPermission('review_payment_evidence') ||
     this.businessService.hasPermission('create_digital_payment')
+  );
+
+  readonly canCaptureDigital = computed(() =>
+    this.businessService.hasPermission('create_digital_payment') &&
+    this.businessService.hasPermission('create_payment_evidence')
   );
 
   readonly canOperateCash = computed(() =>
@@ -139,14 +152,31 @@ export class ShellComponent {
     }
   });
 
+  readonly workflowBadgeText = computed(() => {
+    switch (this.workflowMode()) {
+      case 'FULL':
+        return 'Ventas + cobros';
+      case 'DIGITAL_ONLY':
+        return 'Solo cobros';
+      default:
+        return '';
+    }
+  });
+
   readonly desktopNavItems = computed<readonly NavItem[]>(() => {
     const items: NavItem[] = [
       { label: 'Inicio', path: '/dashboard', icon: 'dashboard' },
-      { label: 'Nueva venta', path: '/sales/new', icon: 'plus' },
-      { label: 'Ventas', path: '/sales', icon: 'shopping-cart' },
-      { label: 'Pagos', path: '/payments', icon: 'credit-card' },
-      { label: 'Caja', path: '/cash', icon: 'wallet' },
     ];
+
+    if (this.isFullMode()) {
+      if (this.canCreateSale()) items.push({ label: 'Nueva venta', path: '/sales/new', icon: 'plus' });
+      if (this.canViewSales()) items.push({ label: 'Ventas', path: '/sales', icon: 'shopping-cart' });
+      if (this.canViewPayments()) items.push({ label: 'Pagos', path: '/payments', icon: 'credit-card' });
+      if (this.canOperateCash()) items.push({ label: 'Caja', path: '/cash', icon: 'wallet' });
+    } else {
+      if (this.canCaptureDigital()) items.push({ label: 'Escanear', path: '/payments/capture', icon: 'scan' });
+      if (this.canViewPayments()) items.push({ label: 'Cobros digitales', path: '/payments', icon: 'credit-card' });
+    }
 
     if (this.canViewReports()) {
       items.push({ label: 'Reportes', path: '/reports', icon: 'bar-chart' });
@@ -160,7 +190,7 @@ export class ShellComponent {
       items.push({ label: 'Sucursales', path: '/branches', icon: 'shop' });
     }
 
-    if (this.canViewRegisters()) {
+    if (this.isFullMode() && this.canViewRegisters()) {
       items.push({ label: 'Cajas', path: '/registers', icon: 'appstore' });
     }
 

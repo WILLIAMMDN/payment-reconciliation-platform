@@ -2,6 +2,7 @@
  * Canonical operating modes and membership roles per AUTHZ-001 and PRODUCT-FLOW-001A.
  */
 export type BusinessOperatingMode = 'SOLO' | 'TEAM';
+export type BusinessWorkflowMode = 'FULL' | 'DIGITAL_ONLY';
 export type BusinessRole = 'OWNER' | 'ADMIN' | 'WORKER';
 
 /**
@@ -43,6 +44,7 @@ export interface UserBusiness {
   readonly currency: string;
   readonly timezone: string;
   readonly operating_mode: BusinessOperatingMode;
+  readonly workflow_mode?: BusinessWorkflowMode;
   readonly role: BusinessRole;
 }
 
@@ -55,6 +57,7 @@ export interface CurrentBusiness {
   readonly currency: string;
   readonly timezone: string;
   readonly operating_mode: BusinessOperatingMode;
+  readonly workflow_mode?: BusinessWorkflowMode;
   readonly role: BusinessRole;
   readonly permissions: readonly Permission[];
   readonly created_at: string;
@@ -72,6 +75,7 @@ export interface CurrentBusinessResponse {
   readonly currency: string;
   readonly timezone: string;
   readonly operating_mode: BusinessOperatingMode;
+  readonly workflow_mode?: BusinessWorkflowMode;
   readonly role: BusinessRole;
   readonly permissions: readonly Permission[];
   readonly created_at: string;
@@ -84,6 +88,7 @@ export interface CurrentBusinessResponse {
 export interface BusinessCreateDto {
   readonly name: string;
   readonly operating_mode: BusinessOperatingMode;
+  readonly workflow_mode?: BusinessWorkflowMode;
   readonly currency: 'PEN';
   readonly timezone: string;
 }
@@ -97,6 +102,7 @@ export interface BusinessCreateResponse {
   readonly currency: string;
   readonly timezone: string;
   readonly operating_mode: BusinessOperatingMode;
+  readonly workflow_mode?: BusinessWorkflowMode;
   readonly role: BusinessRole;
   readonly created_at: string;
   readonly updated_at: string;
@@ -109,4 +115,5 @@ export interface BusinessUpdateDto {
   readonly name?: string;
   readonly timezone?: string;
   readonly operating_mode?: BusinessOperatingMode;
+  readonly workflow_mode?: BusinessWorkflowMode;
 }

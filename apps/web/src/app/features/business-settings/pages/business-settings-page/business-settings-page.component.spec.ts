@@ -98,15 +98,32 @@ describe('BusinessSettingsPageComponent', () => {
     component.formTimezone.set('America/Bogota');
     component.formOperatingMode.set('SOLO');
     component.saveSettings();
-
     expect(mockBusinessContext.updateCurrentBusiness).toHaveBeenCalledWith({
       name: 'Restaurante El Sol Gourmet',
       timezone: 'America/Bogota',
       operating_mode: 'SOLO',
+      workflow_mode: 'FULL',
     });
     expect(mockMessageService.success).toHaveBeenCalledWith(
       'Configuración del negocio guardada exitosamente.'
     );
+  });
+
+  it('should allow updating workflow_mode to DIGITAL_ONLY', () => {
+    mockBusinessContext.updateCurrentBusiness.mockReturnValue(of({
+      ...initialBusiness,
+      workflow_mode: 'DIGITAL_ONLY',
+    }));
+
+    component.formWorkflowMode.set('DIGITAL_ONLY');
+    component.saveSettings();
+
+    expect(mockBusinessContext.updateCurrentBusiness).toHaveBeenCalledWith({
+      name: 'Restaurante El Sol',
+      timezone: 'America/Lima',
+      operating_mode: 'TEAM',
+      workflow_mode: 'DIGITAL_ONLY',
+    });
   });
 
   it('should validate that business name is not empty', () => {

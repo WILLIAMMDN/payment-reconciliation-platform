@@ -58,6 +58,9 @@ export class BusinessContextService {
   readonly permissions = this.state.permissions;
   readonly role = this.state.role;
   readonly operatingMode = this.state.operatingMode;
+  readonly workflowMode = this.state.workflowMode;
+  readonly isFullMode = this.state.isFullMode;
+  readonly isDigitalOnlyMode = this.state.isDigitalOnlyMode;
   readonly businessDisplayName = this.state.businessDisplayName;
   readonly isSoloMode = this.state.isSoloMode;
   readonly isTeamMode = this.state.isTeamMode;
@@ -139,7 +142,14 @@ export class BusinessContextService {
    */
   listBusinesses(): Observable<readonly UserBusiness[]> {
     const url = `${this.config.apiBaseUrl}/businesses`;
-    return this.http.get<readonly UserBusiness[]>(url);
+    return this.http.get<readonly UserBusiness[]>(url).pipe(
+      map((list) =>
+        list.map((b) => ({
+          ...b,
+          workflow_mode: b.workflow_mode ?? 'FULL',
+        }))
+      )
+    );
   }
 
   /**
@@ -159,6 +169,7 @@ export class BusinessContextService {
         currency: res.currency,
         timezone: res.timezone,
         operating_mode: res.operating_mode,
+        workflow_mode: res.workflow_mode ?? 'FULL',
         role: res.role,
         permissions: res.permissions,
         created_at: res.created_at,
@@ -201,6 +212,13 @@ export class BusinessContextService {
           current.permissions.includes('create_branch') &&
           current.permissions.includes('create_register');
 
+        // DIGITAL_ONLY deliberately has no physical cash-shift dependency.
+        // Do not provision registers or fabricate/open a shift just to capture Yape/Plin evidence.
+        if (current.workflow_mode === 'DIGITAL_ONLY') {
+          this.shiftContext.reset();
+          return of(current);
+        }
+
         return this.shiftContext
           .initShiftForBusiness(current.id, canProvision)
           .pipe(map(() => current));
@@ -234,7 +252,11 @@ export class BusinessContextService {
    * Composed with switchMap to select active context without naked subscriptions.
    * Preserves idempotency and coherent state if POST succeeds but /current fails.
    */
-  createBusiness(dto: BusinessCreateDto, idempotencyKey: string): Observable<BusinessCreateResponse> {
+  createBusiness(
+    dto: BusinessCreateDto,
+    idempotencyKey: string,
+    autoSelect: boolean = true
+  ): Observable<BusinessCreateResponse> {
     if (!this.connectivity.isOnline()) {
       return throwError(
         () => new Error('Sin conexión. No es posible registrar un nuevo negocio sin conexión.')
@@ -252,10 +274,16 @@ export class BusinessContextService {
           currency: created.currency,
           timezone: created.timezone,
           operating_mode: created.operating_mode,
+          workflow_mode: created.workflow_mode ?? dto.workflow_mode ?? 'FULL',
           role: created.role,
         };
         const updatedList = [...this.state.availableBusinesses(), userBusiness];
         this.state.setAvailableBusinesses(updatedList);
+
+        if (!autoSelect) {
+          this.state.setActiveBusinessId(created.id);
+          return of(created);
+        }
 
         // Automatically select the new business as active via composition
         return this.selectBusiness(created.id).pipe(
@@ -281,6 +309,18 @@ export class BusinessContextService {
   }
 
   /**
+   * Transitions from onboarding ready screen into operational shell.
+   */
+  enterActiveBusiness(): void {
+    const activeId = this.state.activeBusinessId();
+    if (activeId) {
+      this.selectBusiness(activeId).subscribe();
+    } else {
+      this.state.setBootstrapStatus('ready');
+    }
+  }
+
+  /**
    * Update active business settings via PATCH /businesses/current.
    */
   updateCurrentBusiness(dto: BusinessUpdateDto): Observable<CurrentBusiness> {
@@ -298,6 +338,11 @@ export class BusinessContextService {
         currency: res.currency,
         timezone: res.timezone,
         operating_mode: res.operating_mode,
+        workflow_mode:
+          res.workflow_mode ??
+          this.state.activeBusiness()?.workflow_mode ??
+          dto.workflow_mode ??
+          'FULL',
         role: res.role,
         permissions: res.permissions,
         created_at: res.created_at,
@@ -314,6 +359,7 @@ export class BusinessContextService {
                 name: updated.name,
                 timezone: updated.timezone,
                 operating_mode: updated.operating_mode,
+                workflow_mode: updated.workflow_mode,
               }
             : b
         );

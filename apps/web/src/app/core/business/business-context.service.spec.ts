@@ -48,6 +48,8 @@ describe('BusinessContextService', () => {
       'view_register',
       'open_shift',
       'view_shift',
+      'view_sale',
+      'view_payment',
       'create_sale',
       'create_cash_payment',
       'create_digital_payment',
@@ -75,6 +77,8 @@ describe('BusinessContextService', () => {
       'view_register',
       'open_shift',
       'view_shift',
+      'view_sale',
+      'view_payment',
       'create_sale',
       'create_cash_payment',
       'create_digital_payment',
@@ -705,6 +709,139 @@ describe('BusinessContextService', () => {
 
       expect(service.activeBusiness()?.name).toBe('Bodega San José Renovada');
       expect(service.activeBusiness()?.operating_mode).toBe('TEAM');
+    });
+
+    it('should default workflow_mode to FULL when not provided by backend and expose workflow signals', () => {
+      service.selectBusiness('biz-1').subscribe();
+      const req = httpMock.expectOne('/api/v1/businesses/current');
+      req.flush(sampleOwnerResponse);
+
+      expect(service.workflowMode()).toBe('FULL');
+      expect(service.isFullMode()).toBe('FULL' === 'FULL');
+      expect(service.isDigitalOnlyMode()).toBe(false);
+    });
+
+    it('should correctly project DIGITAL_ONLY workflow_mode and not require shift context to succeed', () => {
+      service.selectBusiness('biz-digital').subscribe();
+      const req = httpMock.expectOne('/api/v1/businesses/current');
+      req.flush({
+        ...sampleOwnerResponse,
+        id: 'biz-digital',
+        workflow_mode: 'DIGITAL_ONLY',
+      });
+
+      expect(service.workflowMode()).toBe('DIGITAL_ONLY');
+      expect(service.isDigitalOnlyMode()).toBe(true);
+      expect(service.isFullMode()).toBe(false);
+      expect(shiftContext.initShiftForBusiness).not.toHaveBeenCalled();
+      expect(shiftContext.reset).toHaveBeenCalled();
+    });
+
+    it('INVARIANT: SOLO vs TEAM does not change backend permissions', () => {
+      service.selectBusiness('biz-solo').subscribe();
+      let req = httpMock.expectOne('/api/v1/businesses/current');
+      req.flush({
+        ...sampleOwnerResponse,
+        operating_mode: 'SOLO',
+      });
+      const soloPerms = [...service.permissions()];
+
+      service.selectBusiness('biz-team').subscribe();
+      req = httpMock.expectOne('/api/v1/businesses/current');
+      req.flush({
+        ...sampleOwnerResponse,
+        operating_mode: 'TEAM',
+      });
+      const teamPerms = [...service.permissions()];
+
+      expect(soloPerms).toEqual(teamPerms);
+    });
+
+    it('INVARIANT: FULL vs DIGITAL_ONLY does not change backend permissions', () => {
+      service.selectBusiness('biz-full').subscribe();
+      let req = httpMock.expectOne('/api/v1/businesses/current');
+      req.flush({
+        ...sampleOwnerResponse,
+        workflow_mode: 'FULL',
+      });
+      const fullPerms = [...service.permissions()];
+
+      service.selectBusiness('biz-digital').subscribe();
+      req = httpMock.expectOne('/api/v1/businesses/current');
+      req.flush({
+        ...sampleOwnerResponse,
+        workflow_mode: 'DIGITAL_ONLY',
+      });
+      const digitalPerms = [...service.permissions()];
+
+      expect(fullPerms).toEqual(digitalPerms);
+    });
+
+    it('createBusiness should pass workflow_mode in payload and store it in availableBusinesses', () => {
+      const createDto = {
+        name: 'Bodega Digital',
+        operating_mode: 'SOLO' as const,
+        workflow_mode: 'DIGITAL_ONLY' as const,
+        currency: 'PEN' as const,
+        timezone: 'America/Lima',
+      };
+
+      service.createBusiness(createDto, 'idem-key-123').subscribe();
+
+      const postReq = httpMock.expectOne('/api/v1/businesses');
+      expect(postReq.request.method).toBe('POST');
+      expect(postReq.request.body.workflow_mode).toBe('DIGITAL_ONLY');
+
+      postReq.flush({
+        id: 'new-biz-id',
+        name: 'Bodega Digital',
+        currency: 'PEN',
+        timezone: 'America/Lima',
+        operating_mode: 'SOLO',
+        workflow_mode: 'DIGITAL_ONLY',
+        role: 'OWNER',
+        created_at: '2026-09-15T00:00:00Z',
+        updated_at: '2026-09-15T00:00:00Z',
+      });
+
+      const currentReq = httpMock.expectOne('/api/v1/businesses/current');
+      currentReq.flush({
+        id: 'new-biz-id',
+        name: 'Bodega Digital',
+        currency: 'PEN',
+        timezone: 'America/Lima',
+        operating_mode: 'SOLO',
+        workflow_mode: 'DIGITAL_ONLY',
+        role: 'OWNER',
+        permissions: sampleOwnerResponse.permissions,
+        created_at: '2026-09-15T00:00:00Z',
+        updated_at: '2026-09-15T00:00:00Z',
+      });
+
+      expect(service.workflowMode()).toBe('DIGITAL_ONLY');
+      expect(service.isDigitalOnlyMode()).toBe(true);
+      const bizInList = service.availableBusinesses().find((b) => b.id === 'new-biz-id');
+      expect(bizInList?.workflow_mode).toBe('DIGITAL_ONLY');
+    });
+
+    it('updateCurrentBusiness should support updating workflow_mode', () => {
+      const updatePayload = {
+        workflow_mode: 'DIGITAL_ONLY' as const,
+      };
+
+      service.updateCurrentBusiness(updatePayload).subscribe();
+
+      const req = httpMock.expectOne('/api/v1/businesses/current');
+      expect(req.request.method).toBe('PATCH');
+      expect(req.request.body).toEqual(updatePayload);
+
+      req.flush({
+        ...sampleOwnerResponse,
+        workflow_mode: 'DIGITAL_ONLY',
+      });
+
+      expect(service.workflowMode()).toBe('DIGITAL_ONLY');
+      expect(service.isDigitalOnlyMode()).toBe(true);
     });
   });
 });

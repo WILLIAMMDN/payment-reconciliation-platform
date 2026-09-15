@@ -25,6 +25,8 @@ import {
   TeamOutline,
   AppstoreOutline,
   SettingOutline,
+  ScanOutline,
+  ArrowRightOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { ShellComponent } from './shell.component';
@@ -32,6 +34,7 @@ import { BusinessContextService } from '../../core/business/business-context.ser
 import {
   BusinessOperatingMode,
   BusinessRole,
+  BusinessWorkflowMode,
   CurrentBusiness,
   Permission,
   UserBusiness,
@@ -53,6 +56,9 @@ describe('ShellComponent', () => {
   const mockBusinessDisplayName = signal<string>('Bodega San José');
   const mockRole = signal<BusinessRole | null>('OWNER');
   const mockOperatingMode = signal<BusinessOperatingMode | null>('SOLO');
+  const mockWorkflowMode = signal<BusinessWorkflowMode>('FULL');
+  const mockIsFullMode = signal<boolean>(true);
+  const mockIsDigitalOnlyMode = signal<boolean>(false);
   const mockIsSoloMode = signal<boolean>(true);
   const mockIsTeamMode = signal<boolean>(false);
   const mockErrorMessage = signal<string | null>(null);
@@ -66,6 +72,9 @@ describe('ShellComponent', () => {
     businessDisplayName: mockBusinessDisplayName,
     role: mockRole,
     operatingMode: mockOperatingMode,
+    workflowMode: mockWorkflowMode,
+    isFullMode: mockIsFullMode,
+    isDigitalOnlyMode: mockIsDigitalOnlyMode,
     isSoloMode: mockIsSoloMode,
     isTeamMode: mockIsTeamMode,
     errorMessage: mockErrorMessage,
@@ -83,6 +92,7 @@ describe('ShellComponent', () => {
     currency: 'PEN',
     timezone: 'America/Lima',
     operating_mode: 'SOLO',
+    workflow_mode: 'FULL',
     role: 'OWNER',
     permissions: [
       'create_branch',
@@ -91,6 +101,8 @@ describe('ShellComponent', () => {
       'view_register',
       'open_shift',
       'view_shift',
+      'view_sale',
+      'view_payment',
       'create_sale',
       'create_cash_payment',
       'create_digital_payment',
@@ -119,6 +131,9 @@ describe('ShellComponent', () => {
     mockErrorMessage.set(null);
     mockAvailableBusinesses.set([]);
     mockPermissions.set(defaultOwnerBusiness.permissions);
+    mockWorkflowMode.set('FULL');
+    mockIsFullMode.set(true);
+    mockIsDigitalOnlyMode.set(false);
 
     await TestBed.configureTestingModule({
       imports: [ShellComponent],
@@ -146,6 +161,8 @@ describe('ShellComponent', () => {
           TeamOutline,
           AppstoreOutline,
           SettingOutline,
+          ScanOutline,
+          ArrowRightOutline,
         ]),
         { provide: BusinessContextService, useValue: mockBusinessService },
       ],
@@ -287,6 +304,8 @@ describe('ShellComponent', () => {
         'view_register',
         'open_shift',
         'view_shift',
+        'view_sale',
+        'view_payment',
         'create_sale',
         'create_cash_payment',
         'create_digital_payment',
@@ -353,7 +372,7 @@ describe('ShellComponent', () => {
 
       const banner = el.querySelector('[data-testid="offline-banner"]');
       expect(banner).not.toBeNull();
-      expect(banner?.textContent).toContain('Sin conexión. Para registrar ventas o pagos necesitas volver a estar en línea.');
+      expect(banner?.textContent).toContain('Sin conexión. Para registrar operaciones necesitas volver a estar en línea.');
     });
 
     it('should render update banner when a new PWA version is available', () => {
@@ -436,6 +455,80 @@ describe('ShellComponent', () => {
       expect(component.canViewSubscription()).toBe(true);
       const navItems = component.desktopNavItems();
       expect(navItems.some((item) => item.path === '/settings/plan' && item.label === 'Mi plan')).toBe(true);
+    });
+
+    describe('Workflow Mode Navigation Adaptation', () => {
+      it('should expose Ventas, Pagos, and Caja in desktop nav in FULL mode', () => {
+        mockWorkflowMode.set('FULL');
+        mockIsFullMode.set(true);
+        mockIsDigitalOnlyMode.set(false);
+        fixture.detectChanges();
+
+        const navItems = component.desktopNavItems();
+        expect(navItems.some((i) => i.path === '/sales' && i.label === 'Ventas')).toBe(true);
+        expect(navItems.some((i) => i.path === '/payments' && i.label === 'Pagos')).toBe(true);
+        expect(navItems.some((i) => i.path === '/cash' && i.label === 'Caja')).toBe(true);
+        expect(component.workflowBadgeText()).toBe('Ventas + cobros');
+
+        const el = fixture.nativeElement as HTMLElement;
+        const badgeEl = el.querySelector('[data-testid="badge-workflow-full"]');
+        expect(badgeEl).toBeTruthy();
+        expect(badgeEl?.textContent).toContain('Ventas + cobros');
+
+        // Mobile bottom nav in FULL mode has Nueva venta CTA and Caja
+        expect(el.querySelector('[data-testid="bottom-nav-nueva-venta"]')).toBeTruthy();
+        expect(el.querySelector('[data-testid="bottom-nav-caja"]')).toBeTruthy();
+        expect(el.querySelector('[data-testid="bottom-nav-escanear"]')).toBeNull();
+      });
+
+      it('should adapt navigation in DIGITAL_ONLY mode: remove Ventas, expose Escanear and Cobros digitales', () => {
+        mockWorkflowMode.set('DIGITAL_ONLY');
+        mockIsFullMode.set(false);
+        mockIsDigitalOnlyMode.set(true);
+        fixture.detectChanges();
+
+        const navItems = component.desktopNavItems();
+        // Ventas is removed from primary desktop nav
+        expect(navItems.some((i) => i.path === '/sales')).toBe(false);
+        expect(navItems.some((i) => i.path === '/sales/new')).toBe(false);
+        // Escanear and Cobros digitales are primary
+        expect(navItems.some((i) => i.path === '/payments/capture' && i.label === 'Escanear')).toBe(true);
+        expect(navItems.some((i) => i.path === '/payments' && i.label === 'Cobros digitales')).toBe(true);
+        expect(navItems.some((i) => i.path === '/cash')).toBe(false);
+        expect(navItems.some((i) => i.path === '/registers')).toBe(false);
+
+        expect(component.workflowBadgeText()).toBe('Solo cobros');
+
+        const el = fixture.nativeElement as HTMLElement;
+        const badgeEl = el.querySelector('[data-testid="badge-workflow-digital_only"]');
+        expect(badgeEl).toBeTruthy();
+        expect(badgeEl?.textContent).toContain('Solo cobros');
+
+        // Mobile bottom nav in DIGITAL_ONLY mode has Escanear thumb CTA and Cobros
+        expect(el.querySelector('[data-testid="bottom-nav-escanear"]')).toBeTruthy();
+        expect(el.querySelector('[data-testid="bottom-nav-cobros"]')).toBeTruthy();
+        expect(el.querySelector('[data-testid="bottom-nav-nueva-venta"]')).toBeNull();
+      });
+
+      it('INVARIANT: workflow_mode does not alter role or permissions in shell', () => {
+        mockWorkflowMode.set('FULL');
+        mockIsFullMode.set(true);
+        mockIsDigitalOnlyMode.set(false);
+        fixture.detectChanges();
+
+        const fullRole = component.role();
+        const fullReports = component.canViewReports();
+        const fullCreateSale = component.canCreateSale();
+
+        mockWorkflowMode.set('DIGITAL_ONLY');
+        mockIsFullMode.set(false);
+        mockIsDigitalOnlyMode.set(true);
+        fixture.detectChanges();
+
+        expect(component.role()).toBe(fullRole);
+        expect(component.canViewReports()).toBe(fullReports);
+        expect(component.canCreateSale()).toBe(fullCreateSale);
+      });
     });
   });
 });

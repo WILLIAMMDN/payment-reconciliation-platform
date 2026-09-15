@@ -300,6 +300,64 @@
   line-height: 1.35;
 }
 
+.workflow-badge {
+  display: inline-flex;
+  padding: 1px 6px;
+  background-color: #f1f5f9;
+  border-radius: var(--recon-radius-xs, 2px);
+  color: #334155;
+  font-weight: 600;
+  font-size: 11px;
+}
+
+.header-primary-action,
+.header-capture-action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--recon-space-1);
+  height: 38px;
+  padding: 0 14px;
+  border-radius: var(--recon-radius-sm);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.header-primary-action {
+  color: #ffffff;
+  background-color: var(--recon-color-primary, #255dff);
+  border: 1px solid var(--recon-color-primary, #255dff);
+}
+
+.header-primary-action:hover {
+  opacity: 0.92;
+}
+
+.header-capture-action {
+  color: var(--recon-color-ink, #111827);
+  background-color: #f1f5f9;
+  border: 1px solid var(--recon-color-border, #d6dde8);
+}
+
+.header-capture-action:hover {
+  background-color: #e2e8f0;
+}
+
+.header-capture-action.primary-accent {
+  color: #ffffff;
+  background-color: var(--recon-color-primary, #255dff);
+  border: 1px solid var(--recon-color-primary, #255dff);
+}
+
+.header-capture-action.primary-accent:hover {
+  opacity: 0.92;
+}
+
+.thumb-cta-button.scanner-cta {
+  background-color: var(--recon-color-primary, #255dff);
+}
+
 .btn-switch-header {
   display: inline-flex;
   align-items: center;
