@@ -16,10 +16,10 @@ ON CONFLICT (id) DO UPDATE SET
     file_size_limit = EXCLUDED.file_size_limit,
     allowed_mime_types = EXCLUDED.allowed_mime_types;
 
--- 2. Ensure Row Level Security is active on storage.objects
-ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+-- Managed Supabase already owns/enables RLS on storage.objects.
+-- Do not ALTER that table here: project migration roles are not its owner.
 
--- 3. Storage Policies for 'avatars' bucket
+-- 2. Storage Policies for 'avatars' bucket
 -- Rule: An authenticated user can only SELECT, INSERT, UPDATE, and DELETE objects
 -- within their own folder where (storage.foldername(name))[1] == auth.uid()::text.
 -- Enforces single-depth hierarchy (<AUTH_USER_ID>/<filename>) and prevents path traversal.
