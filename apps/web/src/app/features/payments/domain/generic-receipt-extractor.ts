@@ -77,12 +77,12 @@ const MONTH_MAP: Record<string, string> = {
 };
 
 const EXPLICIT_CURRENCY_AMOUNT_REGEX =
-  /(?:S\s*[\/|]\s*\.?|USD\b|PEN\b|\$)\s*([0-9]{1,6}(?:[.,][0-9]{2})?)\b(?![.,])/i;
+  /(?:S\s*[|/]\s*\.?|USD\b|PEN\b|\$)\s*([0-9]{1,6}(?:[.,][0-9]{2})?)\b(?![.,])/i;
 
 const WALLET_AMOUNT_CONTEXT_REGEX = /\b(?:yape|yapeaste|plin|plinteaste)\b/i;
 const WALLET_AMOUNT_ACTION_REGEX = /\b(?:yapeaste|plinteaste|enviaste|pagaste|recibiste)\b/i;
 const WALLET_AMOUNT_LINE_REGEX =
-  /^(?:(?:S|5)\s*[\/|]?\s*\.?\s*)?([0-9]{1,6}(?:[.,][0-9]{2})?)$/i;
+  /^(?:(?:S|5)\s*[|/]?\s*\.?\s*)?([0-9]{1,6}(?:[.,][0-9]{2})?)$/i;
 const SECURITY_METADATA_REGEX = /\b(?:seguridad|clave|token)\b/i;
 
 const ADJACENT_COUNTERPARTY_WINDOW = 3;
@@ -248,7 +248,7 @@ function extractCurrency(
   if (/(?:\b(?:USD|d[oó]lares)\b|\$)/i.test(text)) {
     return { value: 'USD', confidence: 95 };
   }
-  if (/(?:S\s*[\/|]\s*\.?|\b(?:PEN|soles)\b)/i.test(text)) {
+  if (/(?:S\s*[|/]\s*\.?|\b(?:PEN|soles)\b)/i.test(text)) {
     return { value: 'PEN', confidence: 95 };
   }
   // Default to PEN if amount exists
