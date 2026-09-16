@@ -46,7 +46,21 @@
 
 .state-synced { background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; }
 .state-syncing { background: #eff6ff; color: #255dff; border: 1px solid #bfdbfe; }
-.state-offline { background: #fffbeb; color: #d97706; border: 1px solid #fde68a; }
+.state-offline, .state-review { background: #fffbeb; color: #d97706; border: 1px solid #fde68a; }
+.state-error { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+
+.sync-error-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #fef2f2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+}
 
 .invariant-note { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; background: #f8fafc; border-left: 3px solid #64748b; border-radius: 0 6px 6px 0; }
 .note-icon { font-size: 15px; color: #64748b; margin-top: 1px; }

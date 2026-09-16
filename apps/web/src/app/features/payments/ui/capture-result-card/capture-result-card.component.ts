@@ -50,8 +50,17 @@ export class CaptureResultCardComponent implements OnInit {
   });
 
   readonly isSynced = computed(() => this.session?.stage === 'SYNCED');
+  readonly hasSyncError = computed(
+    () => this.session?.stage === 'FAILED' || Boolean(this.session?.error)
+  );
+  readonly missingFinancialData = computed(
+    () => !this.session?.amount || !this.session?.method
+  );
   readonly needsReview = computed(
-    () => this.session?.ocrStatus === 'review' || this.session?.ocrStatus === 'unreadable'
+    () =>
+      this.session?.ocrStatus === 'review' ||
+      this.session?.ocrStatus === 'unreadable' ||
+      this.missingFinancialData()
   );
 
   ngOnInit(): void {

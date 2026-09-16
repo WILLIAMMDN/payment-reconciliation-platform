@@ -66,9 +66,13 @@ export class CaptureOrchestratorService {
   readonly pendingCount = signal<number>(0);
 
   constructor() {
-    // Refresh pending count when sync coordinator emits events
-    this.syncCoordinator.syncEvents$.subscribe(() => {
+    // Keep the visible capture session in sync with the durable queue. The
+    // background coordinator is allowed to finish after the result card has
+    // rendered, so the UI must observe its final state instead of assuming
+    // that every online record is still synchronizing forever.
+    this.syncCoordinator.syncEvents$.subscribe((event) => {
       void this.refreshPendingCount();
+      void this.refreshActiveSessionFromQueue(event.recordId);
     });
   }
 
@@ -80,6 +84,32 @@ export class CaptureOrchestratorService {
     }
     const count = await this.queueRepo.countPendingForBusiness(bizId);
     this.pendingCount.set(count);
+  }
+
+  private async refreshActiveSessionFromQueue(recordId: string): Promise<void> {
+    const current = this.currentSession();
+    if (!current || current.clientCaptureId !== recordId) {
+      return;
+    }
+
+    const record = await this.queueRepo.getById(recordId);
+    if (!record || record.businessId !== current.businessId) {
+      return;
+    }
+
+    this.currentSession.set({
+      ...current,
+      stage: record.stage,
+      ocrStatus: record.ocrStatus,
+      amount: record.amount,
+      currency: record.currency,
+      method: record.method,
+      operationCode: record.operationCode,
+      recipient: record.recipient,
+      occurredAt: record.occurredAt,
+      ocrConfidence: record.ocrConfidence,
+      error: record.lastError ?? null,
+    });
   }
 
   /**
@@ -162,6 +192,7 @@ export class CaptureOrchestratorService {
       operationCode: null,
       recipient: null,
       occurredAt: null,
+      error: null,
     };
     this.currentSession.set(session);
 
@@ -237,6 +268,7 @@ export class CaptureOrchestratorService {
           operationCode: res?.operation_code?.value || null,
           recipient: res?.counterparty?.value || null,
           occurredAt: res?.occurred_at?.value || null,
+          error: null,
         });
       }
 
@@ -258,6 +290,7 @@ export class CaptureOrchestratorService {
           ...curr,
           stage: 'OCR_COMPLETED',
           ocrStatus: 'review',
+          error: null,
         });
       }
 
@@ -299,6 +332,7 @@ export class CaptureOrchestratorService {
       occurredAt:
         updates.occurredAt !== undefined ? updates.occurredAt : record.occurredAt,
       ocrStatus: 'found',
+      lastError: null,
       updatedAt: new Date().toISOString(),
     };
 
@@ -314,6 +348,7 @@ export class CaptureOrchestratorService {
         recipient: updated.recipient,
         occurredAt: updated.occurredAt,
         ocrStatus: 'found',
+        error: null,
       });
     }
 

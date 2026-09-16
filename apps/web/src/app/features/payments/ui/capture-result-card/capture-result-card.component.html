@@ -7,19 +7,30 @@
   <div class="sync-status-strip" data-testid="sync-status-strip">
     @if (isSynced()) {
       <span class="sync-status state-synced" role="status"><span nz-icon nzType="check" aria-hidden="true"></span><span>Sincronizado con el servidor</span></span>
-    } @else if (isOnline) {
-      <span class="sync-status state-syncing" role="status"><span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span><span>Guardado localmente · Sincronizando en segundo plano...</span></span>
-    } @else {
+    } @else if (hasSyncError()) {
+      <span class="sync-status state-error" role="status"><span nz-icon nzType="exclamation-circle" aria-hidden="true"></span><span>Guardado localmente · No se pudo sincronizar</span></span>
+    } @else if (missingFinancialData()) {
+      <span class="sync-status state-review" role="status"><span nz-icon nzType="edit" aria-hidden="true"></span><span>Guardado localmente · Completa los datos para sincronizar</span></span>
+    } @else if (!isOnline) {
       <span class="sync-status state-offline" role="status"><span nz-icon nzType="wifi" aria-hidden="true"></span><span>Guardado localmente · Pendiente de sincronización</span></span>
+    } @else {
+      <span class="sync-status state-syncing" role="status"><span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span><span>Guardado localmente · Sincronizando en segundo plano...</span></span>
     }
   </div>
+
+  @if (hasSyncError()) {
+    <div class="sync-error-note" role="alert" data-testid="sync-error-note">
+      <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
+      <span>{{ session.error || 'La evidencia sigue segura en este dispositivo. Qadra volverá a intentar sincronizarla cuando sea posible.' }}</span>
+    </div>
+  }
 
   <div class="invariant-note" role="note"><span nz-icon nzType="info-circle" class="note-icon" aria-hidden="true"></span><span class="note-text">Comprobante registrado. Los fondos no se consideran confirmados por el banco sin conciliación autorizada.</span></div>
 
   @if (needsReview() && !isEditing()) {
     <div class="review-needed-box" role="alert" data-testid="review-needed-alert">
       <div class="review-box-icon"><span nz-icon nzType="warning" aria-hidden="true"></span></div>
-      <div class="review-box-content"><h4 class="review-title">Revisión requerida</h4><p class="review-desc">No se pudo leer con certeza todos los campos del comprobante. Puedes verificar y corregir los datos.</p><button type="button" class="btn-start-edit" (click)="toggleEdit()" data-testid="btn-open-edit"><span nz-icon nzType="edit" aria-hidden="true"></span><span>Corregir datos</span></button></div>
+      <div class="review-box-content"><h4 class="review-title">Revisión requerida</h4><p class="review-desc">No se pudo leer con certeza todos los campos necesarios del comprobante. Puedes verificar y corregir los datos.</p><button type="button" class="btn-start-edit" (click)="toggleEdit()" data-testid="btn-open-edit"><span nz-icon nzType="edit" aria-hidden="true"></span><span>Corregir datos</span></button></div>
     </div>
   }
 
