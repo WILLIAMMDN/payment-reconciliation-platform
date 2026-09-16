@@ -8,3 +8,11 @@ enabled = true
 # Supabase Auth so revoked tokens cannot spend the OCR quota.
 verify_jwt = true
 entrypoint = "./functions/receipt-ocr/index.ts"
+
+[storage]
+enabled = true
+
+[storage.buckets.avatars]
+public = false
+file_size_limit = "5MiB"
+allowed_mime_types = ["image/jpeg", "image/png", "image/webp"]
