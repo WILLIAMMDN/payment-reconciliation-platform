@@ -143,7 +143,7 @@ describe('extractGenericReceipt', () => {
     ['$45', 'USD'],
   ])('normalizes the explicit whole currency amount %s', (amountLine, currency) => {
     const result = extractGenericReceipt({
-      parsedText: `${amountLine}\nOperaci\u00f3n: 19667953`,
+      parsedText: `${amountLine}\nOperación: 19667953`,
     });
 
     expect(result.amount?.value).toBe('45.00');
@@ -152,7 +152,7 @@ describe('extractGenericReceipt', () => {
 
   it('accepts a whole amount after a strong semantic label', () => {
     const result = extractGenericReceipt({
-      parsedText: 'Monto: 45\nOperaci\u00f3n: 19667953',
+      parsedText: 'Monto: 45\nOperación: 19667953',
     });
 
     expect(result.amount?.value).toBe('45.00');
@@ -161,10 +161,10 @@ describe('extractGenericReceipt', () => {
   it('extracts an unlabeled masked counterparty adjacent to a whole Yape amount', () => {
     const result = extractGenericReceipt({
       parsedText: `
-        \u00a1Yapeaste!
+        ¡Yapeaste!
         S/ 45
         J*** P****
-        N\u00famero de operaci\u00f3n
+        Número de operación
         19667953
       `,
     });
@@ -182,7 +182,7 @@ describe('extractGenericReceipt', () => {
         Transferencia exitosa
         PEN 125
         COMERCIAL A*** S.A.C.
-        Operaci\u00f3n: 19667953
+        Operación: 19667953
       `,
     });
 
@@ -192,7 +192,7 @@ describe('extractGenericReceipt', () => {
 
   it('does not interpret an arbitrary standalone integer as an amount', () => {
     const result = extractGenericReceipt({
-      parsedText: 'COMPROBANTE\n45\nOperaci\u00f3n: 19667953',
+      parsedText: 'COMPROBANTE\n45\nOperación: 19667953',
     });
 
     expect(result.amount).toBeUndefined();
@@ -201,7 +201,7 @@ describe('extractGenericReceipt', () => {
 
   it('does not treat operation metadata after an amount as a counterparty', () => {
     const result = extractGenericReceipt({
-      parsedText: 'S/ 45\nN\u00famero de operaci\u00f3n\n19667953',
+      parsedText: 'S/ 45\nNúmero de operación\n19667953',
     });
 
     expect(result.counterparty).toBeUndefined();
@@ -211,7 +211,7 @@ describe('extractGenericReceipt', () => {
     'Yape',
     '14/09/2026 15:30',
     'Celular: 987 654 321',
-    'C\u00f3digo de seguridad: AB12CD',
+    'Código de seguridad: AB12CD',
     'Destino: Yape',
     '19667953',
   ])('rejects adjacent receipt metadata as a counterparty: %s', (metadataLine) => {
@@ -220,5 +220,68 @@ describe('extractGenericReceipt', () => {
     });
 
     expect(result.counterparty).toBeUndefined();
+  });
+
+  it.each(['S / 45', 'S | 45'])(
+    'tolerates OCR spacing/noise in a soles prefix: %s',
+    (amountLine) => {
+      const result = extractGenericReceipt({
+        parsedText: `¡Yapeaste!\n${amountLine}\nMax Med*\nNro. de operación: 19667953`,
+      });
+
+      expect(result.payment_method?.value).toBe('YAPE');
+      expect(result.amount?.value).toBe('45.00');
+      expect(result.currency?.value).toBe('PEN');
+    }
+  );
+
+  it.each(['45', 'S 45', '5 / 45'])(
+    'recovers a Yape whole amount when OCR drops or deforms the currency prefix: %s',
+    (amountLine) => {
+      const result = extractGenericReceipt({
+        parsedText: `
+          yape
+          ¡Yapeaste!
+          Compartir
+          ${amountLine}
+          Max Med*
+          15 ago. 2026 | 03:45 p. m.
+          CÓDIGO DE SEGURIDAD
+          953
+          Nro. de celular
+          *** *** 729
+          Destino
+          Yape
+          Nro. de operación
+          19667953
+        `,
+      });
+
+      expect(result.payment_method?.value).toBe('YAPE');
+      expect(result.amount?.value).toBe('45.00');
+      expect(result.operation_code?.value).toBe('19667953');
+      expect(result.currency?.value).toBe('PEN');
+    }
+  );
+
+  it('does not promote a Yape security code to amount when the amount is absent', () => {
+    const result = extractGenericReceipt({
+      parsedText: `
+        yape
+        ¡Yapeaste!
+        Max Med*
+        15 ago. 2026 | 03:45 p. m.
+        CÓDIGO DE SEGURIDAD
+        953
+        Destino
+        Yape
+        Nro. de operación
+        19667953
+      `,
+    });
+
+    expect(result.payment_method?.value).toBe('YAPE');
+    expect(result.amount).toBeUndefined();
+    expect(result.operation_code?.value).toBe('19667953');
   });
 });

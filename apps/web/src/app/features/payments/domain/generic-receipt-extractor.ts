@@ -77,7 +77,13 @@ const MONTH_MAP: Record<string, string> = {
 };
 
 const EXPLICIT_CURRENCY_AMOUNT_REGEX =
-  /(?:S\/\.?|USD\b|PEN\b|\$)\s*([0-9]{1,6}(?:[.,][0-9]{2})?)\b(?![.,])/i;
+  /(?:S\s*[|/]\s*\.?|USD\b|PEN\b|\$)\s*([0-9]{1,6}(?:[.,][0-9]{2})?)\b(?![.,])/i;
+
+const WALLET_AMOUNT_CONTEXT_REGEX = /\b(?:yape|yapeaste|plin|plinteaste)\b/i;
+const WALLET_AMOUNT_ACTION_REGEX = /\b(?:yapeaste|plinteaste|enviaste|pagaste|recibiste)\b/i;
+const WALLET_AMOUNT_LINE_REGEX =
+  /^(?:(?:S|5)\s*[|/]?\s*\.?\s*)?([0-9]{1,6}(?:[.,][0-9]{2})?)$/i;
+const SECURITY_METADATA_REGEX = /\b(?:seguridad|clave|token)\b/i;
 
 const ADJACENT_COUNTERPARTY_WINDOW = 3;
 
@@ -88,12 +94,12 @@ export function extractGenericReceipt(payload: ReceiptOcrPayload): ExtractedRece
     .map((l) => l.trim())
     .filter((l) => l.length > 0);
 
-  const amountCandidate = extractAmount(text, lines);
+  const methodCandidate = extractPaymentMethod(text);
+  const amountCandidate = extractAmount(text, lines, methodCandidate?.value);
   const currencyCandidate = extractCurrency(text, amountCandidate);
   const opCandidate = extractOperationCode(text, lines, payload.words);
   const dateCandidate = extractOccurredAt(text);
   const counterpartyCandidate = extractCounterparty(text, lines);
-  const methodCandidate = extractPaymentMethod(text);
 
   // Calculate overall confidence and gaps
   const hasGaps = !amountCandidate || !opCandidate;
@@ -132,7 +138,11 @@ export function extractGenericReceipt(payload: ReceiptOcrPayload): ExtractedRece
 /**
  * Extracts money amount from text.
  */
-function extractAmount(text: string, lines: readonly string[]): ExtractedCandidate<string> | undefined {
+function extractAmount(
+  text: string,
+  lines: readonly string[],
+  paymentMethod?: string
+): ExtractedCandidate<string> | undefined {
   // 1. Explicit currency prefix pattern: S/ 25, S/.45, $45, USD 100.00, PEN 45
   const matchPrefix = EXPLICIT_CURRENCY_AMOUNT_REGEX.exec(text);
   if (matchPrefix?.[1]) {
@@ -164,7 +174,40 @@ function extractAmount(text: string, lines: readonly string[]): ExtractedCandida
     }
   }
 
-  // 4. Fallback: any 2-decimal number in text not looking like a date or time
+  // 4. Wallet fallback for real-world OCR that drops/deforms the `S/` prefix.
+  // Only accept a compact amount immediately after a Yape/Plin cue; this keeps
+  // arbitrary integers such as operation codes, phones and security codes out.
+  if (
+    (paymentMethod === 'YAPE' || paymentMethod === 'PLIN') &&
+    WALLET_AMOUNT_CONTEXT_REGEX.test(text)
+  ) {
+    const actionLineIndex = lines.findIndex((line) => WALLET_AMOUNT_ACTION_REGEX.test(line));
+    const walletLineIndex =
+      actionLineIndex >= 0
+        ? actionLineIndex
+        : lines.findIndex((line) => WALLET_AMOUNT_CONTEXT_REGEX.test(line));
+    if (walletLineIndex >= 0) {
+      const windowEnd = Math.min(lines.length, walletLineIndex + 4);
+      for (let i = walletLineIndex + 1; i < windowEnd; i++) {
+        const previousLine = lines[i - 1] ?? '';
+        if (SECURITY_METADATA_REGEX.test(previousLine) || SECURITY_METADATA_REGEX.test(lines[i])) {
+          continue;
+        }
+
+        const walletMatch = WALLET_AMOUNT_LINE_REGEX.exec(lines[i]);
+        if (!walletMatch?.[1]) {
+          continue;
+        }
+
+        const norm = normalizeAmount(walletMatch[1]);
+        if (norm) {
+          return { value: norm, confidence: 82, rawText: lines[i] };
+        }
+      }
+    }
+  }
+
+  // 5. Fallback: any 2-decimal number in text not looking like a date or time
   const anyDecimalRegex = /\b([0-9]{1,6}[.,][0-9]{2})\b/g;
   let match: RegExpExecArray | null;
   while ((match = anyDecimalRegex.exec(text)) !== null) {
@@ -205,7 +248,7 @@ function extractCurrency(
   if (/(?:\b(?:USD|d[oó]lares)\b|\$)/i.test(text)) {
     return { value: 'USD', confidence: 95 };
   }
-  if (/(?:S\/\.?|\b(?:PEN|soles)\b)/i.test(text)) {
+  if (/(?:S\s*[|/]\s*\.?|\b(?:PEN|soles)\b)/i.test(text)) {
     return { value: 'PEN', confidence: 95 };
   }
   // Default to PEN if amount exists
