@@ -1,0 +1,53 @@
+name: Deploy to Firebase Hosting on Merge
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hosting-deploy-live
+  cancel-in-progress: false
+
+jobs:
+  build_and_deploy:
+    name: Build and Deploy to Firebase Hosting
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.5.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify Web Quality Gates
+        run: |
+          pnpm run check:visual
+          pnpm run lint:web
+          pnpm run typecheck:web
+          pnpm run test:web
+
+      - name: Build web
+        run: pnpm run build:web
+
+      - name: Deploy to Firebase Hosting Live Channel
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: "${{ secrets.FIREBASE_SERVICE_ACCOUNT_PAYMENT_RECONCILIATION_BETA_PE }}"
+          channelId: live
+          projectId: payment-reconciliation-beta-pe
+          target: qadra
