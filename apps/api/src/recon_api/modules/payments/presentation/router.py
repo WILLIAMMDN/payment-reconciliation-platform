@@ -94,7 +94,11 @@ def authorize_payment_method(
         if payload.method == PaymentMethod.CASH
         else Permission.CREATE_DIGITAL_PAYMENT
     )
-    if not has_permission(context.membership.role, required_permission):
+    if not has_permission(
+        context.membership.role,
+        required_permission,
+        context.current_business.workflow_mode,
+    ):
         raise PermissionDeniedError(
             action=required_permission.value,
             role=context.membership.role.value,

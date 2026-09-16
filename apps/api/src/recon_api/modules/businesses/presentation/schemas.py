@@ -132,7 +132,7 @@ class UserBusinessResponse(BaseModel):
 
 
 class CurrentBusinessResponse(BaseModel):
-    """Validated active business, membership role, and RBAC capabilities."""
+    """Validated active business, membership role, and effective capabilities."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -145,8 +145,9 @@ class CurrentBusinessResponse(BaseModel):
     role: BusinessRole
     permissions: list[Permission] = Field(
         description=(
-            "RBAC capabilities for the active membership. Conditional capabilities remain "
-            "subject to domain invariants for the concrete resource and operation."
+            "Effective role and workflow capabilities for the active membership. Conditional "
+            "capabilities remain subject to domain invariants for the concrete resource and "
+            "operation."
         )
     )
     created_at: datetime
@@ -163,7 +164,12 @@ class CurrentBusinessResponse(BaseModel):
             operating_mode=business.operating_mode,
             workflow_mode=business.workflow_mode,
             role=context.membership.role,
-            permissions=list(AuthorizationPolicy.permissions_for(context.membership.role)),
+            permissions=list(
+                AuthorizationPolicy.permissions_for(
+                    context.membership.role,
+                    business.workflow_mode,
+                )
+            ),
             created_at=business.created_at,
             updated_at=business.updated_at,
         )

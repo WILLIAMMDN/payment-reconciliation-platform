@@ -35,7 +35,7 @@ class BusinessOperatingMode(StrEnum):
 
 
 class BusinessWorkflowMode(StrEnum):
-    """Product workflow preference, intentionally separate from RBAC and plans."""
+    """Product capability boundary, intentionally separate from membership roles and plans."""
 
     FULL = "FULL"
     DIGITAL_ONLY = "DIGITAL_ONLY"

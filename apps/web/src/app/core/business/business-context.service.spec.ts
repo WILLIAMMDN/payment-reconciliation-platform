@@ -5,10 +5,7 @@ import { of } from 'rxjs';
 
 import { BusinessContextService } from './business-context.service';
 import { APP_CONFIG, AppConfig } from '../config/app-config.token';
-import {
-  CurrentBusinessResponse,
-  UserBusiness,
-} from './current-business.model';
+import { CurrentBusinessResponse, UserBusiness } from './current-business.model';
 import { InMemorySessionStore } from '../session/in-memory-session.store';
 import { ShiftContextService } from '../shifts/shift-context.service';
 import { ConnectivityService } from '../connectivity/connectivity.service';
@@ -133,7 +130,6 @@ describe('BusinessContextService', () => {
     TestBed.resetTestingModule();
   });
 
-
   it('should be created', () => {
     expect(service).toBeTruthy();
   });
@@ -252,7 +248,7 @@ describe('BusinessContextService', () => {
       const reqList = httpMock.expectOne('/api/v1/businesses');
       reqList.flush(
         { detail: 'Internal server error' },
-        { status: 500, statusText: 'Server Error' }
+        { status: 500, statusText: 'Server Error' },
       );
 
       expect(service.bootstrapStatus()).toBe('error');
@@ -288,7 +284,7 @@ describe('BusinessContextService', () => {
       expect(reqCurrent.request.headers.get('X-Business-Id')).toBe('biz-forbidden');
       reqCurrent.flush(
         { application_code: 'business_access_denied', detail: 'No tienes acceso a este negocio' },
-        { status: 403, statusText: 'Forbidden' }
+        { status: 403, statusText: 'Forbidden' },
       );
 
       expect(completed).toBe(true);
@@ -297,7 +293,9 @@ describe('BusinessContextService', () => {
       expect(service.activeBusiness()).toBeNull();
       expect(service.activeBusinessId()).toBeNull();
       expect(sessionStorage.getItem('recon_active_business_id')).toBeNull();
-      expect(service.errorMessage()).toBe('El negocio seleccionado ya no está disponible o no tienes acceso.');
+      expect(service.errorMessage()).toBe(
+        'El negocio seleccionado ya no está disponible o no tienes acceso.',
+      );
     });
 
     it('Case D: single business bootstrap where GET /businesses/current returns 500 sets coherent error state without detached error', () => {
@@ -327,7 +325,7 @@ describe('BusinessContextService', () => {
       const reqCurrent = httpMock.expectOne('/api/v1/businesses/current');
       reqCurrent.flush(
         { detail: 'Internal server error' },
-        { status: 500, statusText: 'Server Error' }
+        { status: 500, statusText: 'Server Error' },
       );
 
       expect(completed).toBe(true);
@@ -378,7 +376,7 @@ describe('BusinessContextService', () => {
       expect(reqCurrent.request.headers.get('X-Business-Id')).toBe('biz-2');
       reqCurrent.flush(
         { detail: 'Database connection failed' },
-        { status: 500, statusText: 'Server Error' }
+        { status: 500, statusText: 'Server Error' },
       );
 
       expect(completed).toBe(true);
@@ -434,9 +432,6 @@ describe('BusinessContextService', () => {
       expect(caught.err).toBeTruthy();
       expect(caught.err?.message).toContain('Sin conexión');
       httpMock.expectNone('/api/v1/businesses/current');
-
-
-
     });
 
     it('should invalidate active context and return to selection when GET /businesses/current returns 403', () => {
@@ -447,7 +442,7 @@ describe('BusinessContextService', () => {
       const req = httpMock.expectOne('/api/v1/businesses/current');
       req.flush(
         { application_code: 'business_access_denied', detail: 'Access denied' },
-        { status: 403, statusText: 'Forbidden' }
+        { status: 403, statusText: 'Forbidden' },
       );
 
       expect(service.bootstrapStatus()).toBe('selection');
@@ -464,7 +459,7 @@ describe('BusinessContextService', () => {
       const req = httpMock.expectOne('/api/v1/businesses/current');
       req.flush(
         { application_code: 'business_not_found', detail: 'Not found' },
-        { status: 404, statusText: 'Not Found' }
+        { status: 404, statusText: 'Not Found' },
       );
 
       expect(service.bootstrapStatus()).toBe('selection');
@@ -518,19 +513,21 @@ describe('BusinessContextService', () => {
       connectivity.setMockOnline(false);
 
       const caught = { err: null as Error | null };
-      service.createBusiness(
-        {
-          name: 'Bodega Offline',
-          operating_mode: 'SOLO',
-          currency: 'PEN',
-          timezone: 'America/Lima',
-        },
-        'key-offline'
-      ).subscribe({
-        error: (err: unknown) => {
-          caught.err = err instanceof Error ? err : new Error(String(err));
-        },
-      });
+      service
+        .createBusiness(
+          {
+            name: 'Bodega Offline',
+            operating_mode: 'SOLO',
+            currency: 'PEN',
+            timezone: 'America/Lima',
+          },
+          'key-offline',
+        )
+        .subscribe({
+          error: (err: unknown) => {
+            caught.err = err instanceof Error ? err : new Error(String(err));
+          },
+        });
 
       expect(caught.err).toBeTruthy();
       expect(caught.err?.message).toContain('Sin conexión');
@@ -576,7 +573,7 @@ describe('BusinessContextService', () => {
       expect(reqCurrent.request.headers.get('X-Business-Id')).toBe('biz-created-201');
       reqCurrent.flush(
         { detail: 'Internal failure loading context' },
-        { status: 500, statusText: 'Internal Server Error' }
+        { status: 500, statusText: 'Internal Server Error' },
       );
 
       // Invariant: Business creation is NOT retried/duplicated
@@ -596,7 +593,7 @@ describe('BusinessContextService', () => {
       // Error status and coherent user-facing recovery message
       expect(service.bootstrapStatus()).toBe('error');
       expect(service.errorMessage()).toBe(
-        'El negocio se registró, pero no pudimos cargarlo. Intenta volver a entrar.'
+        'El negocio se registró, pero no pudimos cargarlo. Intenta volver a entrar.',
       );
     });
 
@@ -643,7 +640,7 @@ describe('BusinessContextService', () => {
     });
   });
 
-  describe('Capabilities & RBAC Single Source of Truth', () => {
+  describe('Effective capabilities single source of truth', () => {
     it('should evaluate hasPermission directly from backend payload without duplicated frontend matrix', () => {
       service.selectBusiness('biz-worker').subscribe();
 
@@ -757,7 +754,7 @@ describe('BusinessContextService', () => {
       expect(soloPerms).toEqual(teamPerms);
     });
 
-    it('INVARIANT: FULL vs DIGITAL_ONLY does not change backend permissions', () => {
+    it('recalculates effective capabilities when switching from FULL to DIGITAL_ONLY', () => {
       service.selectBusiness('biz-full').subscribe();
       let req = httpMock.expectOne('/api/v1/businesses/current');
       req.flush({
@@ -771,10 +768,24 @@ describe('BusinessContextService', () => {
       req.flush({
         ...sampleOwnerResponse,
         workflow_mode: 'DIGITAL_ONLY',
+        permissions: [
+          'create_branch',
+          'view_branch',
+          'view_payment',
+          'create_digital_payment',
+          'create_payment_evidence',
+          'review_payment_evidence',
+          'view_financial_audit',
+        ],
       });
       const digitalPerms = [...service.permissions()];
 
-      expect(fullPerms).toEqual(digitalPerms);
+      expect(fullPerms).toContain('create_sale');
+      expect(digitalPerms).not.toContain('create_sale');
+      expect(digitalPerms).not.toContain('open_shift');
+      expect(digitalPerms).toContain('create_digital_payment');
+      expect(service.workflowMode()).toBe('DIGITAL_ONLY');
+      expect(shiftContext.initShiftForBusiness).toHaveBeenCalledTimes(1);
     });
 
     it('createBusiness should pass workflow_mode in payload and store it in availableBusinesses', () => {

@@ -6,7 +6,7 @@ export type BusinessWorkflowMode = 'FULL' | 'DIGITAL_ONLY';
 export type BusinessRole = 'OWNER' | 'ADMIN' | 'WORKER';
 
 /**
- * Canonical RBAC actions returned directly by GET /api/v1/businesses/current.
+ * Effective role/workflow actions returned directly by GET /api/v1/businesses/current.
  */
 export type Permission =
   | 'create_branch'

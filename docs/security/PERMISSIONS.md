@@ -3,7 +3,8 @@
 Status: Frozen by **AUTHZ-001**, extended by **VS02-004** for human evidence review,
 corrected by **FLOW-STABILIZATION-001-API** for operational Sale and Payment reads,
 extended by **TEAM-API-001** for team governance, and extended by the subscription foundation
-for read-only SaaS plan visibility.
+for read-only SaaS plan visibility. Workflow enforcement now constrains role permissions to
+the capabilities valid for `FULL` or `DIGITAL_ONLY` product operation.
 
 This document defines the formal authorization policy, role definitions, permission matrix, operational enforcement, and denial semantics for the platform.
 
@@ -29,10 +30,12 @@ The platform models multi-tenant authorization through explicit business members
 4. **Autonomous Solo Operator (*"Trabajo solo"*)**: An `OWNER` can execute every operational and financial capability directly. The platform never requires an artificial `WORKER` account to run daily sales or shifts.
 5. **Team Delegation (*"Tengo equipo"*)**: In multi-user stores, `WORKER` users independently open shifts, record sales, take cash payments, record authorized operational movements, and close their own shifts without administrative bottlenecking.
 6. **Identity and Membership Lifecycle**: One authentication account represents one person. Memberships are never physically deleted; `INACTIVE` memberships cannot establish `BusinessContext`. Invitations grant only `ADMIN` or `WORKER`, persist only a one-way token hash, and require a normalized authenticated-email match for acceptance.
-7. **Workflow Preferences Are Not Authority**: `operating_mode` (`SOLO` / `TEAM`) and
-   `workflow_mode` (`FULL` / `DIGITAL_ONLY`) shape product experience only. Neither changes
-   Membership-derived permissions or plan entitlements. Standalone digital capture still requires
-   `create_digital_payment`; its evidence lifecycle still requires the existing evidence permissions.
+7. **Workflow Does Not Grant Authority**: `operating_mode` (`SOLO` / `TEAM`) remains a product
+   experience choice. `workflow_mode` (`FULL` / `DIGITAL_ONLY`) can only remove capabilities from
+   the Membership role; it never grants capabilities or changes plan entitlements. Effective
+   permissions are `ROLE_PERMISSIONS ∩ WORKFLOW_PERMISSIONS`. Standalone digital capture still
+   requires `create_digital_payment`; its evidence lifecycle still requires the existing evidence
+   permissions.
 
 ---
 
@@ -72,6 +75,14 @@ Allowed values:
 ---
 
 ## 4. Operational Contexts
+
+### 4.0 Workflow capability boundary
+
+`FULL` permits the complete RBAC matrix above. `DIGITAL_ONLY` excludes Sale reads/writes,
+cash Payments, Register operations, Shift reads/writes, cash movements, observed-cash declaration,
+cash close and physical-cash reconciliation. It retains role-valid business governance, Branch
+context, digital Payment reads/writes, evidence/review, subscription visibility and financial audit.
+Resource-specific conditions still apply after this workflow intersection.
 
 ### 4.1 "Trabajo solo" (Solo Owner Operator)
 - Single actor holding `OWNER` membership.
@@ -136,16 +147,17 @@ Authorization is centralized and decoupled from router handlers:
    `view_payment` are separate from `view_financial_audit`; granting either operational
    read never grants access to sensitive audit events.
 2. **Policy Evaluator** (`recon_api.modules.businesses.domain.permissions.AuthorizationPolicy`):
-   Contains the canonical `ROLE_PERMISSIONS` dictionary and `has_permission(role, permission)` logic.
+   Contains canonical `ROLE_PERMISSIONS` and `WORKFLOW_PERMISSIONS` dictionaries and evaluates
+   their intersection.
 3. **Reusable FastAPI Dependency** (`recon_api.modules.businesses.presentation.dependencies.RequirePermission`):
    Callable dependency class taking a `Permission` and resolving `get_business_context`. Routers declare:
    ```python
    context: Annotated[BusinessContext, Depends(require_permission(Permission.CREATE_BRANCH))]
    ```
 4. **No Router Logic Leaks**: Routers never inspect `context.membership.role` directly using `if/else` statements.
-5. **Role-aware UX Context**: `GET /api/v1/businesses/current` returns `role` and
-   `permissions` directly from `AuthorizationPolicy` / `ROLE_PERMISSIONS`; it does not
-   maintain a second permission matrix. This list represents RBAC capability only.
+5. **Role-aware UX Context**: `GET /api/v1/businesses/current` returns `role`, `workflow_mode`
+   and effective `permissions` directly from `AuthorizationPolicy`; it does not maintain a second
+   permission matrix. This list represents the role/workflow intersection.
    `CONDITIONAL` capabilities such as `close_shift` are included for an eligible
    `WORKER`, but concrete domain invariants (for example, ownership of the active shift)
    must still pass. The response never implies resource-specific facts such as

@@ -1,17 +1,12 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  inject,
-  signal,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { NzIconDirective } from 'ng-zorro-antd/icon';
+import { Router } from '@angular/router';
 
 import { BusinessContextService } from '../../core/business/business-context.service';
 import { UserBusiness } from '../../core/business/current-business.model';
 import { ConnectivityService } from '../../core/connectivity/connectivity.service';
 
 @Component({
-
   selector: 'app-business-selector',
   standalone: true,
   imports: [NzIconDirective],
@@ -19,10 +14,10 @@ import { ConnectivityService } from '../../core/connectivity/connectivity.servic
   templateUrl: './business-selector.component.html',
   styleUrl: './business-selector.component.css',
 })
-
 export class BusinessSelectorComponent {
   private readonly businessContext = inject(BusinessContextService);
   private readonly connectivity = inject(ConnectivityService);
+  private readonly router = inject(Router);
 
   readonly isOnline = this.connectivity.isOnline;
   readonly availableBusinesses = this.businessContext.availableBusinesses;
@@ -40,6 +35,7 @@ export class BusinessSelectorComponent {
     this.businessContext.selectBusiness(business.id).subscribe({
       next: () => {
         this.isSwitchingId.set(null);
+        void this.router.navigate(['/dashboard']);
       },
       error: () => {
         this.isSwitchingId.set(null);

@@ -46,17 +46,20 @@ export const routes: Routes = [
       },
       {
         path: 'sales',
+        canActivate: [permissionGuard('view_sale')],
         data: PRELOAD_PRIMARY_ROUTE,
         loadChildren: () => import('./features/sales/sales.routes').then((m) => m.SALES_ROUTES),
       },
       {
         path: 'payments',
+        canActivate: [permissionGuard('view_payment')],
         data: PRELOAD_PRIMARY_ROUTE,
         loadChildren: () =>
           import('./features/payments/payments.routes').then((m) => m.PAYMENTS_ROUTES),
       },
       {
         path: 'cash',
+        canActivate: [permissionGuard('view_shift')],
         data: PRELOAD_PRIMARY_ROUTE,
         loadChildren: () => import('./features/cash/cash.routes').then((m) => m.CASH_ROUTES),
       },

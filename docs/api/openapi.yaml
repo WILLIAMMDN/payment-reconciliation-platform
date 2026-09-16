@@ -102,7 +102,7 @@ paths:
       tags:
       - businesses
       summary: Current Business
-      description: Return active business product context and canonical RBAC capabilities.
+      description: Return active business product context and effective capabilities.
       operationId: current_business_api_v1_businesses_current_get
       security:
       - HTTPBearer: []
@@ -2089,7 +2089,8 @@ components:
       - FULL
       - DIGITAL_ONLY
       title: BusinessWorkflowMode
-      description: Product workflow preference, intentionally separate from RBAC and plans.
+      description: Product capability boundary, intentionally separate from membership roles
+        and plans.
     CaptureSource:
       type: string
       enum:
@@ -2514,8 +2515,9 @@ components:
             $ref: '#/components/schemas/Permission'
           type: array
           title: Permissions
-          description: RBAC capabilities for the active membership. Conditional capabilities
-            remain subject to domain invariants for the concrete resource and operation.
+          description: Effective role and workflow capabilities for the active membership.
+            Conditional capabilities remain subject to domain invariants for the concrete
+            resource and operation.
         created_at:
           type: string
           format: date-time
@@ -2538,7 +2540,7 @@ components:
       - created_at
       - updated_at
       title: CurrentBusinessResponse
-      description: Validated active business, membership role, and RBAC capabilities.
+      description: Validated active business, membership role, and effective capabilities.
     DetectedFieldRead:
       properties:
         value:

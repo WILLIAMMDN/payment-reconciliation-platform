@@ -10,7 +10,10 @@ from recon_api.core.database.dependencies import get_database_session
 from recon_api.core.logging.request_id import get_request_id
 from recon_api.modules.businesses.domain.entities import BusinessContext
 from recon_api.modules.businesses.domain.permissions import Permission
-from recon_api.modules.businesses.presentation.dependencies import require_permission
+from recon_api.modules.businesses.presentation.dependencies import (
+    require_permission,
+    require_permissions,
+)
 from recon_api.modules.financial_controls.presentation.dependencies import require_idempotency_key
 from recon_api.modules.payments.application.queries import PaymentQueries
 from recon_api.modules.payments.presentation.schemas import PaymentRead
@@ -83,7 +86,10 @@ async def get_sale(
 )
 async def list_sale_payments(
     sale_id: UUID,
-    context: Annotated[BusinessContext, Depends(require_permission(Permission.VIEW_PAYMENT))],
+    context: Annotated[
+        BusinessContext,
+        Depends(require_permissions(Permission.VIEW_SALE, Permission.VIEW_PAYMENT)),
+    ],
     session: Annotated[AsyncSession, Depends(get_database_session)],
 ) -> list[dict[str, object]]:
     """List Payments allocated to one tenant-scoped Sale."""

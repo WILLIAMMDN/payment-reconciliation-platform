@@ -41,7 +41,11 @@ class RequirePermission:
         self,
         context: Annotated[BusinessContext, Depends(get_business_context)],
     ) -> BusinessContext:
-        if not has_permission(context.membership.role, self.permission):
+        if not has_permission(
+            context.membership.role,
+            self.permission,
+            context.current_business.workflow_mode,
+        ):
             raise PermissionDeniedError(
                 action=self.permission.value,
                 role=context.membership.role.value,
@@ -65,7 +69,11 @@ class RequirePermissions:
         context: Annotated[BusinessContext, Depends(get_business_context)],
     ) -> BusinessContext:
         for permission in self.permissions:
-            if not has_permission(context.membership.role, permission):
+            if not has_permission(
+                context.membership.role,
+                permission,
+                context.current_business.workflow_mode,
+            ):
                 raise PermissionDeniedError(
                     action=permission.value,
                     role=context.membership.role.value,

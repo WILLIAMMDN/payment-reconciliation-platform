@@ -52,7 +52,10 @@ For a person with 0 businesses, the canonical sequence is:
 A second independent preference answers “how will you use Qadra?”.
 Canonical new field name: `workflow_mode`.
 Canonical values: `FULL` and `DIGITAL_ONLY`.
-`workflow_mode` is a product preference only. It does not grant permissions, bypass RBAC or represent a plan entitlement.The onboarding critical path must remain short. Team invitations, branding and subscription details can be completed after the business is usable.
+`workflow_mode` is a product boundary, not a role or plan entitlement. It never grants permissions
+or bypasses RBAC; `DIGITAL_ONLY` removes Sale and physical-cash capabilities that do not belong to
+that workflow. The onboarding critical path must remain short. Team invitations, branding and
+subscription details can be completed after the business is usable.
 If the architecture already has a safe concept for a default principal branch/register, reuse it; do not create hidden financial semantics merely to reduce clicks.
 
 ## 5. Unified digital capture — user experience
@@ -156,7 +159,10 @@ Existing permissions remain the baseline.
 OWNER, ADMIN and WORKER may capture digital payments only where the existing operational policy allows `create_digital_payment` and `create_payment_evidence`.
 Management of business workflow mode remains a business settings/management permission, never a worker self-service authorization switch.
 Workers can review the operational evidence they need according to current policy, while sensitive financial audit remains management-only.
-No workflow mode may bypass tenant membership or permission guards.## 12. Shared implementation contract between agents
+Effective permissions are the intersection of role permissions and workflow capabilities.
+`DIGITAL_ONLY` denies Sale, cash Payment, Register, Shift, cash-movement, physical-close and
+physical-reconciliation capabilities at the API boundary. No workflow mode may bypass tenant
+membership or permission guards.## 12. Shared implementation contract between agents
 
 To allow parallel work, all agents must coordinate against these stable concepts even if the backend chooses a safer internal aggregate:
 
