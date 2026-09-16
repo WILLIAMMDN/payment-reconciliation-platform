@@ -9,10 +9,19 @@
 /** Lifecycle of the client-side auth boundary. */
 export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
 
-/** Minimal identity projection surfaced to the rest of the app. */
+/** Minimal personal identity projection surfaced to the rest of the app. */
 export interface AuthUser {
   readonly id: string;
   readonly email: string | null;
+  readonly displayName?: string;
+  readonly phone?: string;
+  readonly avatarUrl?: string;
+}
+
+export interface UserProfileUpdate {
+  readonly displayName: string;
+  readonly phone?: string;
+  readonly avatarUrl?: string;
 }
 
 /** Credentials for the base email/password sign-in flow. */
