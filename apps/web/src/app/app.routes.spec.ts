@@ -27,6 +27,8 @@ import {
   CloseCircleOutline,
   ArrowLeftOutline,
   ArrowRightOutline,
+  CameraOutline,
+  UserOutline,
 } from '@ant-design/icons-angular/icons';
 import { of } from 'rxjs';
 
@@ -72,6 +74,8 @@ describe('AppRoutes', () => {
           CloseCircleOutline,
           ArrowLeftOutline,
           ArrowRightOutline,
+          CameraOutline,
+          UserOutline,
         ]),
         { provide: SalesRepository, useClass: InMemorySalesRepository },
         { provide: PaymentsRepository, useClass: InMemoryPaymentsRepository },
@@ -117,5 +121,10 @@ describe('AppRoutes', () => {
   it('should resolve /cash/reconciliation/:shiftId route', async () => {
     await router.navigate(['/cash/reconciliation', 'test-shift-1']);
     expect(location.path()).toBe('/cash/reconciliation/test-shift-1');
+  });
+
+  it('should resolve /profile independently from business permission guards', async () => {
+    await router.navigate(['/profile']);
+    expect(location.path()).toBe('/profile');
   });
 });

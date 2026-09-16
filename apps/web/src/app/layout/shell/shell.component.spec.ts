@@ -3,7 +3,7 @@ import { provideRouter } from '@angular/router';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideNzIcons } from 'ng-zorro-antd/icon';
 import { of } from 'rxjs';
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import {
   DashboardOutline,
   MenuOutline,
@@ -27,6 +27,8 @@ import {
   SettingOutline,
   ScanOutline,
   ArrowRightOutline,
+  UnlockOutline,
+  UserOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { ShellComponent } from './shell.component';
@@ -42,6 +44,10 @@ import {
 import { ConnectivityService } from '../../core/connectivity/connectivity.service';
 import { PwaUpdateService } from '../../core/pwa/pwa-update.service';
 import { BootstrapStatus } from '../../core/business/active-business-state.service';
+import { AuthSessionService } from '../../core/auth/auth-session.service';
+
+@Component({ standalone: true, template: '' })
+class LoginTestComponent {}
 
 describe('ShellComponent', () => {
   let component: ShellComponent;
@@ -84,6 +90,11 @@ describe('ShellComponent', () => {
     bootstrap: vi.fn().mockReturnValue(of(null)),
     openBusinessSelector: vi.fn(),
     startOnboarding: vi.fn(),
+  };
+
+  const mockAuthSession = {
+    isAuthenticated: signal(true),
+    signOut: vi.fn().mockReturnValue(of(void 0)),
   };
 
   const defaultOwnerBusiness: CurrentBusiness = {
@@ -134,11 +145,13 @@ describe('ShellComponent', () => {
     mockWorkflowMode.set('FULL');
     mockIsFullMode.set(true);
     mockIsDigitalOnlyMode.set(false);
+    mockAuthSession.isAuthenticated.set(true);
+    mockAuthSession.signOut.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [ShellComponent],
       providers: [
-        provideRouter([]),
+        provideRouter([{ path: 'login', component: LoginTestComponent }]),
         provideAnimationsAsync(),
         provideNzIcons([
           DashboardOutline,
@@ -163,8 +176,11 @@ describe('ShellComponent', () => {
           SettingOutline,
           ScanOutline,
           ArrowRightOutline,
+          UnlockOutline,
+          UserOutline,
         ]),
         { provide: BusinessContextService, useValue: mockBusinessService },
+        { provide: AuthSessionService, useValue: mockAuthSession },
       ],
     }).compileComponents();
 
@@ -189,7 +205,9 @@ describe('ShellComponent', () => {
 
       const el = fixture.nativeElement as HTMLElement;
       expect(el.querySelector('[data-testid="shell-loading"]')).not.toBeNull();
-      expect(el.querySelector('[data-testid="business-name"]')?.textContent?.trim()).toBe('Cargando negocio…');
+      expect(el.querySelector('[data-testid="business-name"]')?.textContent?.trim()).toBe(
+        'Cargando negocio…',
+      );
       expect(el.querySelector('[data-testid="shell-ready"]')).toBeNull();
     });
 
@@ -200,8 +218,12 @@ describe('ShellComponent', () => {
 
       const el = fixture.nativeElement as HTMLElement;
       expect(el.querySelector('[data-testid="shell-error"]')).not.toBeNull();
-      expect(el.querySelector('[data-testid="business-name"]')?.textContent?.trim()).toBe('Mi Negocio');
-      expect(el.querySelector('.error-dialog-msg')?.textContent).toContain('Error al conectar con el servidor');
+      expect(el.querySelector('[data-testid="business-name"]')?.textContent?.trim()).toBe(
+        'Mi Negocio',
+      );
+      expect(el.querySelector('.error-dialog-msg')?.textContent).toContain(
+        'Error al conectar con el servidor',
+      );
 
       const retryBtn = el.querySelector('[data-testid="btn-retry-bootstrap"]') as HTMLButtonElement;
       expect(retryBtn).not.toBeNull();
@@ -243,7 +265,9 @@ describe('ShellComponent', () => {
 
     it('should display the business name in the header and neutral operational context in the sidebar', () => {
       const el = fixture.nativeElement as HTMLElement;
-      expect(el.querySelector('[data-testid="business-name"]')?.textContent?.trim()).toBe('Bodega San José');
+      expect(el.querySelector('[data-testid="business-name"]')?.textContent?.trim()).toBe(
+        'Bodega San José',
+      );
       expect(el.querySelector('.brand-title')?.textContent?.trim()).toBe('Operaciones');
       expect(el.querySelector('.brand-subtitle')?.textContent?.trim()).toBe('Ventas, pagos y caja');
       expect(el.querySelector('.sidebar-header')?.textContent).not.toMatch(/\b(?:RP|Recon)\b/);
@@ -273,6 +297,33 @@ describe('ShellComponent', () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       fixture.detectChanges();
       expect(component.isMobileDrawerOpen()).toBe(false);
+    });
+
+    it('shows Mi perfil to every authenticated user without a business permission', async () => {
+      mockPermissions.set([]);
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('[data-testid="link-profile-desktop"]')).not.toBeNull();
+
+      component.toggleMobileDrawer();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(document.querySelector('[data-testid="drawer-link-profile"]')).not.toBeNull();
+      expect(document.querySelector('[data-testid="drawer-section-account"]')).not.toBeNull();
+    });
+
+    it('keeps logout working from the account section', async () => {
+      component.toggleMobileDrawer();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const button = document.querySelector(
+        '[data-testid="drawer-btn-sign-out"]',
+      ) as HTMLButtonElement;
+      button.click();
+
+      expect(mockAuthSession.signOut).toHaveBeenCalledOnce();
     });
   });
 
@@ -372,7 +423,9 @@ describe('ShellComponent', () => {
 
       const banner = el.querySelector('[data-testid="offline-banner"]');
       expect(banner).not.toBeNull();
-      expect(banner?.textContent).toContain('Sin conexión. Para registrar operaciones necesitas volver a estar en línea.');
+      expect(banner?.textContent).toContain(
+        'Sin conexión. Para registrar operaciones necesitas volver a estar en línea.',
+      );
     });
 
     it('should render update banner when a new PWA version is available', () => {
@@ -394,7 +447,9 @@ describe('ShellComponent', () => {
       pwaUpdateService.setMockUpdateAvailable(true);
       fixture.detectChanges();
 
-      const btn = fixture.nativeElement.querySelector('[data-testid="btn-update-pwa"]') as HTMLButtonElement;
+      const btn = fixture.nativeElement.querySelector(
+        '[data-testid="btn-update-pwa"]',
+      ) as HTMLButtonElement;
       expect(btn).not.toBeNull();
       btn.click();
 
@@ -411,7 +466,7 @@ describe('ShellComponent', () => {
 
       const el = fixture.nativeElement as HTMLElement;
       const teamDesktopLink = Array.from(el.querySelectorAll('.desktop-sidebar a.nav-link')).find(
-        (a) => a.textContent?.includes('Equipo')
+        (a) => a.textContent?.includes('Equipo'),
       );
       expect(teamDesktopLink).toBeTruthy();
     });
@@ -424,8 +479,12 @@ describe('ShellComponent', () => {
       expect(component.canViewRegisters()).toBe(true);
 
       const navItems = component.desktopNavItems();
-      expect(navItems.some((item) => item.path === '/branches' && item.label === 'Sucursales')).toBe(true);
-      expect(navItems.some((item) => item.path === '/registers' && item.label === 'Cajas')).toBe(true);
+      expect(
+        navItems.some((item) => item.path === '/branches' && item.label === 'Sucursales'),
+      ).toBe(true);
+      expect(navItems.some((item) => item.path === '/registers' && item.label === 'Cajas')).toBe(
+        true,
+      );
     });
 
     it('should include Configuración when user holds manage_business capability', () => {
@@ -434,7 +493,9 @@ describe('ShellComponent', () => {
 
       expect(component.canManageBusiness()).toBe(true);
       const navItems = component.desktopNavItems();
-      expect(navItems.some((item) => item.path === '/settings' && item.label === 'Configuración')).toBe(true);
+      expect(
+        navItems.some((item) => item.path === '/settings' && item.label === 'Configuración'),
+      ).toBe(true);
     });
 
     it('should expose Identidad only with manage_business_settings capability', () => {
@@ -444,8 +505,12 @@ describe('ShellComponent', () => {
       expect(component.canManageBusinessIdentity()).toBe(true);
       expect(component.canManageBusiness()).toBe(false);
       const navItems = component.desktopNavItems();
-      expect(navItems.some((item) => item.path === '/settings/identity' && item.label === 'Identidad')).toBe(true);
-      expect(navItems.some((item) => item.path === '/settings' && item.label === 'Configuración')).toBe(false);
+      expect(
+        navItems.some((item) => item.path === '/settings/identity' && item.label === 'Identidad'),
+      ).toBe(true);
+      expect(
+        navItems.some((item) => item.path === '/settings' && item.label === 'Configuración'),
+      ).toBe(false);
     });
 
     it('should expose Mi plan to roles with view_subscription capability', () => {
@@ -454,7 +519,9 @@ describe('ShellComponent', () => {
 
       expect(component.canViewSubscription()).toBe(true);
       const navItems = component.desktopNavItems();
-      expect(navItems.some((item) => item.path === '/settings/plan' && item.label === 'Mi plan')).toBe(true);
+      expect(
+        navItems.some((item) => item.path === '/settings/plan' && item.label === 'Mi plan'),
+      ).toBe(true);
     });
 
     describe('Workflow Mode Navigation Adaptation', () => {
@@ -492,8 +559,12 @@ describe('ShellComponent', () => {
         expect(navItems.some((i) => i.path === '/sales')).toBe(false);
         expect(navItems.some((i) => i.path === '/sales/new')).toBe(false);
         // Escanear and Cobros digitales are primary
-        expect(navItems.some((i) => i.path === '/payments/capture' && i.label === 'Escanear')).toBe(true);
-        expect(navItems.some((i) => i.path === '/payments' && i.label === 'Cobros digitales')).toBe(true);
+        expect(navItems.some((i) => i.path === '/payments/capture' && i.label === 'Escanear')).toBe(
+          true,
+        );
+        expect(navItems.some((i) => i.path === '/payments' && i.label === 'Cobros digitales')).toBe(
+          true,
+        );
         expect(navItems.some((i) => i.path === '/cash')).toBe(false);
         expect(navItems.some((i) => i.path === '/registers')).toBe(false);
 

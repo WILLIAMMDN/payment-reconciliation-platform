@@ -83,7 +83,9 @@
   border: 1px solid var(--recon-color-action-border);
   border-radius: var(--recon-radius-sm);
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .btn-error-retry:hover,
@@ -169,7 +171,9 @@
   text-decoration: none;
   border: 1px solid transparent;
   border-radius: var(--recon-radius-sm);
-  transition: color 0.15s ease, background-color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .nav-link:hover {
@@ -221,6 +225,10 @@
   background: transparent;
   border: 0;
   cursor: pointer;
+}
+
+a.btn-switch-business-desktop {
+  text-decoration: none;
 }
 
 .btn-switch-business-desktop:hover {
@@ -321,7 +329,9 @@
   font-size: 13.5px;
   font-weight: 600;
   text-decoration: none;
-  transition: background-color 0.15s ease, opacity 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    opacity 0.15s ease;
 }
 
 .header-primary-action {

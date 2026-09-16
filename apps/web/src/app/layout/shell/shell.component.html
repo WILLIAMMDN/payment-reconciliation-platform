@@ -17,8 +17,15 @@
     <div class="error-dialog-card">
       <span nz-icon nzType="exclamation-circle" class="error-dialog-icon" aria-hidden="true"></span>
       <h2 class="error-dialog-title" data-testid="business-name">Mi Negocio</h2>
-      <p class="error-dialog-msg">{{ errorMessage() || 'No se pudo cargar el contexto de negocio.' }}</p>
-      <button type="button" class="btn-error-retry" (click)="retryBootstrap()" data-testid="btn-retry-bootstrap">
+      <p class="error-dialog-msg">
+        {{ errorMessage() || 'No se pudo cargar el contexto de negocio.' }}
+      </p>
+      <button
+        type="button"
+        class="btn-error-retry"
+        (click)="retryBootstrap()"
+        data-testid="btn-retry-bootstrap"
+      >
         <span nz-icon nzType="reload" aria-hidden="true"></span>
         <span>Reintentar</span>
       </button>
@@ -69,6 +76,17 @@
       </nav>
 
       <div class="sidebar-footer">
+        @if (isAuthenticated()) {
+          <a
+            routerLink="/profile"
+            routerLinkActive="active-link"
+            class="btn-switch-business-desktop"
+            data-testid="link-profile-desktop"
+          >
+            <span nz-icon nzType="user" aria-hidden="true"></span>
+            <span>Mi perfil</span>
+          </a>
+        }
         @if (availableBusinesses().length > 1) {
           <button
             type="button"
@@ -106,30 +124,47 @@
           <div class="header-business-info" data-testid="header-business-info">
             <h1 class="header-heading" data-testid="business-name">{{ businessDisplayName() }}</h1>
             <span class="header-context">
-              {{ roleBadgeText() }}@if (roleBadgeText() && modeBadgeText()) {<span aria-hidden="true"> · </span>}{{ modeBadgeText() }}@if (workflowBadgeText()) {<span aria-hidden="true"> · </span><span class="workflow-badge" [attr.data-testid]="'badge-workflow-' + (workflowMode().toLowerCase())">{{ workflowBadgeText() }}</span>}
+              {{ roleBadgeText() }}
+              @if (roleBadgeText() && modeBadgeText()) {
+                <span aria-hidden="true"> · </span>
+              }
+              {{ modeBadgeText() }}
+              @if (workflowBadgeText()) {
+                <span aria-hidden="true"> · </span
+                ><span
+                  class="workflow-badge"
+                  [attr.data-testid]="'badge-workflow-' + workflowMode().toLowerCase()"
+                  >{{ workflowBadgeText() }}</span
+                >
+              }
             </span>
           </div>
         </div>
 
         <div class="header-end">
           @if (isFullMode() && canCreateSale()) {
-            <a routerLink="/sales/new" class="header-primary-action desktop-only" aria-label="Registrar nueva venta" data-testid="header-btn-new-sale">
+            <a
+              routerLink="/sales/new"
+              class="header-primary-action desktop-only"
+              aria-label="Registrar nueva venta"
+              data-testid="header-btn-new-sale"
+            >
               <span nz-icon nzType="plus" aria-hidden="true"></span>
               <span>Nueva venta</span>
             </a>
           }
 
           @if (canCaptureDigital()) {
-          <a
-            routerLink="/payments/capture"
-            class="header-capture-action desktop-only"
-            [class.primary-accent]="isDigitalOnlyMode()"
-            aria-label="Escanear cobro digital"
-            data-testid="header-btn-capture"
-          >
-            <span nz-icon nzType="scan" aria-hidden="true"></span>
-            <span>{{ isDigitalOnlyMode() ? 'Escanear Yape / Plin' : 'Escanear cobro' }}</span>
-          </a>
+            <a
+              routerLink="/payments/capture"
+              class="header-capture-action desktop-only"
+              [class.primary-accent]="isDigitalOnlyMode()"
+              aria-label="Escanear cobro digital"
+              data-testid="header-btn-capture"
+            >
+              <span nz-icon nzType="scan" aria-hidden="true"></span>
+              <span>{{ isDigitalOnlyMode() ? 'Escanear Yape / Plin' : 'Escanear cobro' }}</span>
+            </a>
           }
 
           @if (availableBusinesses().length > 1) {
@@ -145,12 +180,20 @@
           }
 
           @if (!isOnline()) {
-            <span class="network-badge badge-offline" data-testid="network-status-badge" aria-label="Sin conexión">
+            <span
+              class="network-badge badge-offline"
+              data-testid="network-status-badge"
+              aria-label="Sin conexión"
+            >
               <span class="network-dot offline" aria-hidden="true"></span>
               <span class="badge-text">Sin conexión</span>
             </span>
           } @else {
-            <span class="network-badge badge-online" data-testid="network-status-badge" aria-label="En línea">
+            <span
+              class="network-badge badge-online"
+              data-testid="network-status-badge"
+              aria-label="En línea"
+            >
               <span class="network-dot online" aria-hidden="true"></span>
               <span class="visually-hidden">En línea</span>
             </span>
@@ -162,7 +205,9 @@
       @if (!isOnline()) {
         <div class="offline-strip" role="alert" aria-live="assertive" data-testid="offline-banner">
           <span nz-icon nzType="wifi" class="strip-icon" aria-hidden="true"></span>
-          <span class="strip-text">Sin conexión. Para registrar operaciones necesitas volver a estar en línea.</span>
+          <span class="strip-text"
+            >Sin conexión. Para registrar operaciones necesitas volver a estar en línea.</span
+          >
         </div>
       }
 
@@ -179,7 +224,11 @@
             (click)="onApplyUpdate()"
             [disabled]="!canSafelyReload()"
             data-testid="btn-update-pwa"
-            [title]="canSafelyReload() ? 'Actualizar a la última versión' : 'Hay una transacción en curso. Completa la operación antes de actualizar.'"
+            [title]="
+              canSafelyReload()
+                ? 'Actualizar a la última versión'
+                : 'Hay una transacción en curso. Completa la operación antes de actualizar.'
+            "
           >
             <span nz-icon nzType="reload" aria-hidden="true"></span>
             <span>{{ canSafelyReload() ? 'Actualizar' : 'Operación en curso' }}</span>
@@ -193,7 +242,11 @@
       </main>
 
       <!-- Mobile Bottom Navigation Bar (Primary Touch Surface) -->
-      <nav class="mobile-bottom-nav mobile-only" aria-label="Navegación principal móvil" data-testid="mobile-bottom-nav">
+      <nav
+        class="mobile-bottom-nav mobile-only"
+        aria-label="Navegación principal móvil"
+        data-testid="mobile-bottom-nav"
+      >
         <!-- 1. Inicio -->
         <a
           routerLink="/dashboard"
@@ -296,7 +349,9 @@
         <div class="drawer-business-summary">
           <div class="drawer-biz-info">
             <span class="drawer-biz-name">{{ businessDisplayName() }}</span>
-            <span class="drawer-biz-context">{{ roleBadgeText() }} · {{ modeBadgeText() }} · {{ workflowBadgeText() }}</span>
+            <span class="drawer-biz-context"
+              >{{ roleBadgeText() }} · {{ modeBadgeText() }} · {{ workflowBadgeText() }}</span
+            >
           </div>
         </div>
 
@@ -306,39 +361,84 @@
           <ul class="drawer-nav-list">
             @if (isFullMode()) {
               <li class="drawer-nav-item">
-                <a routerLink="/sales" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-sales">
-                  <span nz-icon nzType="shopping-cart" class="drawer-nav-icon" aria-hidden="true"></span>
+                <a
+                  routerLink="/sales"
+                  (click)="closeMobileDrawer()"
+                  class="drawer-nav-link"
+                  data-testid="drawer-link-sales"
+                >
+                  <span
+                    nz-icon
+                    nzType="shopping-cart"
+                    class="drawer-nav-icon"
+                    aria-hidden="true"
+                  ></span>
                   <span>Ventas registradas</span>
                 </a>
               </li>
               <li class="drawer-nav-item">
-                <a routerLink="/payments" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-payments">
-                  <span nz-icon nzType="credit-card" class="drawer-nav-icon" aria-hidden="true"></span>
+                <a
+                  routerLink="/payments"
+                  (click)="closeMobileDrawer()"
+                  class="drawer-nav-link"
+                  data-testid="drawer-link-payments"
+                >
+                  <span
+                    nz-icon
+                    nzType="credit-card"
+                    class="drawer-nav-icon"
+                    aria-hidden="true"
+                  ></span>
                   <span>Pagos y comprobantes OCR</span>
                 </a>
               </li>
               <li class="drawer-nav-item">
-                <a routerLink="/payments/capture" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-capture">
+                <a
+                  routerLink="/payments/capture"
+                  (click)="closeMobileDrawer()"
+                  class="drawer-nav-link"
+                  data-testid="drawer-link-capture"
+                >
                   <span nz-icon nzType="scan" class="drawer-nav-icon" aria-hidden="true"></span>
                   <span>Escanear cobro digital</span>
                 </a>
               </li>
               <li class="drawer-nav-item">
-                <a routerLink="/cash/close" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-cash-close">
+                <a
+                  routerLink="/cash/close"
+                  (click)="closeMobileDrawer()"
+                  class="drawer-nav-link"
+                  data-testid="drawer-link-cash-close"
+                >
                   <span nz-icon nzType="wallet" class="drawer-nav-icon" aria-hidden="true"></span>
                   <span>Cierre de caja</span>
                 </a>
               </li>
             } @else {
               <li class="drawer-nav-item">
-                <a routerLink="/payments/capture" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-capture">
+                <a
+                  routerLink="/payments/capture"
+                  (click)="closeMobileDrawer()"
+                  class="drawer-nav-link"
+                  data-testid="drawer-link-capture"
+                >
                   <span nz-icon nzType="scan" class="drawer-nav-icon" aria-hidden="true"></span>
                   <span>Escanear Yape / Plin</span>
                 </a>
               </li>
               <li class="drawer-nav-item">
-                <a routerLink="/payments" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-payments">
-                  <span nz-icon nzType="credit-card" class="drawer-nav-icon" aria-hidden="true"></span>
+                <a
+                  routerLink="/payments"
+                  (click)="closeMobileDrawer()"
+                  class="drawer-nav-link"
+                  data-testid="drawer-link-payments"
+                >
+                  <span
+                    nz-icon
+                    nzType="credit-card"
+                    class="drawer-nav-icon"
+                    aria-hidden="true"
+                  ></span>
                   <span>Cobros digitales y evidencia</span>
                 </a>
               </li>
@@ -347,21 +447,42 @@
         </div>
 
         <!-- Section: Gestión (for roles with management permissions) -->
-        @if (canViewReports() || canManageMembers() || canViewBranches() || canViewRegisters() || canManageBusiness()) {
+        @if (
+          canViewReports() ||
+          canManageMembers() ||
+          canViewBranches() ||
+          canViewRegisters() ||
+          canManageBusiness()
+        ) {
           <div class="drawer-section" data-testid="drawer-section-management">
             <span class="drawer-section-title">Gestión y Control</span>
             <ul class="drawer-nav-list">
               @if (canViewReports()) {
                 <li class="drawer-nav-item">
-                  <a routerLink="/reports" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-reports">
-                    <span nz-icon nzType="bar-chart" class="drawer-nav-icon" aria-hidden="true"></span>
+                  <a
+                    routerLink="/reports"
+                    (click)="closeMobileDrawer()"
+                    class="drawer-nav-link"
+                    data-testid="drawer-link-reports"
+                  >
+                    <span
+                      nz-icon
+                      nzType="bar-chart"
+                      class="drawer-nav-icon"
+                      aria-hidden="true"
+                    ></span>
                     <span>Reportes y auditoría financiera</span>
                   </a>
                 </li>
               }
               @if (canManageMembers()) {
                 <li class="drawer-nav-item">
-                  <a routerLink="/team" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-team">
+                  <a
+                    routerLink="/team"
+                    (click)="closeMobileDrawer()"
+                    class="drawer-nav-link"
+                    data-testid="drawer-link-team"
+                  >
                     <span nz-icon nzType="team" class="drawer-nav-icon" aria-hidden="true"></span>
                     <span>Equipo y miembros</span>
                   </a>
@@ -369,7 +490,12 @@
               }
               @if (canViewBranches()) {
                 <li class="drawer-nav-item">
-                  <a routerLink="/branches" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-branches">
+                  <a
+                    routerLink="/branches"
+                    (click)="closeMobileDrawer()"
+                    class="drawer-nav-link"
+                    data-testid="drawer-link-branches"
+                  >
                     <span nz-icon nzType="shop" class="drawer-nav-icon" aria-hidden="true"></span>
                     <span>Sucursales</span>
                   </a>
@@ -377,17 +503,19 @@
               }
               @if (isFullMode() && canViewRegisters()) {
                 <li class="drawer-nav-item">
-                  <a routerLink="/registers" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-registers">
-                    <span nz-icon nzType="appstore" class="drawer-nav-icon" aria-hidden="true"></span>
+                  <a
+                    routerLink="/registers"
+                    (click)="closeMobileDrawer()"
+                    class="drawer-nav-link"
+                    data-testid="drawer-link-registers"
+                  >
+                    <span
+                      nz-icon
+                      nzType="appstore"
+                      class="drawer-nav-icon"
+                      aria-hidden="true"
+                    ></span>
                     <span>Cajas registradoras</span>
-                  </a>
-                </li>
-              }
-              @if (canManageBusiness()) {
-                <li class="drawer-nav-item">
-                  <a routerLink="/settings" (click)="closeMobileDrawer()" class="drawer-nav-link" data-testid="drawer-link-settings">
-                    <span nz-icon nzType="setting" class="drawer-nav-icon" aria-hidden="true"></span>
-                    <span>Configuración del negocio</span>
                   </a>
                 </li>
               }
@@ -399,6 +527,19 @@
         <div class="drawer-section">
           <span class="drawer-section-title">Negocio</span>
           <ul class="drawer-nav-list">
+            @if (canManageBusiness()) {
+              <li class="drawer-nav-item">
+                <a
+                  routerLink="/settings"
+                  (click)="closeMobileDrawer()"
+                  class="drawer-nav-link"
+                  data-testid="drawer-link-business-settings"
+                >
+                  <span nz-icon nzType="setting" class="drawer-nav-icon" aria-hidden="true"></span>
+                  <span>Configuración del negocio</span>
+                </a>
+              </li>
+            }
             @if (availableBusinesses().length > 1) {
               <li class="drawer-nav-item">
                 <button
@@ -419,11 +560,33 @@
                 (click)="startNewBusinessOnboarding()"
                 data-testid="drawer-btn-create-business"
               >
-                <span nz-icon nzType="plus-circle" class="drawer-nav-icon" aria-hidden="true"></span>
+                <span
+                  nz-icon
+                  nzType="plus-circle"
+                  class="drawer-nav-icon"
+                  aria-hidden="true"
+                ></span>
                 <span>Registrar nuevo negocio</span>
               </button>
             </li>
-            @if (isAuthenticated()) {
+          </ul>
+        </div>
+
+        @if (isAuthenticated()) {
+          <div class="drawer-section" data-testid="drawer-section-account">
+            <span class="drawer-section-title">Cuenta</span>
+            <ul class="drawer-nav-list">
+              <li class="drawer-nav-item">
+                <a
+                  routerLink="/profile"
+                  (click)="closeMobileDrawer()"
+                  class="drawer-nav-link"
+                  data-testid="drawer-link-profile"
+                >
+                  <span nz-icon nzType="user" class="drawer-nav-icon" aria-hidden="true"></span>
+                  <span>Mi perfil</span>
+                </a>
+              </li>
               <li class="drawer-nav-item">
                 <button
                   type="button"
@@ -435,9 +598,9 @@
                   <span>Cerrar sesión</span>
                 </button>
               </li>
-            }
-          </ul>
-        </div>
+            </ul>
+          </div>
+        }
       </div>
     </ng-container>
   </nz-drawer>

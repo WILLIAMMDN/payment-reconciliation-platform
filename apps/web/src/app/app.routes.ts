@@ -13,15 +13,20 @@ export const routes: Routes = [
     path: 'signup',
     loadComponent: () =>
       import('./features/auth/signup-page/signup-page.component').then(
-        (m) => m.SignupPageComponent
+        (m) => m.SignupPageComponent,
       ),
   },
   {
     path: 'invite/:token',
     loadComponent: () =>
       import('./features/team/pages/invite-acceptance/invite-acceptance.component').then(
-        (m) => m.InviteAcceptanceComponent
+        (m) => m.InviteAcceptanceComponent,
       ),
+  },
+  {
+    path: 'profile',
+    canActivate: [authGuard],
+    loadChildren: () => import('./features/profile/profile.routes').then((m) => m.PROFILE_ROUTES),
   },
   {
     path: '',
@@ -37,43 +42,34 @@ export const routes: Routes = [
         path: 'dashboard',
         data: PRELOAD_PRIMARY_ROUTE,
         loadChildren: () =>
-          import('./features/dashboard/dashboard.routes').then(
-            (m) => m.DASHBOARD_ROUTES
-          ),
+          import('./features/dashboard/dashboard.routes').then((m) => m.DASHBOARD_ROUTES),
       },
       {
         path: 'sales',
         data: PRELOAD_PRIMARY_ROUTE,
-        loadChildren: () =>
-          import('./features/sales/sales.routes').then((m) => m.SALES_ROUTES),
+        loadChildren: () => import('./features/sales/sales.routes').then((m) => m.SALES_ROUTES),
       },
       {
         path: 'payments',
         data: PRELOAD_PRIMARY_ROUTE,
         loadChildren: () =>
-          import('./features/payments/payments.routes').then(
-            (m) => m.PAYMENTS_ROUTES
-          ),
+          import('./features/payments/payments.routes').then((m) => m.PAYMENTS_ROUTES),
       },
       {
         path: 'cash',
         data: PRELOAD_PRIMARY_ROUTE,
-        loadChildren: () =>
-          import('./features/cash/cash.routes').then((m) => m.CASH_ROUTES),
+        loadChildren: () => import('./features/cash/cash.routes').then((m) => m.CASH_ROUTES),
       },
       {
         path: 'reports',
         canActivate: [permissionGuard('view_financial_audit')],
         loadChildren: () =>
-          import('./features/reports/reports.routes').then(
-            (m) => m.REPORTS_ROUTES
-          ),
+          import('./features/reports/reports.routes').then((m) => m.REPORTS_ROUTES),
       },
       {
         path: 'team',
         canActivate: [permissionGuard('manage_members')],
-        loadChildren: () =>
-          import('./features/team/team.routes').then((m) => m.TEAM_ROUTES),
+        loadChildren: () => import('./features/team/team.routes').then((m) => m.TEAM_ROUTES),
       },
       {
         path: 'branches',
@@ -96,7 +92,7 @@ export const routes: Routes = [
             canActivate: [permissionGuard('manage_business')],
             loadChildren: () =>
               import('./features/business-settings/business-settings.routes').then(
-                (m) => m.BUSINESS_SETTINGS_ROUTES
+                (m) => m.BUSINESS_SETTINGS_ROUTES,
               ),
           },
           {
@@ -104,7 +100,7 @@ export const routes: Routes = [
             canActivate: [permissionGuard('manage_business_settings')],
             loadChildren: () =>
               import('./features/business-identity/business-identity.routes').then(
-                (m) => m.BUSINESS_IDENTITY_ROUTES
+                (m) => m.BUSINESS_IDENTITY_ROUTES,
               ),
           },
           {
@@ -112,7 +108,7 @@ export const routes: Routes = [
             canActivate: [permissionGuard('view_subscription')],
             loadChildren: () =>
               import('./features/subscription/subscription.routes').then(
-                (m) => m.SUBSCRIPTION_ROUTES
+                (m) => m.SUBSCRIPTION_ROUTES,
               ),
           },
         ],
@@ -132,13 +128,10 @@ export const routes: Routes = [
   {
     path: '404',
     loadChildren: () =>
-      import('./features/not-found/not-found.routes').then(
-        (m) => m.NOT_FOUND_ROUTES
-      ),
+      import('./features/not-found/not-found.routes').then((m) => m.NOT_FOUND_ROUTES),
   },
   {
     path: '**',
     redirectTo: '404',
   },
 ];
-
