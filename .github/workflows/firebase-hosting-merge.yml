@@ -7,8 +7,6 @@ on:
 
 permissions:
   contents: read
-  checks: write
-  pull-requests: write
 
 concurrency:
   group: hosting-deploy-live
@@ -49,7 +47,6 @@ jobs:
       - name: Deploy to Firebase Hosting Live Channel
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
-          repoToken: "${{ secrets.GITHUB_TOKEN }}"
           firebaseServiceAccount: "${{ secrets.FIREBASE_SERVICE_ACCOUNT_PAYMENT_RECONCILIATION_BETA_PE }}"
           channelId: live
           projectId: payment-reconciliation-beta-pe
