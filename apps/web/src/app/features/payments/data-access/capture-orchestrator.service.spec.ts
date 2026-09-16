@@ -1,11 +1,15 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 
 import { CaptureOrchestratorService } from './capture-orchestrator.service';
 import { CaptureQueueRepository } from './capture-queue.repository';
 import { InMemoryCaptureQueueRepository } from './in-memory-capture-queue.repository';
-import { CaptureSyncCoordinatorService } from './capture-sync-coordinator.service';
+import {
+  CaptureSyncCoordinatorService,
+  SyncProgressEvent,
+} from './capture-sync-coordinator.service';
 import { FastReceiptOcrService } from './fast-receipt-ocr.service';
 import { BusinessContextService } from '../../../core/business/business-context.service';
 import { StoragePreservationError } from '../domain/capture.model';
@@ -21,14 +25,19 @@ describe('CaptureOrchestratorService', () => {
     clearSession: vi.fn(),
   };
 
-  const mockSyncCoordinator = {
-    syncRecord: vi.fn().mockResolvedValue(true),
-    syncEvents$: { subscribe: vi.fn() },
+  let mockSyncCoordinator: {
+    syncRecord: ReturnType<typeof vi.fn>;
+    syncEvents$: Subject<SyncProgressEvent>;
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
     activeBizSignal.set('biz-test-1');
+
+    mockSyncCoordinator = {
+      syncRecord: vi.fn().mockResolvedValue(true),
+      syncEvents$: new Subject<SyncProgressEvent>(),
+    };
 
     mockFastOcr.processReceipt.mockResolvedValue({
       paymentId: 'test-id',
@@ -99,6 +108,64 @@ describe('CaptureOrchestratorService', () => {
     expect(updated?.method).toBe('YAPE');
     expect(updated?.operationCode).toBe('12345678');
     expect(updated?.recipient).toBe('DONA MARIA');
+  });
+
+  it('refreshes the visible capture session when background sync completes', async () => {
+    const fakeFile = new File(['receipt-bytes'], 'yape.jpg', { type: 'image/jpeg' });
+    const session = await orchestrator.processCapture(fakeFile, 'CAMERA');
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const queued = await queueRepo.getById(session.clientCaptureId);
+    expect(queued).not.toBeNull();
+
+    await queueRepo.save({
+      ...queued!,
+      stage: 'SYNCED',
+      lastError: null,
+      syncedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+
+    mockSyncCoordinator.syncEvents$.next({
+      recordId: session.clientCaptureId,
+      businessId: 'biz-test-1',
+      stage: 'SYNCED',
+      status: 'success',
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(orchestrator.currentSession()?.stage).toBe('SYNCED');
+    expect(orchestrator.currentSession()?.error).toBeNull();
+  });
+
+  it('surfaces a background sync error without discarding local evidence', async () => {
+    const fakeFile = new File(['receipt-bytes'], 'yape.jpg', { type: 'image/jpeg' });
+    const session = await orchestrator.processCapture(fakeFile, 'CAMERA');
+
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const queued = await queueRepo.getById(session.clientCaptureId);
+    expect(queued).not.toBeNull();
+
+    await queueRepo.save({
+      ...queued!,
+      lastError: 'No se pudo conectar con el servidor',
+      updatedAt: new Date().toISOString(),
+    });
+
+    mockSyncCoordinator.syncEvents$.next({
+      recordId: session.clientCaptureId,
+      businessId: 'biz-test-1',
+      stage: queued!.stage,
+      status: 'error',
+      error: 'No se pudo conectar con el servidor',
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(orchestrator.currentSession()?.error).toBe('No se pudo conectar con el servidor');
+    const preserved = await queueRepo.getById(session.clientCaptureId);
+    expect(preserved?.imageBlob).toBe(fakeFile);
   });
 
   it('INVARIANT: Local OCR failure NEVER discards the captured evidence', async () => {
