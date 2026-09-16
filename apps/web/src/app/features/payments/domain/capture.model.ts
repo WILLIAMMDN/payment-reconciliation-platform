@@ -24,6 +24,7 @@ export type CaptureOrigin = 'QADRA_SALE' | 'QUICK_CAPTURE' | 'EXTERNAL_SYSTEM';
 export type CaptureQueueStage =
   | 'LOCAL_CAPTURED'
   | 'OCR_COMPLETED'
+  | 'WAITING_CONFIRMATION'
   | 'PENDING_PAYMENT_CREATION'
   | 'PENDING_UPLOAD'
   | 'PENDING_FINALIZE'
@@ -51,6 +52,8 @@ export interface CaptureQueueRecord {
   readonly ocrStatus: CaptureOcrStatus;
   readonly ocrConfidence?: number;
   readonly stage: CaptureQueueStage;
+  readonly operatorConfirmed?: boolean;
+  readonly confirmedAt?: string | null;
   readonly paymentId?: string | null;
   readonly evidenceId?: string | null;
   readonly uploadIntent?: EvidenceUploadIntentResponse | null;

@@ -53,6 +53,8 @@ export class PaymentCapturePageComponent implements OnInit {
   readonly isOnline = this.connectivity.isOnline;
   readonly activeSession = this.orchestrator.currentSession;
   readonly pendingCount = this.orchestrator.pendingCount;
+  readonly pendingReviewCount = this.orchestrator.pendingReviewCount;
+  readonly pendingSyncCount = this.orchestrator.pendingSyncCount;
   readonly isSyncing = this.syncCoordinator.isSyncing;
 
   readonly captureError = signal<string | null>(null);
@@ -62,9 +64,7 @@ export class PaymentCapturePageComponent implements OnInit {
   readonly hasActiveSession = computed(() => this.activeSession() !== null);
 
   ngOnInit(): void {
-    void this.orchestrator.refreshPendingCount();
-
-    // Check query params or navigation state for Sale context
+    // 1. Resolve route context synchronously immediately
     const qp = this.route.snapshot.queryParamMap;
     const saleId = qp.get('saleId');
     const methodParam = qp.get('method');
@@ -91,6 +91,21 @@ export class PaymentCapturePageComponent implements OnInit {
         methodHint,
       });
     }
+
+    // 2. Load durable queue state asynchronously
+    void this.initCaptureState();
+  }
+
+  private async initCaptureState(): Promise<void> {
+    await this.orchestrator.refreshPendingCount();
+    if (this.entryContext().type === 'STANDALONE' && !this.activeSession()) {
+      await this.orchestrator.restorePendingCaptureSession();
+    }
+  }
+
+  async onResumePendingReview(recordId?: string): Promise<void> {
+    this.captureError.set(null);
+    await this.orchestrator.restorePendingCaptureSession(recordId);
   }
 
   async onImageAcquired(event: ImageAcquiredEvent): Promise<void> {
@@ -159,5 +174,30 @@ export class PaymentCapturePageComponent implements OnInit {
 
     await this.orchestrator.updateCaptureData(session.clientCaptureId, corrections);
     this.message.success('Datos actualizados correctamente.');
+  }
+
+  async onConfirmCapture(data: {
+    readonly amount: string;
+    readonly method: PaymentMethod;
+    readonly operationCode?: string;
+    readonly recipient?: string;
+  }): Promise<void> {
+    const session = this.activeSession();
+    if (!session) return;
+
+    try {
+      await this.orchestrator.confirmCapture(session.clientCaptureId, data);
+      this.message.success('Datos del cobro confirmados.');
+    } catch (err: unknown) {
+      const msg = (err as Error)?.message || 'Error al confirmar los datos del cobro.';
+      this.message.error(msg);
+    }
+  }
+
+  async onRetrySync(): Promise<void> {
+    const session = this.activeSession();
+    if (!session) return;
+
+    await this.syncCoordinator.syncRecord(session.clientCaptureId, true);
   }
 }

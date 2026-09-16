@@ -123,6 +123,12 @@ export class CaptureSyncCoordinatorService {
       return true;
     }
 
+    // Financial invariant: A standalone capture MUST be explicitly confirmed by operator
+    // before any remote Payment can be created.
+    if (record.entryContext.type === 'STANDALONE' && !record.operatorConfirmed) {
+      return false;
+    }
+
     // A standalone financial declaration must never be invented from OCR defaults.
     // Keep the original evidence durable and pending until a digital method and a
     // strictly positive exact amount are available (OCR or operator review).
@@ -138,9 +144,8 @@ export class CaptureSyncCoordinatorService {
       status: 'in_progress',
     });
 
+    let current = record;
     try {
-      let current = record;
-
       // 1. Standalone payment creation (if needed)
       if (current.entryContext.type === 'STANDALONE' && !current.paymentId) {
         const payment = await this.remoteAdapter.recordStandaloneCapture(
@@ -210,7 +215,13 @@ export class CaptureSyncCoordinatorService {
       }
 
       // 4. Upload original bytes to presigned URL
-      if (current.stage === 'PENDING_UPLOAD' || current.stage === 'LOCAL_CAPTURED' || current.stage === 'OCR_COMPLETED') {
+      if (
+        current.stage === 'PENDING_UPLOAD' ||
+        current.stage === 'LOCAL_CAPTURED' ||
+        current.stage === 'OCR_COMPLETED' ||
+        current.stage === 'WAITING_CONFIRMATION' ||
+        current.stage === 'PENDING_PAYMENT_CREATION'
+      ) {
         await this.remoteAdapter.uploadToPresignedUrl(
           uploadIntent.upload_url,
           current.imageBlob,
@@ -264,13 +275,13 @@ export class CaptureSyncCoordinatorService {
       return true;
     } catch (err: unknown) {
       const errorMsg = getApiErrorMessage(err, 'Error de sincronización');
-      const nextRetryCount = isManualRetry ? currentRecordRetryCount(record) : record.retryCount + 1;
+      const nextRetryCount = isManualRetry ? currentRecordRetryCount(current) : current.retryCount + 1;
       const isFailedTerminal = nextRetryCount >= MAX_SYNC_RETRIES;
 
       const updatedFailed: CaptureQueueRecord = {
-        ...record,
+        ...current,
         retryCount: nextRetryCount,
-        stage: isFailedTerminal ? 'FAILED' : record.stage,
+        stage: isFailedTerminal ? 'FAILED' : current.stage,
         lastError: errorMsg,
         lastAttemptAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
@@ -279,8 +290,8 @@ export class CaptureSyncCoordinatorService {
       await this.queueRepo.save(updatedFailed);
 
       this.syncEvents$.next({
-        recordId: record.id,
-        businessId: record.businessId,
+        recordId: current.id,
+        businessId: current.businessId,
         stage: updatedFailed.stage,
         status: 'error',
         error: errorMsg,
@@ -312,6 +323,11 @@ export class CaptureSyncCoordinatorService {
     }
     if (record.stage === 'FAILED' && record.retryCount >= MAX_SYNC_RETRIES) {
       return false; // Requires explicit user action
+    }
+
+    // Standalone captures require operator confirmation before background auto-sync can proceed
+    if (record.entryContext.type === 'STANDALONE' && !record.operatorConfirmed) {
+      return false;
     }
 
     if (!record.lastAttemptAt || record.retryCount === 0) {

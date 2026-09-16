@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 
 import { BusinessContextService } from '../../../core/business/business-context.service';
 import { generateIdempotencyKey } from '../../../core/idempotency/idempotency';
-import { addExactMoney, normalizeMoneyInput } from '../../../shared/domain/money';
+import { addExactMoney, isValidMoneyString, normalizeMoneyInput, parseExactMoneyToBigInt } from '../../../shared/domain/money';
 import {
   CaptureEntryContext,
   CaptureOcrStatus,
@@ -29,6 +29,8 @@ export interface ActiveCaptureSession {
   readonly sizeBytes: number;
   readonly stage: CaptureQueueStage;
   readonly ocrStatus: CaptureOcrStatus;
+  readonly operatorConfirmed?: boolean;
+  readonly confirmedAt?: string | null;
   readonly amount?: string | null;
   readonly currency: string;
   readonly method?: PaymentMethod | null;
@@ -64,6 +66,8 @@ export class CaptureOrchestratorService {
 
   readonly currentSession = signal<ActiveCaptureSession | null>(null);
   readonly pendingCount = signal<number>(0);
+  readonly pendingReviewCount = signal<number>(0);
+  readonly pendingSyncCount = signal<number>(0);
 
   constructor() {
     // Keep the visible capture session in sync with the durable queue. The
@@ -80,10 +84,100 @@ export class CaptureOrchestratorService {
     const bizId = this.businessContext.activeBusinessId();
     if (!bizId) {
       this.pendingCount.set(0);
+      this.pendingReviewCount.set(0);
+      this.pendingSyncCount.set(0);
       return;
     }
-    const count = await this.queueRepo.countPendingForBusiness(bizId);
-    this.pendingCount.set(count);
+    const allPending = await this.queueRepo.getPendingForBusiness(bizId);
+    let reviewCount = 0;
+    let syncCount = 0;
+
+    for (const r of allPending) {
+      if (r.stage === 'SYNCED') continue;
+      if (r.entryContext.type === 'STANDALONE' && !r.operatorConfirmed) {
+        reviewCount++;
+      } else {
+        syncCount++;
+      }
+    }
+
+    this.pendingReviewCount.set(reviewCount);
+    this.pendingSyncCount.set(syncCount);
+    this.pendingCount.set(allPending.length);
+  }
+
+  /**
+   * Restores an unconfirmed standalone capture session from durable storage.
+   * Ensures that WAITING_CONFIRMATION records are never stranded after browser
+   * refresh, navigation, or capturing another receipt.
+   */
+  async restorePendingCaptureSession(
+    recordId?: string
+  ): Promise<ActiveCaptureSession | null> {
+    const businessId = this.businessContext.activeBusinessId();
+    if (!businessId) {
+      return null;
+    }
+
+    let record: CaptureQueueRecord | null = null;
+    if (recordId) {
+      record = await this.queueRepo.getById(recordId);
+      if (record && record.businessId !== businessId) {
+        record = null;
+      }
+    } else {
+      const pending = await this.queueRepo.getPendingForBusiness(businessId);
+      const unconfirmed = pending.filter(
+        (r) => r.entryContext.type === 'STANDALONE' && !r.operatorConfirmed && r.stage !== 'SYNCED'
+      );
+      if (unconfirmed.length > 0) {
+        // Return most recent unconfirmed draft
+        record = unconfirmed[unconfirmed.length - 1];
+      }
+    }
+
+    if (!record) {
+      return null;
+    }
+
+    let previewUrl = '';
+    if (
+      record.imageBlob &&
+      typeof URL !== 'undefined' &&
+      typeof URL.createObjectURL === 'function'
+    ) {
+      try {
+        previewUrl = URL.createObjectURL(record.imageBlob);
+      } catch {
+        // Non-browser or test fallback
+      }
+    }
+
+    const session: ActiveCaptureSession = {
+      clientCaptureId: record.id,
+      businessId: record.businessId,
+      entryContext: record.entryContext,
+      capturedAt: record.capturedAt,
+      previewUrl,
+      originalFile: record.imageBlob,
+      mimeType: record.mimeType,
+      sizeBytes: record.sizeBytes,
+      stage: record.stage,
+      ocrStatus: record.ocrStatus,
+      operatorConfirmed: record.operatorConfirmed,
+      confirmedAt: record.confirmedAt,
+      amount: record.amount,
+      currency: record.currency,
+      method: record.method,
+      operationCode: record.operationCode,
+      recipient: record.recipient,
+      occurredAt: record.occurredAt,
+      ocrConfidence: record.ocrConfidence,
+      error: record.lastError ?? null,
+    };
+
+    this.currentSession.set(session);
+    return session;
   }
 
   private async refreshActiveSessionFromQueue(recordId: string): Promise<void> {
@@ -101,6 +195,8 @@ export class CaptureOrchestratorService {
       ...current,
       stage: record.stage,
       ocrStatus: record.ocrStatus,
+      operatorConfirmed: record.operatorConfirmed,
+      confirmedAt: record.confirmedAt,
       amount: record.amount,
       currency: record.currency,
       method: record.method,
@@ -151,6 +247,7 @@ export class CaptureOrchestratorService {
       context.type === 'SALE' && context.totalAmount ? context.totalAmount : null;
     const initialMethod = context.methodHint ?? null;
 
+    const isSale = context.type === 'SALE';
     const initialRecord: CaptureQueueRecord = {
       id: clientCaptureId,
       businessId,
@@ -165,6 +262,8 @@ export class CaptureOrchestratorService {
       amount: initialAmount,
       ocrStatus: 'reading',
       stage: 'LOCAL_CAPTURED',
+      operatorConfirmed: isSale,
+      confirmedAt: isSale ? new Date().toISOString() : null,
       idempotencyKeys: { paymentKey, finalizeKey },
       retryCount: 0,
       createdAt: new Date().toISOString(),
@@ -186,6 +285,8 @@ export class CaptureOrchestratorService {
       sizeBytes: initialRecord.sizeBytes,
       stage: 'LOCAL_CAPTURED',
       ocrStatus: 'reading',
+      operatorConfirmed: isSale,
+      confirmedAt: isSale ? initialRecord.confirmedAt : null,
       amount: initialAmount,
       currency: initialCurrency,
       method: initialMethod,
@@ -238,17 +339,32 @@ export class CaptureOrchestratorService {
         detectedAmount = normalizeMoneyInput(res.amount.value);
       }
 
+      // Check repository to preserve any mutations that occurred while OCR was running
+      const existingInRepo = await this.queueRepo.getById(clientCaptureId);
+      const isAlreadyConfirmed = existingInRepo?.operatorConfirmed ?? baseRecord.operatorConfirmed;
+      const isAlreadySynced = existingInRepo?.stage === 'SYNCED';
+
+      const nextStage: CaptureQueueStage = isAlreadySynced
+        ? 'SYNCED'
+        : isAlreadyConfirmed
+          ? (existingInRepo?.stage ?? 'PENDING_PAYMENT_CREATION')
+          : baseRecord.entryContext.type === 'STANDALONE'
+            ? 'WAITING_CONFIRMATION'
+            : 'OCR_COMPLETED';
+
       const updatedRecord: CaptureQueueRecord = {
-        ...baseRecord,
-        stage: 'OCR_COMPLETED',
+        ...(existingInRepo || baseRecord),
+        stage: nextStage,
         ocrStatus: ocrSession.status,
         ocrConfidence: res?.overallConfidence,
-        method: detectedMethod,
-        amount: detectedAmount,
-        currency: res?.currency?.value || baseRecord.currency,
-        operationCode: res?.operation_code?.value || null,
-        recipient: res?.counterparty?.value || null,
-        occurredAt: res?.occurred_at?.value || null,
+        method: existingInRepo?.method || detectedMethod,
+        amount: existingInRepo?.amount || detectedAmount,
+        currency: existingInRepo?.currency || res?.currency?.value || baseRecord.currency,
+        operationCode: existingInRepo?.operationCode || res?.operation_code?.value || null,
+        recipient: existingInRepo?.recipient || res?.counterparty?.value || null,
+        occurredAt: existingInRepo?.occurredAt || res?.occurred_at?.value || null,
+        operatorConfirmed: isAlreadyConfirmed,
+        confirmedAt: existingInRepo?.confirmedAt ?? baseRecord.confirmedAt,
         updatedAt: new Date().toISOString(),
       };
 
@@ -259,27 +375,43 @@ export class CaptureOrchestratorService {
       if (curr && curr.clientCaptureId === clientCaptureId) {
         this.currentSession.set({
           ...curr,
-          stage: 'OCR_COMPLETED',
+          stage: curr.stage === 'SYNCED' ? 'SYNCED' : nextStage,
           ocrStatus: ocrSession.status,
           ocrConfidence: res?.overallConfidence,
           hasGaps: res?.hasGaps,
-          amount: detectedAmount,
-          method: detectedMethod,
-          operationCode: res?.operation_code?.value || null,
-          recipient: res?.counterparty?.value || null,
-          occurredAt: res?.occurred_at?.value || null,
+          amount: curr.amount || detectedAmount,
+          method: curr.method || detectedMethod,
+          operationCode: curr.operationCode || res?.operation_code?.value || null,
+          recipient: curr.recipient || res?.counterparty?.value || null,
+          occurredAt: curr.occurredAt || res?.occurred_at?.value || null,
+          operatorConfirmed: curr.operatorConfirmed || isAlreadyConfirmed,
+          confirmedAt: curr.confirmedAt || existingInRepo?.confirmedAt || null,
           error: null,
         });
       }
 
-      // Sync coordinator can now proceed with extracted values
-      void this.syncCoordinator.syncRecord(clientCaptureId);
+      // Standalone capture NEVER triggers sync before explicit operator confirmation!
+      // Sale-linked capture already initiated upload in Step 3.
     } catch {
       // Local OCR failure MUST NOT discard the captured image!
+      const existingInRepo = await this.queueRepo.getById(clientCaptureId);
+      const isAlreadyConfirmed = existingInRepo?.operatorConfirmed ?? baseRecord.operatorConfirmed;
+      const isAlreadySynced = existingInRepo?.stage === 'SYNCED';
+
+      const fallbackStage: CaptureQueueStage = isAlreadySynced
+        ? 'SYNCED'
+        : isAlreadyConfirmed
+          ? (existingInRepo?.stage ?? 'PENDING_PAYMENT_CREATION')
+          : baseRecord.entryContext.type === 'STANDALONE'
+            ? 'WAITING_CONFIRMATION'
+            : 'OCR_COMPLETED';
+
       const fallbackRecord: CaptureQueueRecord = {
-        ...baseRecord,
-        stage: 'OCR_COMPLETED',
+        ...(existingInRepo || baseRecord),
+        stage: fallbackStage,
         ocrStatus: 'review',
+        operatorConfirmed: isAlreadyConfirmed,
+        confirmedAt: existingInRepo?.confirmedAt ?? baseRecord.confirmedAt,
         updatedAt: new Date().toISOString(),
       };
       await this.queueRepo.save(fallbackRecord);
@@ -288,14 +420,99 @@ export class CaptureOrchestratorService {
       if (curr && curr.clientCaptureId === clientCaptureId) {
         this.currentSession.set({
           ...curr,
-          stage: 'OCR_COMPLETED',
+          stage: curr.stage === 'SYNCED' ? 'SYNCED' : fallbackStage,
           ocrStatus: 'review',
+          operatorConfirmed: curr.operatorConfirmed || isAlreadyConfirmed,
+          confirmedAt: curr.confirmedAt || existingInRepo?.confirmedAt || null,
           error: null,
         });
       }
 
-      void this.syncCoordinator.syncRecord(clientCaptureId);
+      // Standalone capture awaits operator review/confirmation even on OCR failure.
     }
+  }
+
+  /**
+   * Durably confirms standalone capture financial data and initiates sync.
+   * Invariant: Requires valid method (YAPE/PLIN/BANK_TRANSFER) and strictly positive exact amount.
+   */
+  async confirmCapture(
+    clientCaptureId: string,
+    overrides?: {
+      readonly amount?: string;
+      readonly method?: PaymentMethod;
+      readonly operationCode?: string;
+      readonly recipient?: string;
+      readonly occurredAt?: string;
+    }
+  ): Promise<void> {
+    const record = await this.queueRepo.getById(clientCaptureId);
+    if (!record) {
+      throw new Error(`Comprobante no encontrado en cola local: ${clientCaptureId}`);
+    }
+
+    if (record.stage === 'SYNCED') {
+      return; // Already synced, cannot re-confirm or mutate
+    }
+
+    let finalAmount = record.amount;
+    if (overrides?.amount !== undefined) {
+      finalAmount = normalizeMoneyInput(overrides.amount);
+    }
+    const finalMethod = overrides?.method ?? record.method;
+
+    if (!finalMethod || !['YAPE', 'PLIN', 'BANK_TRANSFER'].includes(finalMethod)) {
+      throw new Error('Método de pago inválido o no seleccionado. Debe ser Yape, Plin o Transferencia.');
+    }
+
+    if (!finalAmount || !isValidMoneyString(finalAmount) || parseExactMoneyToBigInt(finalAmount) <= 0n) {
+      throw new Error('Monto de cobro inválido. Debe ser un monto numérico estrictamente mayor a cero.');
+    }
+
+    const confirmedRecord: CaptureQueueRecord = {
+      ...record,
+      amount: finalAmount,
+      method: finalMethod,
+      operationCode:
+        overrides?.operationCode !== undefined
+          ? overrides.operationCode.trim() || null
+          : record.operationCode,
+      recipient:
+        overrides?.recipient !== undefined
+          ? overrides.recipient.trim() || null
+          : record.recipient,
+      occurredAt:
+        overrides?.occurredAt !== undefined ? overrides.occurredAt : record.occurredAt,
+      operatorConfirmed: true,
+      confirmedAt: new Date().toISOString(),
+      stage: 'PENDING_PAYMENT_CREATION',
+      ocrStatus: record.ocrStatus,
+      lastError: null,
+      updatedAt: new Date().toISOString(),
+    };
+
+    await this.queueRepo.save(confirmedRecord);
+    void this.refreshPendingCount();
+
+    const curr = this.currentSession();
+    if (curr && curr.clientCaptureId === clientCaptureId) {
+      this.currentSession.set({
+        ...curr,
+        amount: confirmedRecord.amount,
+        method: confirmedRecord.method,
+        operationCode: confirmedRecord.operationCode,
+        recipient: confirmedRecord.recipient,
+        occurredAt: confirmedRecord.occurredAt,
+        operatorConfirmed: true,
+        confirmedAt: confirmedRecord.confirmedAt,
+        stage: 'PENDING_PAYMENT_CREATION',
+        ocrStatus: record.ocrStatus,
+        error: null,
+      });
+    }
+
+    // Trigger sync if online
+    void this.syncCoordinator.syncRecord(clientCaptureId);
   }
 
   /**
@@ -313,6 +530,11 @@ export class CaptureOrchestratorService {
   ): Promise<void> {
     const record = await this.queueRepo.getById(clientCaptureId);
     if (!record) return;
+
+    // Financial invariant: If record is already SYNCED, prevent local edits to avoid divergence
+    if (record.stage === 'SYNCED') {
+      return;
+    }
 
     let normalizedAmount = record.amount;
     if (updates.amount !== undefined) {
@@ -352,8 +574,8 @@ export class CaptureOrchestratorService {
       });
     }
 
-    // Trigger sync if not yet synced
-    if (updated.stage !== 'SYNCED') {
+    // Trigger sync ONLY if already confirmed and not yet synced
+    if (updated.stage !== 'SYNCED' && updated.operatorConfirmed) {
       void this.syncCoordinator.syncRecord(clientCaptureId);
     }
   }
@@ -428,5 +650,6 @@ export class CaptureOrchestratorService {
       }
     }
     this.currentSession.set(null);
+    void this.refreshPendingCount();
   }
 }

@@ -42,6 +42,8 @@ describe('CaptureSyncCoordinatorService', () => {
     method: 'YAPE',
     amount: '25.00',
     ocrStatus: 'found',
+    operatorConfirmed: true,
+    confirmedAt: new Date().toISOString(),
     stage,
     idempotencyKeys: { paymentKey: 'idemp-pay-1', finalizeKey: 'idemp-fin-1' },
     retryCount: 0,
@@ -147,6 +149,118 @@ describe('CaptureSyncCoordinatorService', () => {
       'pay-remote-123',
       expect.objectContaining({ storage_key: 'payments/biz-alpha/evidence/img-123.jpg' }),
       'idemp-fin-1'
+    );
+  });
+
+  it('1. Refuses to sync standalone capture if operatorConfirmed is false', async () => {
+    const unconfirmed = createMockRecord('cap-unconfirmed', 'biz-alpha', 'WAITING_CONFIRMATION', {
+      operatorConfirmed: false,
+    });
+    await queueRepo.save(unconfirmed);
+
+    const success = await coordinator.syncRecord('cap-unconfirmed');
+    expect(success).toBe(false);
+    expect(mockRemoteAdapter.recordStandaloneCapture).not.toHaveBeenCalled();
+
+    // Also triggerSync skips unconfirmed standalone records
+    await coordinator.triggerSync();
+    expect(mockRemoteAdapter.recordStandaloneCapture).not.toHaveBeenCalled();
+  });
+
+  it('7. Offline flow: preserves unconfirmed/confirmed item offline, and syncs upon reconnection', async () => {
+    // 1. Captured & confirmed offline
+    connectivity.setMockOnline(false);
+
+    const record = createMockRecord('cap-offline', 'biz-alpha', 'PENDING_PAYMENT_CREATION', {
+      operatorConfirmed: true,
+      amount: '55.00',
+      method: 'PLIN',
+    });
+    await queueRepo.save(record);
+
+    // triggerSync while offline does nothing
+    await coordinator.triggerSync();
+    expect(mockRemoteAdapter.recordStandaloneCapture).not.toHaveBeenCalled();
+
+    // 2. Connectivity recovers
+    connectivity.setMockOnline(true);
+    await coordinator.triggerSync();
+
+    // Remote payment created and evidence synced only after connection recovery
+    expect(mockRemoteAdapter.recordStandaloneCapture).toHaveBeenCalledWith(
+      expect.objectContaining({ client_capture_id: 'cap-offline', amount: '55.00', method: 'PLIN' }),
+      expect.any(String)
+    );
+    const synced = await queueRepo.getById('cap-offline');
+    expect(synced?.stage).toBe('SYNCED');
+  });
+
+  it('11 & 12. Retries do NOT create duplicate payments and use stable Idempotency-Key', async () => {
+    // Step 1: Payment was already created in an earlier attempt, but upload failed
+    const record = createMockRecord('cap-retry', 'biz-alpha', 'PENDING_UPLOAD', {
+      paymentId: 'pay-existing-999',
+      idempotencyKeys: { paymentKey: 'stable-pay-key', finalizeKey: 'stable-fin-key' },
+    });
+    await queueRepo.save(record);
+
+    const success = await coordinator.syncRecord('cap-retry');
+    expect(success).toBe(true);
+
+    // INVARIANT: recordStandaloneCapture was NOT called again because paymentId exists!
+    expect(mockRemoteAdapter.recordStandaloneCapture).not.toHaveBeenCalled();
+
+    // Finalize used the exact stable finalizeKey
+    expect(mockRemoteAdapter.finalizeEvidence).toHaveBeenCalledWith(
+      'pay-existing-999',
+      expect.any(Object),
+      'stable-fin-key'
+    );
+  });
+
+  it('13 & 14. Upload failure preserves local evidence and subsequent retry completes sync', async () => {
+    const originalBlob = new Blob(['high-res-evidence'], { type: 'image/jpeg' });
+    const record = createMockRecord('cap-upload-fail', 'biz-alpha', 'PENDING_PAYMENT_CREATION', {
+      imageBlob: originalBlob,
+    });
+    await queueRepo.save(record);
+
+    // First attempt fails during uploadToPresignedUrl
+    mockRemoteAdapter.uploadToPresignedUrl.mockRejectedValueOnce(new Error('S3 Network timeout'));
+
+    const firstSuccess = await coordinator.syncRecord('cap-upload-fail');
+    expect(firstSuccess).toBe(false);
+
+    // 13. Evidence Blob is still safely in local storage
+    const stored = await queueRepo.getById('cap-upload-fail');
+    expect(stored).not.toBeNull();
+    expect(stored?.imageBlob).toBe(originalBlob);
+    expect(stored?.paymentId).toBe('pay-remote-123'); // Payment was created
+
+    // 14. Retry succeeds
+    mockRemoteAdapter.uploadToPresignedUrl.mockResolvedValueOnce(undefined);
+    const retrySuccess = await coordinator.syncRecord('cap-upload-fail', true);
+    expect(retrySuccess).toBe(true);
+
+    const finalRecord = await queueRepo.getById('cap-upload-fail');
+    expect(finalRecord?.stage).toBe('SYNCED');
+  });
+
+  it('18. Original evidence Blob is NOT transformed or replaced for upload', async () => {
+    const uniqueOriginalBlob = new Blob(['pure-unaltered-camera-bytes-sha256'], { type: 'image/jpeg' });
+    const record = createMockRecord('cap-original-blob', 'biz-alpha', 'PENDING_PAYMENT_CREATION', {
+      imageBlob: uniqueOriginalBlob,
+    });
+    await queueRepo.save(record);
+
+    await coordinator.syncRecord('cap-original-blob');
+
+    // Verify uploadToPresignedUrl was called with the exact same Blob reference
+    expect(mockRemoteAdapter.uploadToPresignedUrl).toHaveBeenCalledWith(
+      'https://s3.local/upload-presigned-url',
+      uniqueOriginalBlob,
+      'image/jpeg',
+      undefined,
+      undefined
     );
   });
 
