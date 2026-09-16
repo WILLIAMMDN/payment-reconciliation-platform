@@ -27,7 +27,9 @@ export const SUPABASE_CLIENT = new InjectionToken<SupabaseClient | null>('SUPABA
       auth: {
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: false,
+        // Browser OAuth returns a grant in the URL. Let Supabase consume it
+        // before protected-route guards decide whether the user is signed in.
+        detectSessionInUrl: true,
       },
     });
   },
