@@ -13,15 +13,17 @@ export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
 export interface AuthUser {
   readonly id: string;
   readonly email: string | null;
-  readonly displayName?: string;
-  readonly phone?: string;
-  readonly avatarUrl?: string;
+  readonly fullName: string | null;
+  readonly phone: string | null;
+  readonly avatarPath: string | null;
+  /** Provider image used only as a display fallback; never persisted by Qadra. */
+  readonly providerAvatarUrl?: string;
 }
 
 export interface UserProfileUpdate {
-  readonly displayName: string;
-  readonly phone?: string;
-  readonly avatarUrl?: string;
+  readonly fullName: string;
+  readonly phone: string;
+  readonly avatarPath?: string;
 }
 
 /** Credentials for the base email/password sign-in flow. */

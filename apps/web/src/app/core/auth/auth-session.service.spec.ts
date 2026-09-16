@@ -81,6 +81,13 @@ describe('AuthSessionService', () => {
         signOut: ReturnType<typeof vi.fn>;
         onAuthStateChange: ReturnType<typeof vi.fn>;
       };
+      storage: {
+        from: ReturnType<typeof vi.fn>;
+      };
+    };
+    let mockAvatarBucket: {
+      upload: ReturnType<typeof vi.fn>;
+      createSignedUrl: ReturnType<typeof vi.fn>;
     };
     let authStateChangeCallback: (event: string, session: unknown) => void;
 
@@ -90,6 +97,13 @@ describe('AuthSessionService', () => {
     };
 
     beforeEach(() => {
+      mockAvatarBucket = {
+        upload: vi.fn().mockResolvedValue({ data: { path: 'user-1/avatar.jpg' }, error: null }),
+        createSignedUrl: vi.fn().mockResolvedValue({
+          data: { signedUrl: 'https://storage.test/signed-avatar' },
+          error: null,
+        }),
+      };
       mockClient = {
         auth: {
           getSession: vi.fn().mockResolvedValue({ data: { session: null }, error: null }),
@@ -103,6 +117,9 @@ describe('AuthSessionService', () => {
             authStateChangeCallback = cb;
             return { data: { subscription: { unsubscribe: vi.fn() } } };
           }),
+        },
+        storage: {
+          from: vi.fn().mockReturnValue(mockAvatarBucket),
         },
       };
 
@@ -126,7 +143,13 @@ describe('AuthSessionService', () => {
 
       return Promise.resolve().then(() => {
         expect(resolved).toBe('authenticated');
-        expect(service.user()).toEqual({ id: 'user-1', email: 'owner@negocio.com' });
+        expect(service.user()).toEqual({
+          id: 'user-1',
+          email: 'owner@negocio.com',
+          fullName: null,
+          phone: null,
+          avatarPath: null,
+        });
         expect(service.getAccessToken()).toBe('token-123');
       });
     });
@@ -154,9 +177,143 @@ describe('AuthSessionService', () => {
       });
 
       return Promise.resolve().then(() => {
-        expect(resolvedUser).toEqual({ id: 'user-1', email: 'owner@negocio.com' });
+        expect(resolvedUser).toEqual({
+          id: 'user-1',
+          email: 'owner@negocio.com',
+          fullName: null,
+          phone: null,
+          avatarPath: null,
+        });
         expect(service.isAuthenticated()).toBe(true);
       });
+    });
+
+    it('projects Qadra profile metadata defensively from an existing session', () => {
+      authStateChangeCallback('SIGNED_IN', {
+        access_token: 'token-profile',
+        user: {
+          id: 'user-1',
+          email: 'owner@negocio.com',
+          user_metadata: {
+            full_name: '  Ana Torres  ',
+            phone: ' +51 999 888 777 ',
+            avatar_path: 'user-1/avatar.webp',
+          },
+        },
+      });
+
+      expect(service.user()).toEqual({
+        id: 'user-1',
+        email: 'owner@negocio.com',
+        fullName: 'Ana Torres',
+        phone: '+51 999 888 777',
+        avatarPath: 'user-1/avatar.webp',
+      });
+    });
+
+    it('uses Google name and picture only as non-destructive display fallbacks', () => {
+      authStateChangeCallback('SIGNED_IN', {
+        access_token: 'token-google',
+        user: {
+          id: 'user-1',
+          email: 'google@example.com',
+          user_metadata: {
+            name: 'Google Name',
+            picture: 'https://provider.test/avatar.png',
+          },
+        },
+      });
+
+      expect(service.user()).toMatchObject({
+        fullName: 'Google Name',
+        avatarPath: null,
+        providerAvatarUrl: 'https://provider.test/avatar.png',
+      });
+    });
+
+    it('updates full_name and phone in Supabase user metadata', async () => {
+      authStateChangeCallback('SIGNED_IN', fakeSession);
+      mockClient.auth.updateUser.mockResolvedValue({
+        data: {
+          user: {
+            id: 'user-1',
+            email: 'owner@negocio.com',
+            user_metadata: { full_name: 'Ana Torres', phone: '+51 999 888 777' },
+          },
+        },
+        error: null,
+      });
+
+      let updatedName: string | null | undefined;
+      service
+        .updateProfile({ fullName: ' Ana Torres ', phone: ' +51 999 888 777 ' })
+        .subscribe((user) => (updatedName = user.fullName));
+      await Promise.resolve();
+
+      expect(mockClient.auth.updateUser).toHaveBeenCalledWith({
+        data: { full_name: 'Ana Torres', phone: '+51 999 888 777' },
+      });
+      expect(updatedName).toBe('Ana Torres');
+    });
+
+    it('returns a recoverable message when Supabase rejects a profile update', async () => {
+      authStateChangeCallback('SIGNED_IN', fakeSession);
+      mockClient.auth.updateUser.mockResolvedValue({
+        data: { user: null },
+        error: new Error('provider unavailable'),
+      });
+
+      let capturedError: Error | undefined;
+      service.updateProfile({ fullName: 'Ana Torres', phone: '' }).subscribe({
+        error: (error: Error) => (capturedError = error),
+      });
+      await Promise.resolve();
+
+      expect(capturedError?.message).toContain('No se pudieron guardar');
+    });
+
+    it('uploads an avatar only to the authenticated user path in the private avatars bucket', async () => {
+      authStateChangeCallback('SIGNED_IN', fakeSession);
+      const file = new File(['avatar'], 'photo.jpeg', { type: 'image/jpeg' });
+      let uploadedPath: string | undefined;
+
+      service.uploadAvatar(file).subscribe((path) => (uploadedPath = path));
+      await Promise.resolve();
+
+      expect(mockClient.storage.from).toHaveBeenCalledWith('avatars');
+      expect(mockAvatarBucket.upload).toHaveBeenCalledWith(
+        'user-1/avatar.jpg',
+        file,
+        expect.objectContaining({ upsert: true, contentType: 'image/jpeg' }),
+      );
+      expect(uploadedPath).toBe('user-1/avatar.jpg');
+    });
+
+    it('never accepts an avatar_path belonging to another user', () => {
+      authStateChangeCallback('SIGNED_IN', fakeSession);
+      let capturedError: Error | undefined;
+
+      service
+        .updateProfile({
+          fullName: 'Ana Torres',
+          phone: '',
+          avatarPath: 'user-2/avatar.jpg',
+        })
+        .subscribe({ error: (error: Error) => (capturedError = error) });
+
+      expect(mockClient.auth.updateUser).not.toHaveBeenCalled();
+      expect(capturedError?.message).toContain('no es válida');
+    });
+
+    it('generates a signed URL dynamically for an owned avatar path', async () => {
+      authStateChangeCallback('SIGNED_IN', fakeSession);
+      let signedUrl: string | undefined;
+
+      service.getAvatarSignedUrl('user-1/avatar.png').subscribe((url) => (signedUrl = url));
+      await Promise.resolve();
+
+      expect(mockAvatarBucket.createSignedUrl).toHaveBeenCalledWith('user-1/avatar.png', 3600);
+      expect(signedUrl).toBe('https://storage.test/signed-avatar');
     });
 
     it('maps sign-in failures to a safe message and does not authenticate', () => {
@@ -246,7 +403,7 @@ describe('AuthSessionService', () => {
 
       return Promise.resolve().then(() => {
         expect(capturedError?.message).toBe(
-          'La contraseña no cumple los requisitos mínimos de seguridad.'
+          'La contraseña no cumple los requisitos mínimos de seguridad.',
         );
         expect(service.isAuthenticated()).toBe(false);
       });
@@ -262,10 +419,9 @@ describe('AuthSessionService', () => {
 
       return Promise.resolve().then(() => {
         expect(completed).toBe(true);
-        expect(mockClient.auth.resetPasswordForEmail).toHaveBeenCalledWith(
-          'owner@negocio.com',
-          { redirectTo }
-        );
+        expect(mockClient.auth.resetPasswordForEmail).toHaveBeenCalledWith('owner@negocio.com', {
+          redirectTo,
+        });
       });
     });
 
