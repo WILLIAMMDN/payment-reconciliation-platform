@@ -18,7 +18,7 @@
       </div>
       <div class="header-actions">
         @if (pendingCaptureCount() > 0) {
-          <span class="pending-sync-pill" title="Capturas pendientes de sincronización" data-testid="pending-captures-pill">
+          <span class="pending-sync-status" title="Capturas pendientes de sincronización" data-testid="pending-captures-pill">
             <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
             <span>{{ pendingCaptureCount() }} pendiente(s)</span>
           </span>
@@ -47,211 +47,59 @@
   <div class="filter-bar">
     <span class="filter-label" id="payments-filter-label">Tipo de medio:</span>
     <div class="filter-btn-group" role="radiogroup" aria-labelledby="payments-filter-label">
-      <button
-        type="button"
-        role="radio"
-        [attr.aria-checked]="filterType() === 'ALL'"
-        class="filter-btn"
-        [class.active]="filterType() === 'ALL'"
-        (click)="filterType.set('ALL')"
-      >
-        Todos los medios
-      </button>
-      <button
-        type="button"
-        role="radio"
-        [attr.aria-checked]="filterType() === 'CASH'"
-        class="filter-btn"
-        [class.active]="filterType() === 'CASH'"
-        (click)="filterType.set('CASH')"
-      >
-        Efectivo
-      </button>
-      <button
-        type="button"
-        role="radio"
-        [attr.aria-checked]="filterType() === 'DIGITAL'"
-        class="filter-btn"
-        [class.active]="filterType() === 'DIGITAL'"
-        (click)="filterType.set('DIGITAL')"
-      >
-        Medios Digitales (Yape/Plin/...)
-      </button>
+      <button type="button" role="radio" [attr.aria-checked]="filterType() === 'ALL'" class="filter-btn" [class.active]="filterType() === 'ALL'" (click)="filterType.set('ALL')">Todos los medios</button>
+      <button type="button" role="radio" [attr.aria-checked]="filterType() === 'CASH'" class="filter-btn" [class.active]="filterType() === 'CASH'" (click)="filterType.set('CASH')">Efectivo</button>
+      <button type="button" role="radio" [attr.aria-checked]="filterType() === 'DIGITAL'" class="filter-btn" [class.active]="filterType() === 'DIGITAL'" (click)="filterType.set('DIGITAL')">Medios Digitales (Yape/Plin/...)</button>
     </div>
   </div>
 
-  <!-- Loading & Error States -->
   @if (isLoading()) {
-    <div class="loading-state-card" role="status">
-      <span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span>
-      <span>Cargando pagos...</span>
-    </div>
+    <div class="loading-state-card" role="status"><span nz-icon nzType="sync" [nzSpin]="true" class="spin-icon" aria-hidden="true"></span><span>Cargando pagos...</span></div>
   }
-
   @if (errorMessage()) {
-    <div class="error-banner" role="alert">
-      <span>{{ errorMessage() }}</span>
-      <button type="button" class="btn-retry-action" (click)="loadPayments()">
-        Reintentar
-      </button>
-    </div>
+    <div class="error-banner" role="alert"><span>{{ errorMessage() }}</span><button type="button" class="btn-retry-action" (click)="loadPayments()">Reintentar</button></div>
   }
 
-  <!-- Desktop Table -->
   <div class="table-container desktop-only">
-    <nz-table
-      #paymentsTable
-      [nzData]="filteredPayments()"
-      [nzFrontPagination]="false"
-      [nzShowPagination]="false"
-      nzSize="middle"
-      class="recon-table"
-    >
-      <thead>
-        <tr>
-          <th scope="col">Hora</th>
-          <th scope="col">Monto</th>
-          <th scope="col">Método</th>
-          <th scope="col">Venta Relacionada</th>
-          <th scope="col">Estado</th>
-          <th scope="col">Referencia / Comprobante</th>
-          <th scope="col">Acción</th>
-        </tr>
-      </thead>
+    <nz-table #paymentsTable [nzData]="filteredPayments()" [nzFrontPagination]="false" [nzShowPagination]="false" nzSize="middle" class="recon-table">
+      <thead><tr><th scope="col">Hora</th><th scope="col">Monto</th><th scope="col">Método</th><th scope="col">Venta Relacionada</th><th scope="col">Estado</th><th scope="col">Referencia / Comprobante</th><th scope="col">Acción</th></tr></thead>
       <tbody>
         @for (payment of paymentsTable.data; track payment.id) {
           <tr>
             <td class="col-time">{{ payment.createdAt | date: 'HH:mm:ss' }}</td>
-            <td class="col-amount">
-              <app-money-display [amountString]="payment.amountString || payment.amount" [currency]="payment.currency || 'PEN'" size="md"></app-money-display>
-            </td>
-            <td>
-              <app-payment-method-badge [method]="payment.method"></app-payment-method-badge>
-            </td>
-            <td>
-              @if (payment.saleId) {
-                <a [routerLink]="['/sales', payment.saleId]" class="sale-link" data-testid="link-payment-sale">
-                  {{ payment.saleNumber ? '#' + payment.saleNumber : 'Ver venta' }}
-                </a>
-              } @else {
-                <span class="badge-quick-capture" data-testid="badge-quick-capture">Cobro rápido</span>
-              }
-            </td>
-            <td>
-              <app-payment-status-badge [status]="payment.status"></app-payment-status-badge>
-            </td>
+            <td class="col-amount"><app-money-display [amountString]="payment.amountString || payment.amount" [currency]="payment.currency || 'PEN'" size="md"></app-money-display></td>
+            <td><app-payment-method-badge [method]="payment.method"></app-payment-method-badge></td>
+            <td>@if (payment.saleId) {<a [routerLink]="['/sales', payment.saleId]" class="sale-link" data-testid="link-payment-sale">{{ payment.saleNumber ? '#' + payment.saleNumber : 'Ver venta' }}</a>} @else {<span class="badge-quick-capture" data-testid="badge-quick-capture">Cobro rápido</span>}</td>
+            <td><app-payment-status-badge [status]="payment.status"></app-payment-status-badge></td>
             <td class="col-reference">
-              <div class="reference-cell-box">
-                <span class="ref-text">{{ payment.reference || payment.note || '—' }}</span>
+              <div class="reference-cell-box"><span class="ref-text">{{ payment.reference || payment.note || '—' }}</span>
                 @if (isDigitalMethod(payment.method)) {
-                  <button
-                    type="button"
-                    class="btn-ocr-toggle"
-                    [class.active]="selectedPaymentId() === payment.id"
-                    (click)="toggleOcrView(payment.id)"
-                    data-testid="btn-toggle-ocr"
-                  >
-                    <span nz-icon [nzType]="selectedPaymentId() === payment.id ? 'up' : 'file-search'" aria-hidden="true"></span>
-                    <span>{{ selectedPaymentId() === payment.id ? 'Ocultar OCR' : 'Ver análisis OCR' }}</span>
-                  </button>
+                  <button type="button" class="btn-ocr-toggle" [class.active]="selectedPaymentId() === payment.id" (click)="toggleOcrView(payment.id)" data-testid="btn-toggle-ocr"><span nz-icon [nzType]="selectedPaymentId() === payment.id ? 'up' : 'file-search'" aria-hidden="true"></span><span>{{ selectedPaymentId() === payment.id ? 'Ocultar OCR' : 'Ver análisis OCR' }}</span></button>
                 }
               </div>
             </td>
-            <td class="col-action">
-              <a [routerLink]="['/payments', payment.id]" class="btn-table-action" aria-label="Ver detalle de pago">
-                <span nz-icon nzType="eye" aria-hidden="true"></span>
-                <span>Ver Pago</span>
-              </a>
-            </td>
+            <td class="col-action"><a [routerLink]="['/payments', payment.id]" class="btn-table-action" aria-label="Ver detalle de pago"><span nz-icon nzType="eye" aria-hidden="true"></span><span>Ver Pago</span></a></td>
           </tr>
           @if (selectedPaymentId() === payment.id) {
-            <tr class="expanded-ocr-row">
-              <td colspan="7" class="expanded-ocr-cell">
-                <div class="inline-ocr-panel">
-                  <div class="inline-ocr-header">
-                    <span class="panel-title">Análisis OCR {{ payment.saleNumber ? '— Venta #' + payment.saleNumber : '— Comprobante de pago' }}</span>
-                    <button type="button" class="btn-close-panel" (click)="toggleOcrView(payment.id)">
-                      <span nz-icon nzType="close" aria-hidden="true"></span>
-                      <span>Cerrar</span>
-                    </button>
-                  </div>
-                  <app-ocr-result-card [paymentId]="payment.id"></app-ocr-result-card>
-                </div>
-              </td>
-            </tr>
+            <tr class="expanded-ocr-row"><td colspan="7" class="expanded-ocr-cell"><div class="inline-ocr-panel"><div class="inline-ocr-header"><span class="panel-title">Análisis OCR {{ payment.saleNumber ? '— Venta #' + payment.saleNumber : '— Comprobante de pago' }}</span><button type="button" class="btn-close-panel" (click)="toggleOcrView(payment.id)"><span nz-icon nzType="close" aria-hidden="true"></span><span>Cerrar</span></button></div><app-ocr-result-card [paymentId]="payment.id"></app-ocr-result-card></div></td></tr>
           }
-        } @empty {
-          <tr>
-            <td colspan="7" class="empty-cell">
-              No se encontraron pagos con el filtro aplicado.
-            </td>
-          </tr>
-        }
+        } @empty {<tr><td colspan="7" class="empty-cell">No se encontraron pagos con el filtro aplicado.</td></tr>}
       </tbody>
     </nz-table>
   </div>
 
-  <!-- Mobile Cards View -->
   <div class="mobile-cards-list mobile-only">
     @for (payment of filteredPayments(); track payment.id) {
       <div class="mobile-payment-card">
-        <div class="card-row card-header-row">
-          <app-payment-method-badge [method]="payment.method"></app-payment-method-badge>
-          <span class="col-time">{{ payment.createdAt | date: 'HH:mm:ss' }}</span>
-        </div>
-        <div class="card-row card-main-row">
-          <div class="payment-amount-box">
-            <span class="label-tiny">Importe</span>
-            <app-money-display [amountString]="payment.amountString || payment.amount" [currency]="payment.currency || 'PEN'" size="lg"></app-money-display>
-          </div>
-          <div class="payment-state-box">
-            <app-payment-status-badge [status]="payment.status"></app-payment-status-badge>
-          </div>
-        </div>
-        <div class="card-row card-footer-row">
-          @if (payment.saleId) {
-            <span class="label-sub">Venta: {{ payment.saleNumber ? '#' + payment.saleNumber : 'Ver venta' }}</span>
-          } @else {
-            <span class="badge-quick-capture-sm">Cobro rápido (sin venta)</span>
-          }
-          @if (payment.reference) {
-            <span class="label-ref">{{ payment.reference }}</span>
-          }
-        </div>
-        <div class="card-row card-links-row">
-          <a [routerLink]="['/payments', payment.id]" class="mobile-card-action">
-            <span>Ver detalle de pago</span>
-            <span nz-icon nzType="arrow-right" aria-hidden="true"></span>
-          </a>
-          @if (payment.saleId) {
-            <a [routerLink]="['/sales', payment.saleId]" class="mobile-card-sublink">
-              <span>{{ payment.saleNumber ? 'Venta #' + payment.saleNumber : 'Ver venta' }}</span>
-            </a>
-          }
-        </div>
+        <div class="card-row card-header-row"><app-payment-method-badge [method]="payment.method"></app-payment-method-badge><span class="col-time">{{ payment.createdAt | date: 'HH:mm:ss' }}</span></div>
+        <div class="card-row card-main-row"><div class="payment-amount-box"><span class="label-tiny">Importe</span><app-money-display [amountString]="payment.amountString || payment.amount" [currency]="payment.currency || 'PEN'" size="lg"></app-money-display></div><div class="payment-state-box"><app-payment-status-badge [status]="payment.status"></app-payment-status-badge></div></div>
+        <div class="card-row card-footer-row">@if (payment.saleId) {<span class="label-sub">Venta: {{ payment.saleNumber ? '#' + payment.saleNumber : 'Ver venta' }}</span>} @else {<span class="badge-quick-capture-sm">Cobro rápido (sin venta)</span>} @if (payment.reference) {<span class="label-ref">{{ payment.reference }}</span>}</div>
+        <div class="card-row card-links-row"><a [routerLink]="['/payments', payment.id]" class="mobile-card-action"><span>Ver detalle de pago</span><span nz-icon nzType="arrow-right" aria-hidden="true"></span></a>@if (payment.saleId) {<a [routerLink]="['/sales', payment.saleId]" class="mobile-card-sublink"><span>{{ payment.saleNumber ? 'Venta #' + payment.saleNumber : 'Ver venta' }}</span></a>}</div>
         @if (isDigitalMethod(payment.method)) {
-          <div class="card-row card-ocr-action">
-            <button
-              type="button"
-              class="btn-mobile-ocr"
-              [class.active]="selectedPaymentId() === payment.id"
-              (click)="toggleOcrView(payment.id)"
-            >
-              <span nz-icon [nzType]="selectedPaymentId() === payment.id ? 'up' : 'file-search'" aria-hidden="true"></span>
-              <span>{{ selectedPaymentId() === payment.id ? 'Ocultar OCR' : 'Ver análisis OCR' }}</span>
-            </button>
-          </div>
-          @if (selectedPaymentId() === payment.id) {
-            <div class="mobile-ocr-panel">
-              <app-ocr-result-card [paymentId]="payment.id"></app-ocr-result-card>
-            </div>
-          }
+          <div class="card-row card-ocr-action"><button type="button" class="btn-mobile-ocr" [class.active]="selectedPaymentId() === payment.id" (click)="toggleOcrView(payment.id)"><span nz-icon [nzType]="selectedPaymentId() === payment.id ? 'up' : 'file-search'" aria-hidden="true"></span><span>{{ selectedPaymentId() === payment.id ? 'Ocultar OCR' : 'Ver análisis OCR' }}</span></button></div>
+          @if (selectedPaymentId() === payment.id) {<div class="mobile-ocr-panel"><app-ocr-result-card [paymentId]="payment.id"></app-ocr-result-card></div>}
         }
       </div>
-    } @empty {
-      <div class="empty-state-box">
-        <p>No hay pagos registrados.</p>
-      </div>
-    }
+    } @empty {<div class="empty-state-box"><p>No hay pagos registrados.</p></div>}
   </div>
 </div>

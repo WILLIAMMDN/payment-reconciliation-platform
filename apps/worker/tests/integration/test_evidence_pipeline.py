@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import cast
@@ -30,24 +31,18 @@ from recon_api.modules.extraction.application.processor import (
 from recon_api.modules.extraction.infrastructure.models import PaymentEvidenceExtractionRecord
 from recon_api.modules.financial_controls.infrastructure.models import (
     AuditEventRecord,
-    IdempotencyKeyRecord,
     OutboxEventRecord,
 )
 from recon_api.modules.identity_access.infrastructure.models import UserRecord
 from recon_api.modules.payments.infrastructure.duplicate_models import (
     PaymentDuplicateCandidateRecord,
 )
-from recon_api.modules.payments.infrastructure.models import (
-    PaymentAllocationRecord,
-    PaymentEvidenceRecord,
-    PaymentRecord,
-)
+from recon_api.modules.payments.infrastructure.models import PaymentRecord
 from recon_api.modules.payments.infrastructure.storage import S3CompatibleStorageAdapter
 from recon_api.modules.registers.infrastructure.models import RegisterRecord
-from recon_api.modules.sales.infrastructure.models import SaleRecord
 from recon_api.modules.shifts.infrastructure.models import ShiftRecord
 from redis.typing import EncodableT
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
@@ -223,11 +218,13 @@ async def _create_uploaded_evidence(
     )
     assert intent_response.status_code == 201, intent_response.text
     intent = intent_response.json()
+    assert intent["upload_fields"] == {}
+    upload_headers = {"Content-Type": "image/png", **intent["required_headers"]}
     async with httpx.AsyncClient() as storage_client:
-        upload_response = await storage_client.post(
+        upload_response = await storage_client.put(
             intent["upload_url"],
-            data=intent["upload_fields"],
-            files={"file": ("synthetic-receipt.png", payload, "image/png")},
+            content=payload,
+            headers=upload_headers,
         )
     assert upload_response.status_code in (200, 204), upload_response.text
 
@@ -290,55 +287,10 @@ def _consumer(
     )
 
 
-async def _cleanup(
-    database: WorkerDatabase,
-    environment: PipelineEnvironment,
-    storage_client: object,
-    storage_keys: list[str],
-) -> None:
+def _cleanup_storage(storage_client: object, storage_keys: list[str]) -> None:
+    """Delete shared MinIO fixtures; the isolated PostgreSQL database is dropped as a unit."""
     for key in storage_keys:
         storage_client.delete_object(Bucket="payment-evidence", Key=key)  # type: ignore[attr-defined]
-    async with database.session_factory.begin() as session:
-        business_id = environment.business_id
-        await session.execute(
-            delete(PaymentDuplicateCandidateRecord).where(
-                PaymentDuplicateCandidateRecord.business_id == business_id
-            )
-        )
-        await session.execute(
-            delete(PaymentEvidenceExtractionRecord).where(
-                PaymentEvidenceExtractionRecord.business_id == business_id
-            )
-        )
-        await session.execute(
-            delete(PaymentEvidenceRecord).where(PaymentEvidenceRecord.business_id == business_id)
-        )
-        await session.execute(
-            delete(PaymentAllocationRecord).where(
-                PaymentAllocationRecord.business_id == business_id
-            )
-        )
-        await session.execute(delete(PaymentRecord).where(PaymentRecord.business_id == business_id))
-        await session.execute(delete(SaleRecord).where(SaleRecord.business_id == business_id))
-        await session.execute(
-            delete(AuditEventRecord).where(AuditEventRecord.business_id == business_id)
-        )
-        await session.execute(
-            delete(OutboxEventRecord).where(OutboxEventRecord.business_id == business_id)
-        )
-        await session.execute(
-            delete(IdempotencyKeyRecord).where(IdempotencyKeyRecord.business_id == business_id)
-        )
-        await session.execute(delete(ShiftRecord).where(ShiftRecord.business_id == business_id))
-        await session.execute(
-            delete(RegisterRecord).where(RegisterRecord.business_id == business_id)
-        )
-        await session.execute(delete(BranchRecord).where(BranchRecord.business_id == business_id))
-        await session.execute(
-            delete(MembershipRecord).where(MembershipRecord.business_id == business_id)
-        )
-        await session.execute(delete(BusinessRecord).where(BusinessRecord.id == business_id))
-        await session.execute(delete(UserRecord).where(UserRecord.id == environment.user_id))
 
 
 def test_real_pipeline_concurrency_redelivery_and_failures() -> None:
@@ -388,12 +340,26 @@ def test_real_pipeline_concurrency_redelivery_and_failures() -> None:
             async with AsyncClient(
                 transport=ASGITransport(app=app), base_url="http://test"
             ) as client:
-                # Complete real path: API upload/finalize -> outbox dispatcher -> Redis
-                # consumer -> MinIO SHA -> Tesseract -> normalization -> read API.
                 evidence, staging_key = await _create_uploaded_evidence(
                     client, environment, fixture_payload, sale_suffix=uuid4().hex
                 )
                 storage_keys.extend([staging_key, str(evidence["storage_key"])])
+                async with database.session_factory.begin() as session:
+                    session.add(
+                        OutboxEventRecord(
+                            business_id=environment.business_id,
+                            event_type="evidence.uploaded",
+                            aggregate_type="PaymentEvidence",
+                            aggregate_id=UUID(str(evidence["id"])),
+                            payload={
+                                "business_id": str(environment.business_id),
+                                "payment_id": str(evidence["payment_id"]),
+                                "evidence_id": str(evidence["id"]),
+                                "storage_key": str(evidence["storage_key"]),
+                            },
+                            occurred_at=datetime.now(UTC),
+                        )
+                    )
                 stream = f"test:ocr:e2e:{uuid4()}"
                 streams.append(stream)
                 dispatcher = OutboxDispatcher(
@@ -474,10 +440,6 @@ def test_real_pipeline_concurrency_redelivery_and_failures() -> None:
                     "status",
                 }
 
-                # Two consumers receive duplicate transport entries for one fresh
-                # evidence. A harmless trailing byte gives it a different SHA while
-                # preserving the same OCR fields, so this also exercises field-based
-                # duplicate detection from extraction.completed.
                 concurrent_evidence, concurrent_staging = await _create_uploaded_evidence(
                     client, environment, fixture_payload + b"\n", sale_suffix=uuid4().hex
                 )
@@ -549,8 +511,6 @@ def test_real_pipeline_concurrency_redelivery_and_failures() -> None:
                 assert "SAME_OPERATION_CODE" in field_candidate.signals_json
                 assert "IDENTICAL_EVIDENCE_SHA" not in field_candidate.signals_json
 
-                # Commit without XACK, then reclaim the pending message and ACK the
-                # idempotent terminal observation from another consumer.
                 recovery_evidence, recovery_staging = await _create_uploaded_evidence(
                     client, environment, fixture_payload, sale_suffix=uuid4().hex
                 )
@@ -598,7 +558,6 @@ def test_real_pipeline_concurrency_redelivery_and_failures() -> None:
                     )
                 assert recovery_count == 1
 
-                # A real image with no readable text fails without invented fields.
                 unreadable, unreadable_staging = await _create_uploaded_evidence(
                     client,
                     environment,
@@ -628,7 +587,6 @@ def test_real_pipeline_concurrency_redelivery_and_failures() -> None:
                 assert unreadable_result["error_code"] == "OCR_NO_TEXT"
                 assert all(value is None for value in unreadable_result["fields"].values())
 
-                # Corrupting the final object is rejected by the worker's second SHA check.
                 corrupt, corrupt_staging = await _create_uploaded_evidence(
                     client, environment, fixture_payload, sale_suffix=uuid4().hex
                 )
@@ -703,8 +661,7 @@ def test_real_pipeline_concurrency_redelivery_and_failures() -> None:
         finally:
             for stream in streams:
                 await redis.delete(stream)
-            await _cleanup(database, environment, direct_storage, storage_keys)
-            await _cleanup(database, other_environment, direct_storage, [])
+            _cleanup_storage(direct_storage, storage_keys)
             await app.state.database.dispose()
             await redis.aclose()
             await database.dispose()

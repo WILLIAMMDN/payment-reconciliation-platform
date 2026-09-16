@@ -51,9 +51,7 @@ class InMemoryRegisterRepository(RegisterRepository):
         self.active_branches: set[tuple[UUID, UUID]] = (
             active_branches if active_branches is not None else self.valid_branches
         )
-        self.registers_with_open_shift: set[tuple[UUID, UUID]] = (
-            registers_with_open_shift or set()
-        )
+        self.registers_with_open_shift: set[tuple[UUID, UUID]] = registers_with_open_shift or set()
 
     async def create(self, register: Register) -> Register:
         self.registers[register.id] = register

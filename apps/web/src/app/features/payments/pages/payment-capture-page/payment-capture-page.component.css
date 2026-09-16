@@ -64,7 +64,7 @@
   margin-top: 2px;
 }
 
-.pending-pill-col {
+.pending-status-col {
   min-width: 60px;
   display: flex;
   justify-content: flex-end;

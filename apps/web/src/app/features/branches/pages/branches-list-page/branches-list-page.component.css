@@ -357,7 +357,7 @@
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background-color: rgba(15, 23, 42, 0.45);
+  background-color: #334155;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -369,7 +369,6 @@
   background-color: var(--recon-color-surface);
   border-radius: var(--recon-radius-lg);
   border: 1px solid var(--recon-color-border);
-  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
   width: 100%;
   max-width: 480px;
   overflow: hidden;
