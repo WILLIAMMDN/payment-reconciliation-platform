@@ -95,12 +95,63 @@ def test_permission_denied_error_structure() -> None:
     assert "create_branch" in str(err)
 
 
-@pytest.mark.parametrize("workflow_mode", list(BusinessWorkflowMode))
 @pytest.mark.parametrize("role", list(BusinessRole))
-def test_workflow_mode_does_not_change_role_permissions(
-    workflow_mode: BusinessWorkflowMode, role: BusinessRole
-) -> None:
-    assert workflow_mode in BusinessWorkflowMode
-    assert AuthorizationPolicy.permissions_for(role) == tuple(
+def test_full_workflow_preserves_role_permissions(role: BusinessRole) -> None:
+    assert AuthorizationPolicy.permissions_for(role, BusinessWorkflowMode.FULL) == tuple(
         permission for permission in Permission if has_permission(role, permission)
+    )
+
+
+@pytest.mark.parametrize("role", list(BusinessRole))
+@pytest.mark.parametrize(
+    "permission",
+    [
+        Permission.CREATE_SALE,
+        Permission.VIEW_SALE,
+        Permission.CREATE_CASH_PAYMENT,
+        Permission.CREATE_REGISTER,
+        Permission.VIEW_REGISTER,
+        Permission.MANAGE_REGISTER,
+        Permission.OPEN_SHIFT,
+        Permission.VIEW_SHIFT,
+        Permission.CREATE_CASH_MOVEMENT,
+        Permission.REVERSE_CASH_MOVEMENT,
+        Permission.DECLARE_OBSERVED_CASH,
+        Permission.CLOSE_SHIFT,
+    ],
+)
+def test_digital_only_removes_sale_and_physical_cash_capabilities(
+    role: BusinessRole,
+    permission: Permission,
+) -> None:
+    assert has_permission(role, permission, BusinessWorkflowMode.DIGITAL_ONLY) is False
+
+
+@pytest.mark.parametrize("role", list(BusinessRole))
+@pytest.mark.parametrize(
+    "permission",
+    [
+        Permission.VIEW_PAYMENT,
+        Permission.CREATE_DIGITAL_PAYMENT,
+        Permission.CREATE_PAYMENT_EVIDENCE,
+        Permission.REVIEW_PAYMENT_EVIDENCE,
+    ],
+)
+def test_digital_only_preserves_role_valid_digital_capabilities(
+    role: BusinessRole,
+    permission: Permission,
+) -> None:
+    assert has_permission(role, permission, BusinessWorkflowMode.DIGITAL_ONLY) is True
+
+
+def test_digital_only_worker_receives_only_role_valid_workflow_capabilities() -> None:
+    assert AuthorizationPolicy.permissions_for(
+        BusinessRole.WORKER,
+        BusinessWorkflowMode.DIGITAL_ONLY,
+    ) == (
+        Permission.VIEW_BRANCH,
+        Permission.VIEW_PAYMENT,
+        Permission.CREATE_DIGITAL_PAYMENT,
+        Permission.CREATE_PAYMENT_EVIDENCE,
+        Permission.REVIEW_PAYMENT_EVIDENCE,
     )

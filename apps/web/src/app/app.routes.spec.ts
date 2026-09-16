@@ -44,8 +44,10 @@ import { BusinessContextService } from './core/business/business-context.service
 describe('AppRoutes', () => {
   let router: Router;
   let location: Location;
+  let hasPermission: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
+    hasPermission = vi.fn().mockReturnValue(true);
     await TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
@@ -84,7 +86,7 @@ describe('AppRoutes', () => {
           provide: BusinessContextService,
           useValue: {
             bootstrapStatus: () => 'ready',
-            hasPermission: () => true,
+            hasPermission,
             getCurrentBusiness: () =>
               of({
                 id: '00000000-0000-0000-0000-000000000001',
@@ -126,5 +128,36 @@ describe('AppRoutes', () => {
   it('should resolve /profile independently from business permission guards', async () => {
     await router.navigate(['/profile']);
     expect(location.path()).toBe('/profile');
+  });
+
+  it('should redirect manual /sales navigation when effective sale access is absent', async () => {
+    hasPermission.mockImplementation((permission: string) => permission !== 'view_sale');
+
+    await router.navigate(['/sales']);
+
+    expect(location.path()).toBe('/dashboard');
+  });
+
+  it('should redirect manual /cash navigation when effective shift access is absent', async () => {
+    hasPermission.mockImplementation((permission: string) => permission !== 'view_shift');
+
+    await router.navigate(['/cash']);
+
+    expect(location.path()).toBe('/dashboard');
+  });
+
+  it('should keep /payments and /payments/capture available with digital capabilities', async () => {
+    const digitalCapabilities = new Set([
+      'view_payment',
+      'create_digital_payment',
+      'create_payment_evidence',
+    ]);
+    hasPermission.mockImplementation((permission: string) => digitalCapabilities.has(permission));
+
+    await router.navigate(['/payments']);
+    expect(location.path()).toBe('/payments');
+
+    await router.navigate(['/payments/capture']);
+    expect(location.path()).toBe('/payments/capture');
   });
 });

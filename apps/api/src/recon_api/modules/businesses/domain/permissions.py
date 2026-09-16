@@ -1,9 +1,9 @@
-"""Canonical permissions and role-based authorization policy."""
+"""Canonical permissions and effective role/workflow authorization policy."""
 
 from enum import StrEnum
 from typing import Final
 
-from recon_api.modules.businesses.domain.enums import BusinessRole
+from recon_api.modules.businesses.domain.enums import BusinessRole, BusinessWorkflowMode
 
 
 class Permission(StrEnum):
@@ -126,26 +126,66 @@ ROLE_PERMISSIONS: Final[dict[BusinessRole, frozenset[Permission]]] = {
 }
 
 
+# Product capabilities available inside each workflow. Effective authorization is
+# the intersection of this set and ROLE_PERMISSIONS. FULL deliberately names every
+# permission so adding a new capability requires an explicit workflow decision.
+WORKFLOW_PERMISSIONS: Final[dict[BusinessWorkflowMode, frozenset[Permission]]] = {
+    BusinessWorkflowMode.FULL: frozenset(Permission),
+    BusinessWorkflowMode.DIGITAL_ONLY: frozenset(
+        {
+            Permission.CREATE_BRANCH,
+            Permission.VIEW_BRANCH,
+            Permission.VIEW_PAYMENT,
+            Permission.MANAGE_MEMBERS,
+            Permission.MANAGE_BUSINESS,
+            Permission.MANAGE_BUSINESS_SETTINGS,
+            Permission.MANAGE_BRANCH,
+            Permission.VIEW_SUBSCRIPTION,
+            Permission.MANAGE_SUBSCRIPTION,
+            Permission.CREATE_DIGITAL_PAYMENT,
+            Permission.CREATE_PAYMENT_EVIDENCE,
+            Permission.REVIEW_PAYMENT_EVIDENCE,
+            Permission.VIEW_FINANCIAL_AUDIT,
+        }
+    ),
+}
+
+
 class AuthorizationPolicy:
-    """Evaluates role-based permission decisions."""
+    """Evaluates effective role and product-workflow permission decisions."""
 
     @staticmethod
-    def has_permission(role: BusinessRole, permission: Permission) -> bool:
-        """Check whether a role is granted the given permission."""
-        allowed = ROLE_PERMISSIONS.get(role, frozenset())
-        return permission in allowed
+    def has_permission(
+        role: BusinessRole,
+        permission: Permission,
+        workflow_mode: BusinessWorkflowMode = BusinessWorkflowMode.FULL,
+    ) -> bool:
+        """Check whether both the membership role and workflow allow an action."""
+        role_allowed = ROLE_PERMISSIONS.get(role, frozenset())
+        workflow_allowed = WORKFLOW_PERMISSIONS.get(workflow_mode, frozenset())
+        return permission in role_allowed and permission in workflow_allowed
 
     @staticmethod
-    def permissions_for(role: BusinessRole) -> tuple[Permission, ...]:
-        """Return capabilities in canonical enum declaration order.
+    def permissions_for(
+        role: BusinessRole,
+        workflow_mode: BusinessWorkflowMode = BusinessWorkflowMode.FULL,
+    ) -> tuple[Permission, ...]:
+        """Return effective capabilities in canonical enum declaration order.
 
         Capabilities marked conditional in the policy remain included. Domain
         invariants still decide whether a concrete operation may proceed.
         """
-        allowed = ROLE_PERMISSIONS.get(role, frozenset())
-        return tuple(permission for permission in Permission if permission in allowed)
+        return tuple(
+            permission
+            for permission in Permission
+            if AuthorizationPolicy.has_permission(role, permission, workflow_mode)
+        )
 
 
-def has_permission(role: BusinessRole, permission: Permission) -> bool:
-    """Convenience function to check whether a role has a permission."""
-    return AuthorizationPolicy.has_permission(role, permission)
+def has_permission(
+    role: BusinessRole,
+    permission: Permission,
+    workflow_mode: BusinessWorkflowMode = BusinessWorkflowMode.FULL,
+) -> bool:
+    """Convenience function to check one effective permission."""
+    return AuthorizationPolicy.has_permission(role, permission, workflow_mode)

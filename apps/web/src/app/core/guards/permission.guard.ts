@@ -13,13 +13,18 @@ import { Permission } from '../business/current-business.model';
  * (Backend authorization remains authoritative).
  */
 export function permissionGuard(requiredPermission: Permission): CanActivateFn {
+  return permissionsGuard(requiredPermission);
+}
+
+/** Require every effective capability declared by a route. */
+export function permissionsGuard(...requiredPermissions: readonly Permission[]): CanActivateFn {
   return () => {
     const businessContext = inject(BusinessContextService);
     const router = inject(Router);
     const message = inject(NzMessageService);
 
     const evaluateAccess = (): boolean | UrlTree => {
-      if (businessContext.hasPermission(requiredPermission)) {
+      if (requiredPermissions.every((permission) => businessContext.hasPermission(permission))) {
         return true;
       }
 
@@ -56,7 +61,7 @@ export function permissionGuard(requiredPermission: Permission): CanActivateFn {
           return evaluateAccess();
         }
         return router.createUrlTree(['/dashboard']);
-      })
+      }),
     );
   };
 }

@@ -86,7 +86,7 @@ async def list_businesses(
 async def current_business(
     context: Annotated[BusinessContext, Depends(get_business_context)],
 ) -> CurrentBusinessResponse:
-    """Return active business product context and canonical RBAC capabilities."""
+    """Return active business product context and effective capabilities."""
     return CurrentBusinessResponse.from_context(context)
 
 

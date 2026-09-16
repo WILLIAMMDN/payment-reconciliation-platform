@@ -218,8 +218,18 @@ async def test_owner_updates_workflow_mode_with_audit_and_current_projection(
 
     assert updated.status_code == 200
     assert updated.json()["workflow_mode"] == "DIGITAL_ONLY"
+    assert updated.json()["permissions"] == [
+        permission.value
+        for permission in AuthorizationPolicy.permissions_for(
+            BusinessRole.OWNER,
+            BusinessWorkflowMode.DIGITAL_ONLY,
+        )
+    ]
+    assert Permission.CREATE_SALE.value not in updated.json()["permissions"]
+    assert Permission.CREATE_DIGITAL_PAYMENT.value in updated.json()["permissions"]
     assert current.status_code == 200
     assert current.json()["workflow_mode"] == "DIGITAL_ONLY"
+    assert current.json()["permissions"] == updated.json()["permissions"]
     audit = await business_session.scalar(
         select(AuditEventRecord).where(
             AuditEventRecord.business_id == business.id,

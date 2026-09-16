@@ -1,9 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideNzIcons } from 'ng-zorro-antd/icon';
-import { CheckOutline, ExclamationCircleOutline, PlusOutline, SyncOutline, WifiOutline } from '@ant-design/icons-angular/icons';
+import {
+  CheckOutline,
+  ExclamationCircleOutline,
+  PlusOutline,
+  SyncOutline,
+  WifiOutline,
+} from '@ant-design/icons-angular/icons';
 import { of } from 'rxjs';
 import { signal } from '@angular/core';
+import { Router } from '@angular/router';
 
 import { BusinessSelectorComponent } from './business-selector.component';
 import { BusinessContextService } from '../../core/business/business-context.service';
@@ -22,6 +29,7 @@ describe('BusinessSelectorComponent', () => {
     bootstrap: ReturnType<typeof vi.fn>;
   };
   let connectivityService: ConnectivityService;
+  let mockRouter: { navigate: ReturnType<typeof vi.fn> };
 
   const mockBusinesses: readonly UserBusiness[] = [
     {
@@ -51,13 +59,21 @@ describe('BusinessSelectorComponent', () => {
       startOnboarding: vi.fn(),
       bootstrap: vi.fn().mockReturnValue(of(null)),
     };
+    mockRouter = { navigate: vi.fn().mockResolvedValue(true) };
 
     await TestBed.configureTestingModule({
       imports: [BusinessSelectorComponent],
       providers: [
         provideAnimationsAsync(),
-        provideNzIcons([CheckOutline, ExclamationCircleOutline, PlusOutline, SyncOutline, WifiOutline]),
+        provideNzIcons([
+          CheckOutline,
+          ExclamationCircleOutline,
+          PlusOutline,
+          SyncOutline,
+          WifiOutline,
+        ]),
         { provide: BusinessContextService, useValue: mockBusinessContext },
+        { provide: Router, useValue: mockRouter },
         ConnectivityService,
       ],
     }).compileComponents();
@@ -97,14 +113,19 @@ describe('BusinessSelectorComponent', () => {
   });
 
   it('should switch active business when "Entrar" is clicked', () => {
-    const selectButtons = fixture.nativeElement.querySelectorAll('[data-testid="btn-select-business"]');
+    const selectButtons = fixture.nativeElement.querySelectorAll(
+      '[data-testid="btn-select-business"]',
+    );
     selectButtons[1].click();
 
     expect(mockBusinessContext.selectBusiness).toHaveBeenCalledWith('biz-2');
+    expect(mockRouter.navigate).toHaveBeenCalledWith(['/dashboard']);
   });
 
   it('should trigger onboarding when "Registrar otro negocio" is clicked', () => {
-    const newBtn = fixture.nativeElement.querySelector('[data-testid="btn-create-another-business"]') as HTMLButtonElement;
+    const newBtn = fixture.nativeElement.querySelector(
+      '[data-testid="btn-create-another-business"]',
+    ) as HTMLButtonElement;
     newBtn.click();
 
     expect(mockBusinessContext.startOnboarding).toHaveBeenCalled();
@@ -114,7 +135,9 @@ describe('BusinessSelectorComponent', () => {
     connectivityService.setMockOnline(false);
     fixture.detectChanges();
 
-    const selectButtons = fixture.nativeElement.querySelectorAll('[data-testid="btn-select-business"]');
+    const selectButtons = fixture.nativeElement.querySelectorAll(
+      '[data-testid="btn-select-business"]',
+    );
     expect(selectButtons[0].disabled).toBe(true);
     expect(selectButtons[1].disabled).toBe(true);
 

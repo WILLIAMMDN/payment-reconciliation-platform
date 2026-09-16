@@ -3,7 +3,7 @@ import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree } from '@a
 import { NzMessageService } from 'ng-zorro-antd/message';
 import { BehaviorSubject, Observable, isObservable, of } from 'rxjs';
 
-import { permissionGuard } from './permission.guard';
+import { permissionGuard, permissionsGuard } from './permission.guard';
 import { BusinessContextService } from '../business/business-context.service';
 import { BootstrapStatus } from '../business/active-business-state.service';
 
@@ -49,9 +49,7 @@ describe('permissionGuard', () => {
     mockBusinessContext.hasPermission.mockReturnValue(true);
 
     const guardFn = permissionGuard('view_financial_audit');
-    const result = TestBed.runInInjectionContext(() =>
-      guardFn(dummyRoute, dummyState)
-    );
+    const result = TestBed.runInInjectionContext(() => guardFn(dummyRoute, dummyState));
 
     expect(result).toBe(true);
     expect(mockMessage.warning).not.toHaveBeenCalled();
@@ -62,13 +60,24 @@ describe('permissionGuard', () => {
     mockBusinessContext.hasPermission.mockReturnValue(false);
 
     const guardFn = permissionGuard('view_financial_audit');
-    const result = TestBed.runInInjectionContext(() =>
-      guardFn(dummyRoute, dummyState)
-    );
+    const result = TestBed.runInInjectionContext(() => guardFn(dummyRoute, dummyState));
 
     expect(result).toBe('/dashboard');
     expect(mockRouter.createUrlTree).toHaveBeenCalledWith(['/dashboard']);
     expect(mockMessage.warning).toHaveBeenCalledWith('No tienes acceso a esta sección.');
+  });
+
+  it('should require every capability for a compound workflow route', () => {
+    mockBusinessContext.hasPermission.mockImplementation(
+      (permission: string) => permission === 'create_digital_payment',
+    );
+
+    const guardFn = permissionsGuard('create_digital_payment', 'create_payment_evidence');
+    const result = TestBed.runInInjectionContext(() => guardFn(dummyRoute, dummyState));
+
+    expect(result).toBe('/dashboard');
+    expect(mockBusinessContext.hasPermission).toHaveBeenCalledWith('create_digital_payment');
+    expect(mockBusinessContext.hasPermission).toHaveBeenCalledWith('create_payment_evidence');
   });
 
   describe('Cold Bootstrap Scenarios (Case A & B)', () => {
@@ -78,9 +87,7 @@ describe('permissionGuard', () => {
       statusSubject.next('loading');
 
       const guardFn = permissionGuard('view_financial_audit');
-      const result = TestBed.runInInjectionContext(() =>
-        guardFn(dummyRoute, dummyState)
-      );
+      const result = TestBed.runInInjectionContext(() => guardFn(dummyRoute, dummyState));
 
       expect(isObservable(result)).toBe(true);
       expect(mockBusinessContext.ensureBootstrapped).toHaveBeenCalled();
@@ -96,7 +103,9 @@ describe('permissionGuard', () => {
       expect(mockRouter.createUrlTree).not.toHaveBeenCalled();
 
       // OWNER context arrives with view_financial_audit permission
-      mockBusinessContext.hasPermission.mockImplementation((perm: string) => perm === 'view_financial_audit');
+      mockBusinessContext.hasPermission.mockImplementation(
+        (perm: string) => perm === 'view_financial_audit',
+      );
       statusSubject.next('ready');
 
       // Now route is allowed
@@ -111,9 +120,7 @@ describe('permissionGuard', () => {
       statusSubject.next('loading');
 
       const guardFn = permissionGuard('view_financial_audit');
-      const result = TestBed.runInInjectionContext(() =>
-        guardFn(dummyRoute, dummyState)
-      );
+      const result = TestBed.runInInjectionContext(() => guardFn(dummyRoute, dummyState));
 
       expect(isObservable(result)).toBe(true);
 
@@ -139,9 +146,7 @@ describe('permissionGuard', () => {
       statusSubject.next('loading');
 
       const guardFn = permissionGuard('view_financial_audit');
-      const result = TestBed.runInInjectionContext(() =>
-        guardFn(dummyRoute, dummyState)
-      );
+      const result = TestBed.runInInjectionContext(() => guardFn(dummyRoute, dummyState));
 
       let emittedValue: boolean | UrlTree | undefined;
       (result as Observable<boolean | UrlTree>).subscribe((val) => {
@@ -160,9 +165,7 @@ describe('permissionGuard', () => {
       statusSubject.next('loading');
 
       const guardFn = permissionGuard('view_financial_audit');
-      const result = TestBed.runInInjectionContext(() =>
-        guardFn(dummyRoute, dummyState)
-      );
+      const result = TestBed.runInInjectionContext(() => guardFn(dummyRoute, dummyState));
 
       let emittedValue: boolean | UrlTree | undefined;
       (result as Observable<boolean | UrlTree>).subscribe((val) => {
@@ -178,12 +181,12 @@ describe('permissionGuard', () => {
 
   describe('Team Management manage_members capability enforcement', () => {
     it('allows access to /team when current business permissions include manage_members (OWNER)', () => {
-      mockBusinessContext.hasPermission.mockImplementation((perm: string) => perm === 'manage_members');
+      mockBusinessContext.hasPermission.mockImplementation(
+        (perm: string) => perm === 'manage_members',
+      );
 
       const guardFn = permissionGuard('manage_members');
-      const result = TestBed.runInInjectionContext(() =>
-        guardFn(dummyRoute, dummyState)
-      );
+      const result = TestBed.runInInjectionContext(() => guardFn(dummyRoute, dummyState));
 
       expect(result).toBe(true);
       expect(mockMessage.warning).not.toHaveBeenCalled();
@@ -194,9 +197,7 @@ describe('permissionGuard', () => {
       mockBusinessContext.hasPermission.mockReturnValue(false);
 
       const guardFn = permissionGuard('manage_members');
-      const result = TestBed.runInInjectionContext(() =>
-        guardFn(dummyRoute, dummyState)
-      );
+      const result = TestBed.runInInjectionContext(() => guardFn(dummyRoute, dummyState));
 
       expect(result).toBe('/dashboard');
       expect(mockRouter.createUrlTree).toHaveBeenCalledWith(['/dashboard']);
