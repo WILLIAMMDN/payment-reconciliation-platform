@@ -1,0 +1,161 @@
+<div class="profile-viewport" data-testid="profile-page">
+  <header class="account-header">
+    <a routerLink="/dashboard" class="back-link" aria-label="Volver a Qadra">
+      <span nz-icon nzType="arrow-left" aria-hidden="true"></span>
+      <span>Volver a Qadra</span>
+    </a>
+    <span class="account-context">Cuenta personal</span>
+  </header>
+
+  <main class="profile-container">
+    <header class="page-heading">
+      <p class="eyebrow">Tu cuenta</p>
+      <h1>Mi perfil</h1>
+      <p>
+        Administra los datos de tu identidad personal. No dependen del negocio que tengas activo.
+      </p>
+    </header>
+
+    @if (errorMessage()) {
+      <div class="notice notice-error" role="alert" data-testid="profile-error">
+        <span nz-icon nzType="exclamation-circle" aria-hidden="true"></span>
+        <span>{{ errorMessage() }}</span>
+      </div>
+    }
+
+    @if (successMessage()) {
+      <div class="notice notice-success" role="status" data-testid="profile-success">
+        <span nz-icon nzType="check-circle" aria-hidden="true"></span>
+        <span>{{ successMessage() }}</span>
+      </div>
+    }
+
+    <form class="profile-form" (ngSubmit)="saveProfile()">
+      <section class="avatar-section" aria-labelledby="photo-title">
+        <div class="avatar-preview" data-testid="avatar-preview">
+          @if (avatarPreview()) {
+            <img [src]="avatarPreview()" alt="Foto de perfil" />
+          } @else {
+            <span aria-hidden="true">{{ initials() }}</span>
+          }
+          @if (isAvatarLoading()) {
+            <span class="avatar-loading" aria-label="Cargando foto">
+              <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+            </span>
+          }
+        </div>
+
+        <div class="avatar-copy">
+          <h2 id="photo-title">Foto de perfil</h2>
+          <p>JPG, PNG o WEBP. Tamaño máximo: 5 MB.</p>
+          <div class="avatar-actions">
+            <label class="upload-button" [class.disabled]="isSaving()">
+              <span nz-icon nzType="camera" aria-hidden="true"></span>
+              <span>{{ selectedAvatar() ? 'Elegir otra foto' : 'Elegir foto' }}</span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                capture="user"
+                [disabled]="isSaving()"
+                (change)="onAvatarSelected($event)"
+                data-testid="input-avatar"
+              />
+            </label>
+            @if (selectedAvatar()) {
+              <button
+                type="button"
+                class="text-button"
+                [disabled]="isSaving()"
+                (click)="discardSelectedAvatar()"
+              >
+                Descartar
+              </button>
+            }
+          </div>
+        </div>
+      </section>
+
+      <div class="form-divider"></div>
+
+      <section class="identity-section" aria-labelledby="identity-title">
+        <div class="section-copy">
+          <h2 id="identity-title">Datos personales</h2>
+          <p>Estos datos identifican tu cuenta en Qadra.</p>
+        </div>
+
+        <div class="fields-grid">
+          <div class="form-field field-wide">
+            <label for="profile-name">Nombre completo</label>
+            <input
+              id="profile-name"
+              name="fullName"
+              type="text"
+              autocomplete="name"
+              maxlength="80"
+              required
+              [ngModel]="fullName()"
+              (ngModelChange)="fullName.set($event); successMessage.set(null)"
+              [disabled]="isSaving()"
+              data-testid="input-full-name"
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="profile-email">Correo electrónico</label>
+            <input
+              id="profile-email"
+              type="email"
+              autocomplete="email"
+              [value]="user()?.email || ''"
+              readonly
+              aria-describedby="email-hint"
+              data-testid="input-email"
+            />
+            <span id="email-hint" class="field-hint"
+              >El correo de acceso no se cambia desde aquí.</span
+            >
+          </div>
+
+          <div class="form-field">
+            <label for="profile-phone">Teléfono</label>
+            <input
+              id="profile-phone"
+              name="phone"
+              type="tel"
+              autocomplete="tel"
+              maxlength="20"
+              placeholder="Ej. +51 999 999 999"
+              [ngModel]="phone()"
+              (ngModelChange)="phone.set($event); successMessage.set(null)"
+              [disabled]="isSaving()"
+              data-testid="input-phone"
+            />
+          </div>
+        </div>
+      </section>
+
+      <footer class="form-footer">
+        <span class="save-state" aria-live="polite">
+          @if (hasUnsavedChanges()) {
+            Tienes cambios sin guardar
+          } @else {
+            Todos los cambios están guardados
+          }
+        </span>
+        <button
+          type="submit"
+          class="save-button"
+          [disabled]="isSaving() || !hasUnsavedChanges()"
+          data-testid="btn-save-profile"
+        >
+          @if (isSaving()) {
+            <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+            <span>Guardando…</span>
+          } @else {
+            <span>Guardar cambios</span>
+          }
+        </button>
+      </footer>
+    </form>
+  </main>
+</div>
