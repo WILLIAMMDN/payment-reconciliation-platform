@@ -99,6 +99,12 @@ CREATE TABLE IF NOT EXISTS storage.objects (
     owner_id text
 );
 
+-- The managed Supabase platform already has RLS enabled on storage.objects.
+-- Our local PostgreSQL test double must enable it explicitly so policy tests
+-- exercise the same behavior without requiring the production migration to
+-- ALTER a managed table it does not own.
+ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+
 GRANT USAGE ON SCHEMA storage TO authenticated, anon;
 GRANT ALL ON TABLE storage.objects TO authenticated;
 GRANT SELECT ON TABLE storage.objects TO anon;
