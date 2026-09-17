@@ -6,6 +6,7 @@ import {
   AnomalyResolutionRead,
   ReconciliationAnomalyRead,
   ReconciliationRunRead,
+  ReconciliationSummaryRead,
 } from './reconciliation-http.models';
 import { ConnectivityService } from '../../../core/connectivity/connectivity.service';
 import { generateIdempotencyKey } from '../../../core/idempotency/idempotency';
@@ -364,6 +365,10 @@ export class ReconciliationStore {
       // Success: Intent definitively completed
       this.activeResolutionCommand = null;
 
+      // Identify target anomaly type before in-place mutation to update summary coherently
+      const targetAnomaly = this.anomalies().find((a) => a.id === anomalyId);
+      const anomalyType = targetAnomaly?.type;
+
       // Update the anomaly in place with new status and exact resolution read model from backend response
       const resolutionRead: AnomalyResolutionRead = {
         id: res.id,
@@ -384,17 +389,43 @@ export class ReconciliationStore {
         )
       );
 
-      // Decrement total_open_anomalies in latestRun if present
+      // Decrement both total_open_anomalies and counts_by_type safely for immediate summary consistency
       const currentRun = this.latestRun();
       if (currentRun) {
-        const updatedSummary = {
+        const currentCounts = { ...currentRun.summary.counts_by_type };
+        if (anomalyType && typeof currentCounts[anomalyType] === 'number') {
+          currentCounts[anomalyType] = Math.max(0, currentCounts[anomalyType] - 1);
+        }
+        const updatedSummary: ReconciliationSummaryRead = {
           ...currentRun.summary,
           total_open_anomalies: Math.max(0, currentRun.summary.total_open_anomalies - 1),
+          counts_by_type: currentCounts,
         };
         this.latestRun.set({
           ...currentRun,
           summary: updatedSummary,
         });
+      }
+
+      // Best-effort background refresh of authoritative latest reconciliation summary
+      try {
+        const latestRun$ = this.api.getLatestReconciliation(shiftId);
+        if (latestRun$ && typeof latestRun$.subscribe === 'function') {
+          latestRun$.subscribe({
+            next: (authoritativeRun) => {
+              if (
+                this.requestEpoch === epoch &&
+                this.currentShiftId() === shiftId &&
+                authoritativeRun
+              ) {
+                this.latestRun.set(authoritativeRun);
+              }
+            },
+            error: () => {},
+          });
+        }
+      } catch {
+        // Safe fallback: in-memory decrement guarantees immediate consistency
       }
 
       return true;
@@ -413,7 +444,14 @@ export class ReconciliationStore {
             (httpErr.error as { code?: string }).code
           : undefined;
 
-      if (httpErr?.status === 409 || appCode === 'anomaly_already_resolved') {
+      const isAlreadyResolved =
+        appCode === 'anomaly_already_resolved' ||
+        (httpErr?.status === 409 &&
+          !appCode &&
+          typeof httpErr?.error === 'object' &&
+          (httpErr.error as { detail?: string })?.detail === 'anomaly_already_resolved');
+
+      if (isAlreadyResolved) {
         // Definitively rejected/conflict: already resolved on backend
         this.activeResolutionCommand = null;
         this.resolutionError.set('Esta situación ya fue resuelta anteriormente.');
@@ -424,6 +462,14 @@ export class ReconciliationStore {
         } catch {
           // Failure to reload is handled by individual loaders
         }
+        return false;
+      }
+
+      if (httpErr?.status === 409) {
+        // Other 409 conflict (e.g. idempotency_conflict): do NOT mislabel as already resolved
+        this.activeResolutionCommand = null;
+        const msg = getApiErrorMessage(err, 'La operación entra en conflicto con el estado actual del negocio.');
+        this.resolutionError.set(msg);
         return false;
       }
 
