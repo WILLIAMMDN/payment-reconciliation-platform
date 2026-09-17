@@ -35,10 +35,9 @@ export interface ReconciliationRunRead {
 
 export interface AnomalyResolutionRead {
   readonly id: string;
-  readonly anomaly_id: string;
-  readonly resolved_by_membership_id: string;
-  readonly resolved_at: string;
   readonly reason: string;
+  readonly resolved_by_user_id: string;
+  readonly resolved_at: string;
 }
 
 export interface AnomalyResolutionCreate {
@@ -46,8 +45,15 @@ export interface AnomalyResolutionCreate {
 }
 
 export interface AnomalyResolutionResponse {
-  readonly resolution: AnomalyResolutionRead;
-  readonly anomaly: ReconciliationAnomalyRead;
+  readonly id: string;
+  readonly business_id: string;
+  readonly shift_id: string;
+  readonly reconciliation_run_id: string;
+  readonly anomaly_id: string;
+  readonly resolved_by_user_id: string;
+  readonly reason: string;
+  readonly resolved_at: string;
+  readonly created_at: string;
 }
 
 export interface ReconciliationAnomalyRead {

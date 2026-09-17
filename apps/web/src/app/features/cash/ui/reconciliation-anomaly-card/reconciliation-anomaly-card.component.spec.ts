@@ -245,8 +245,7 @@ describe('ReconciliationAnomalyCardComponent', () => {
       created_at: '2026-09-10T20:00:01Z',
       resolution: {
         id: 'res-1',
-        anomaly_id: 'anom-resolved-1',
-        resolved_by_membership_id: 'mem-1',
+        resolved_by_user_id: 'user-audit-uuid-999',
         resolved_at: '2026-09-16T22:30:00Z',
         reason: 'Ajuste contable acordado con cliente',
       },
@@ -265,6 +264,9 @@ describe('ReconciliationAnomalyCardComponent', () => {
     const auditBox = compiled.querySelector('[data-testid="resolution-audit-anom-resolved-1"]');
     expect(auditBox).toBeTruthy();
     expect(auditBox?.textContent).toContain('Ajuste contable acordado con cliente');
+
+    // Invariant: Never exposes raw user UUID in merchant UI
+    expect(compiled.textContent).not.toContain('user-audit-uuid-999');
 
     // Does NOT render "Resolver situación" button
     expect(compiled.querySelector('[data-testid="btn-resolve-anomaly-anom-resolved-1"]')).toBeNull();

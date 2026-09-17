@@ -7,7 +7,11 @@ import { signal } from '@angular/core';
 import { ReconciliationStore } from './reconciliation.store';
 import { ReconciliationApiService } from './reconciliation-api.service';
 import { ConnectivityService } from '../../../core/connectivity/connectivity.service';
-import { ReconciliationRunRead, ShiftAnomaliesRead } from './reconciliation-http.models';
+import {
+  AnomalyResolutionResponse,
+  ReconciliationRunRead,
+  ShiftAnomaliesRead,
+} from './reconciliation-http.models';
 
 describe('ReconciliationStore', () => {
   let store: ReconciliationStore;
@@ -441,19 +445,17 @@ describe('ReconciliationStore', () => {
       expect(store.resolutionError()).toContain('Sin conexión');
     });
 
-    it('resolves anomaly successfully, marks status RESOLVED, sets resolution and decrements open count', async () => {
-      const mockResolutionResponse = {
-        resolution: {
-          id: 'res-99',
-          anomaly_id: anomalyId,
-          resolved_by_membership_id: 'mem-1',
-          resolved_at: '2026-09-16T23:00:00Z',
-          reason: validReason,
-        },
-        anomaly: {
-          ...mockAnomalies.anomalies[0],
-          status: 'RESOLVED' as const,
-        },
+    it('resolves anomaly successfully with backend AnomalyResolutionResponse, hydrates resolution, and decrements open count', async () => {
+      const mockResolutionResponse: AnomalyResolutionResponse = {
+        id: 'res-99',
+        business_id: 'biz-1',
+        shift_id: shiftId,
+        reconciliation_run_id: 'run-1',
+        anomaly_id: anomalyId,
+        resolved_by_user_id: 'user-1',
+        reason: validReason,
+        resolved_at: '2026-09-16T23:00:00Z',
+        created_at: '2026-09-16T23:00:00Z',
       };
 
       mockApi.resolveAnomaly.mockReturnValue(of(mockResolutionResponse));
@@ -470,32 +472,129 @@ describe('ReconciliationStore', () => {
 
       const updated = store.anomalies().find((a) => a.id === anomalyId);
       expect(updated?.status).toBe('RESOLVED');
-      expect(updated?.resolution).toEqual(mockResolutionResponse.resolution);
+      expect(updated?.resolution).toEqual({
+        id: 'res-99',
+        reason: validReason,
+        resolved_by_user_id: 'user-1',
+        resolved_at: '2026-09-16T23:00:00Z',
+      });
 
       expect(store.latestRun()?.summary.total_open_anomalies).toBe(0);
       expect(store.resolutionError()).toBeNull();
+      expect(store.getActiveResolutionIdempotencyKeyForTest()).toBeNull();
     });
 
-    it('handles 409 anomaly_already_resolved by marking anomaly resolved and setting message', async () => {
+    it('reuses the exact same idempotency key across ambiguous retries with same reason', async () => {
+      const ambiguousError = new HttpErrorResponse({
+        error: { detail: 'Internal Server Error' },
+        status: 500,
+        statusText: 'Server Error',
+      });
+
+      mockApi.resolveAnomaly.mockReturnValue(throwError(() => ambiguousError));
+
+      // First attempt fails with 500
+      const firstOk = await store.resolveAnomaly(shiftId, anomalyId, validReason);
+      expect(firstOk).toBe(false);
+      const firstKey = store.getActiveResolutionIdempotencyKeyForTest();
+      expect(firstKey).toBeTruthy();
+      expect(mockApi.resolveAnomaly).toHaveBeenCalledTimes(1);
+
+      // Retry attempt with the SAME reason
+      const secondOk = await store.resolveAnomaly(shiftId, anomalyId, validReason);
+      expect(secondOk).toBe(false);
+      const secondKey = store.getActiveResolutionIdempotencyKeyForTest();
+      expect(secondKey).toBe(firstKey);
+      expect(mockApi.resolveAnomaly).toHaveBeenCalledTimes(2);
+      expect(mockApi.resolveAnomaly.mock.calls[1][3]).toBe(firstKey);
+    });
+
+    it('generates a new idempotency key when resolution reason changes', async () => {
+      const ambiguousError = new HttpErrorResponse({
+        error: { detail: 'Internal Server Error' },
+        status: 500,
+        statusText: 'Server Error',
+      });
+
+      mockApi.resolveAnomaly.mockReturnValue(throwError(() => ambiguousError));
+
+      await store.resolveAnomaly(shiftId, anomalyId, validReason);
+      const firstKey = store.getActiveResolutionIdempotencyKeyForTest();
+
+      // Change reason -> new logical intent -> new key
+      const newReason = 'Otro motivo diferente para resolver';
+      await store.resolveAnomaly(shiftId, anomalyId, newReason);
+      const secondKey = store.getActiveResolutionIdempotencyKeyForTest();
+
+      expect(secondKey).not.toBe(firstKey);
+    });
+
+    it('handles 409 anomaly_already_resolved by reloading authoritative state without fabricating fake status', async () => {
       const errorResponse = new HttpErrorResponse({
-        error: { detail: 'anomaly_already_resolved' },
+        error: {
+          type: 'https://api.qadra.pe/errors/anomaly_already_resolved',
+          title: 'Conflict',
+          status: 409,
+          detail: 'Reconciliation anomaly has already been resolved.',
+          instance: `/api/v1/shifts/${shiftId}/anomalies/${anomalyId}/resolve`,
+          request_id: 'req-conflict-1',
+          application_code: 'anomaly_already_resolved',
+        },
         status: 409,
         statusText: 'Conflict',
       });
 
       mockApi.resolveAnomaly.mockReturnValue(throwError(() => errorResponse));
 
+      const authoritativeServerAnomalies: ShiftAnomaliesRead = {
+        reconciliation_run_id: 'run-1',
+        shift_id: shiftId,
+        summary: {
+          ...mockRun.summary,
+          total_open_anomalies: 0,
+        },
+        anomalies: [
+          {
+            ...mockAnomalies.anomalies[0],
+            status: 'RESOLVED',
+            resolution: {
+              id: 'res-authoritative-1',
+              reason: 'Resuelto por otro supervisor en su sesión',
+              resolved_by_user_id: 'user-other',
+              resolved_at: '2026-09-16T22:50:00Z',
+            },
+          },
+        ],
+      };
+
+      mockApi.getShiftAnomalies.mockReturnValue(of(authoritativeServerAnomalies));
+      mockApi.getLatestReconciliation.mockReturnValue(
+        of({
+          ...mockRun,
+          summary: {
+            ...mockRun.summary,
+            total_open_anomalies: 0,
+          },
+        })
+      );
+
       const ok = await store.resolveAnomaly(shiftId, anomalyId, validReason);
 
       expect(ok).toBe(false);
-      const updated = store.anomalies().find((a) => a.id === anomalyId);
-      expect(updated?.status).toBe('RESOLVED');
       expect(store.resolutionError()).toBe('Esta situación ya fue resuelta anteriormente.');
+      // Authoritative reload was invoked
+      expect(mockApi.getShiftAnomalies).toHaveBeenCalledWith(shiftId);
+      expect(mockApi.getLatestReconciliation).toHaveBeenCalledWith(shiftId);
+      // Store state reflects authoritative server payload, not fake local mutation
+      const refreshedAnomaly = store.anomalies().find((a) => a.id === anomalyId);
+      expect(refreshedAnomaly?.status).toBe('RESOLVED');
+      expect(refreshedAnomaly?.resolution?.reason).toBe('Resuelto por otro supervisor en su sesión');
+      expect(store.getActiveResolutionIdempotencyKeyForTest()).toBeNull();
     });
 
-    it('handles 403 permission_denied with informative message', async () => {
+    it('handles 403 permission_denied with informative message and clears active command', async () => {
       const errorResponse = new HttpErrorResponse({
-        error: { detail: 'permission_denied' },
+        error: { application_code: 'permission_denied', detail: 'Permission denied' },
         status: 403,
         statusText: 'Forbidden',
       });
@@ -506,11 +605,12 @@ describe('ReconciliationStore', () => {
 
       expect(ok).toBe(false);
       expect(store.resolutionError()).toBe('No tienes permisos suficientes para resolver situaciones.');
+      expect(store.getActiveResolutionIdempotencyKeyForTest()).toBeNull();
     });
 
-    it('handles 404 anomaly_not_found with informative message', async () => {
+    it('handles 404 anomaly_not_found with informative message and clears active command', async () => {
       const errorResponse = new HttpErrorResponse({
-        error: { detail: 'anomaly_not_found' },
+        error: { application_code: 'anomaly_not_found', detail: 'Not found' },
         status: 404,
         statusText: 'Not Found',
       });
@@ -521,6 +621,7 @@ describe('ReconciliationStore', () => {
 
       expect(ok).toBe(false);
       expect(store.resolutionError()).toBe('No se encontró la situación a resolver.');
+      expect(store.getActiveResolutionIdempotencyKeyForTest()).toBeNull();
     });
   });
 });

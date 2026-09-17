@@ -98,7 +98,6 @@ export interface AnomalyParsedDetails {
   readonly isResolved: boolean;
   readonly resolutionReason: string | null;
   readonly resolvedAt: string | null;
-  readonly resolvedByMembershipId: string | null;
 }
 
 /**
@@ -218,7 +217,6 @@ export function parseAnomalyForDisplay(
   const isResolved = anomaly.status === 'RESOLVED' || Boolean(anomaly.resolution);
   const resolutionReason = anomaly.resolution?.reason ?? null;
   const resolvedAt = anomaly.resolution?.resolved_at ?? null;
-  const resolvedByMembershipId = anomaly.resolution?.resolved_by_membership_id ?? null;
 
   return {
     title,
@@ -238,6 +236,5 @@ export function parseAnomalyForDisplay(
     isResolved,
     resolutionReason,
     resolvedAt,
-    resolvedByMembershipId,
   };
 }

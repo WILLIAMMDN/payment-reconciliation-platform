@@ -3,17 +3,25 @@ import { firstValueFrom } from 'rxjs';
 
 import { ReconciliationApiService } from './reconciliation-api.service';
 import {
+  AnomalyResolutionRead,
   ReconciliationAnomalyRead,
   ReconciliationRunRead,
 } from './reconciliation-http.models';
 import { ConnectivityService } from '../../../core/connectivity/connectivity.service';
 import { generateIdempotencyKey } from '../../../core/idempotency/idempotency';
-import { getApiErrorMessage } from '../../../core/errors/api-error-mapper';
+import { ProblemDetail, getApiErrorMessage } from '../../../core/errors/api-error-mapper';
 
 export type ReconciliationLoadState = 'idle' | 'loading' | 'success' | 'not-found' | 'error';
 
 interface ActiveShiftCommand {
   readonly shiftId: string;
+  readonly idempotencyKey: string;
+}
+
+interface ActiveResolutionCommand {
+  readonly shiftId: string;
+  readonly anomalyId: string;
+  readonly normalizedReason: string;
   readonly idempotencyKey: string;
 }
 
@@ -45,6 +53,9 @@ export class ReconciliationStore {
   // Automatic idempotency tracking bound to shift
   private activeCommand: ActiveShiftCommand | null = null;
 
+  // Stable idempotency tracking for anomaly resolution commands
+  private activeResolutionCommand: ActiveResolutionCommand | null = null;
+
   // Request epoch / generation counter to prevent race conditions & tenant leakage
   private requestEpoch = 0;
 
@@ -70,6 +81,10 @@ export class ReconciliationStore {
     return this.activeCommand?.idempotencyKey ?? null;
   }
 
+  getActiveResolutionIdempotencyKeyForTest(): string | null {
+    return this.activeResolutionCommand?.idempotencyKey ?? null;
+  }
+
   /**
    * Resets all in-memory reconciliation state and keys.
    * INVARIANT: Clears cross-tenant data when switching businesses.
@@ -78,6 +93,7 @@ export class ReconciliationStore {
   reset(): void {
     this.requestEpoch++;
     this.activeCommand = null;
+    this.activeResolutionCommand = null;
     this.currentShiftId.set(null);
     this.runState.set('idle');
     this.anomaliesState.set('idle');
@@ -287,6 +303,15 @@ export class ReconciliationStore {
   /**
    * Resolve an anomaly with reason, idempotency and offline check.
    * Updates state atomically and decrements open count on success.
+   *
+   * Idempotency invariant:
+   * - Retrying an ambiguous error (network timeout, 5xx) with the SAME reason reuses the same Idempotency-Key.
+   * - A different reason or different target constitutes a new logical intent and receives a fresh key.
+   * - Terminal responses (success, 409 conflict, 403, 404, 422) clear the active command.
+   *
+   * 409 conflict invariant:
+   * - Reloads authoritative server data (loadAnomalies, loadLatestReconciliation).
+   * - Never fabricates a local RESOLVED state without persisted timestamp/reason.
    */
   async resolveAnomaly(
     shiftId: string,
@@ -304,10 +329,27 @@ export class ReconciliationStore {
       return false;
     }
 
+    // Stable idempotency key reuse for ambiguous retry of the same resolution intent
+    let idempotencyKey: string;
+    if (
+      this.activeResolutionCommand &&
+      this.activeResolutionCommand.shiftId === shiftId &&
+      this.activeResolutionCommand.anomalyId === anomalyId &&
+      this.activeResolutionCommand.normalizedReason === trimmed
+    ) {
+      idempotencyKey = this.activeResolutionCommand.idempotencyKey;
+    } else {
+      idempotencyKey = generateIdempotencyKey();
+      this.activeResolutionCommand = {
+        shiftId,
+        anomalyId,
+        normalizedReason: trimmed,
+        idempotencyKey,
+      };
+    }
+
     this.isResolvingAnomaly.set(true);
     this.resolutionError.set(null);
-
-    const idempotencyKey = generateIdempotencyKey();
     const epoch = this.requestEpoch;
 
     try {
@@ -319,14 +361,24 @@ export class ReconciliationStore {
         return true;
       }
 
-      // Update the anomaly in place with new status and resolution
+      // Success: Intent definitively completed
+      this.activeResolutionCommand = null;
+
+      // Update the anomaly in place with new status and exact resolution read model from backend response
+      const resolutionRead: AnomalyResolutionRead = {
+        id: res.id,
+        reason: res.reason,
+        resolved_by_user_id: res.resolved_by_user_id,
+        resolved_at: res.resolved_at,
+      };
+
       this.anomalies.update((current) =>
         current.map((a) =>
           a.id === anomalyId
             ? {
                 ...a,
                 status: 'RESOLVED',
-                resolution: res.resolution,
+                resolution: resolutionRead,
               }
             : a
         )
@@ -351,36 +403,50 @@ export class ReconciliationStore {
         return false;
       }
 
-      const httpErr = err as { status?: number; error?: { detail?: string } };
-      if (httpErr?.status === 409) {
-        const detail = httpErr.error?.detail ?? '';
-        if (detail === 'anomaly_already_resolved') {
-          // If already resolved on backend, reflect it in UI
-          this.anomalies.update((current) =>
-            current.map((a) =>
-              a.id === anomalyId
-                ? {
-                    ...a,
-                    status: 'RESOLVED',
-                  }
-                : a
-            )
-          );
-          this.resolutionError.set('Esta situación ya fue resuelta anteriormente.');
-          return false;
+      const httpErr = err as {
+        status?: number;
+        error?: ProblemDetail | { detail?: string; application_code?: string; code?: string };
+      };
+      const appCode =
+        httpErr?.error && typeof httpErr.error === 'object'
+          ? (httpErr.error as ProblemDetail).application_code ||
+            (httpErr.error as { code?: string }).code
+          : undefined;
+
+      if (httpErr?.status === 409 || appCode === 'anomaly_already_resolved') {
+        // Definitively rejected/conflict: already resolved on backend
+        this.activeResolutionCommand = null;
+        this.resolutionError.set('Esta situación ya fue resuelta anteriormente.');
+        // Reload authoritative state from server; do NOT fabricate fake local state!
+        try {
+          await this.loadAnomalies(shiftId);
+          await this.loadLatestReconciliation(shiftId);
+        } catch {
+          // Failure to reload is handled by individual loaders
         }
+        return false;
       }
 
       if (httpErr?.status === 403) {
+        this.activeResolutionCommand = null;
         this.resolutionError.set('No tienes permisos suficientes para resolver situaciones.');
         return false;
       }
 
       if (httpErr?.status === 404) {
+        this.activeResolutionCommand = null;
         this.resolutionError.set('No se encontró la situación a resolver.');
         return false;
       }
 
+      if (httpErr?.status === 422 || appCode === 'invalid_resolution_reason') {
+        this.activeResolutionCommand = null;
+        this.resolutionError.set('El motivo de resolución debe tener entre 3 y 500 caracteres.');
+        return false;
+      }
+
+      // Ambiguous error (e.g. network disconnect, 5xx server error):
+      // Keep this.activeResolutionCommand so retry reuses the same Idempotency-Key
       const msg = getApiErrorMessage(err, 'Error al resolver la situación.');
       this.resolutionError.set(msg);
       return false;

@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 import { ReconciliationApiService } from './reconciliation-api.service';
 import {
+  AnomalyResolutionResponse,
   ReconciliationRunRead,
   ShiftAnomaliesRead,
 } from './reconciliation-http.models';
@@ -187,18 +188,16 @@ describe('ReconciliationApiService', () => {
     const key = 'idem-resolve-123';
     const payload = { reason: 'Resolución justificada por supervisor' };
 
-    const mockResponse = {
-      resolution: {
-        id: 'res-111',
-        anomaly_id: anomalyId,
-        resolved_by_membership_id: 'mem-222',
-        resolved_at: '2026-09-16T22:30:00Z',
-        reason: 'Resolución justificada por supervisor',
-      },
-      anomaly: {
-        ...mockAnomaliesResponse.anomalies[0],
-        status: 'RESOLVED' as const,
-      },
+    const mockResponse: AnomalyResolutionResponse = {
+      id: 'res-111',
+      business_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+      shift_id: shiftId,
+      reconciliation_run_id: '9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d',
+      anomaly_id: anomalyId,
+      resolved_by_user_id: 'c2eebc99-9c0b-4ef8-bb6d-6bb9bd380a33',
+      reason: 'Resolución justificada por supervisor',
+      resolved_at: '2026-09-16T22:30:00Z',
+      created_at: '2026-09-16T22:30:00Z',
     };
 
     let result: unknown;

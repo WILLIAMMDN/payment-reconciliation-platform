@@ -239,8 +239,7 @@ describe('reconciliation.model', () => {
         created_at: '2026-09-10T20:00:01Z',
         resolution: {
           id: 'res-1',
-          anomaly_id: 'anom-res-1',
-          resolved_by_membership_id: 'mem-123',
+          resolved_by_user_id: 'user-123',
           resolved_at: '2026-09-16T22:00:00Z',
           reason: 'Diferencia de S/ 20 compensada por propina autorizada',
         },
@@ -250,7 +249,6 @@ describe('reconciliation.model', () => {
       expect(parsed.isResolved).toBe(true);
       expect(parsed.resolutionReason).toBe('Diferencia de S/ 20 compensada por propina autorizada');
       expect(parsed.resolvedAt).toBe('2026-09-16T22:00:00Z');
-      expect(parsed.resolvedByMembershipId).toBe('mem-123');
     });
 
     it('identifies open anomaly without resolution as not resolved', () => {
@@ -272,7 +270,6 @@ describe('reconciliation.model', () => {
       expect(parsed.isResolved).toBe(false);
       expect(parsed.resolutionReason).toBeNull();
       expect(parsed.resolvedAt).toBeNull();
-      expect(parsed.resolvedByMembershipId).toBeNull();
     });
   });
 });
