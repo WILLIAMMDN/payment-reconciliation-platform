@@ -3,6 +3,8 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 
 import { CaptureSyncCoordinatorService } from './capture-sync-coordinator.service';
+import { CaptureOrchestratorService } from './capture-orchestrator.service';
+import { FastReceiptOcrService } from './fast-receipt-ocr.service';
 import { CaptureQueueRepository } from './capture-queue.repository';
 import { InMemoryCaptureQueueRepository } from './in-memory-capture-queue.repository';
 import { CaptureRemoteAdapter } from './capture-remote-adapter';
@@ -22,6 +24,12 @@ describe('CaptureSyncCoordinatorService', () => {
     requestUploadIntent: vi.fn(),
     uploadToPresignedUrl: vi.fn(),
     finalizeEvidence: vi.fn(),
+  };
+
+  const mockFastOcr = {
+    processReceipt: vi.fn(),
+    getSession: vi.fn(),
+    clearSession: vi.fn(),
   };
 
   const createMockRecord = (
@@ -95,11 +103,27 @@ describe('CaptureSyncCoordinatorService', () => {
 
     activeBizSignal.set('biz-alpha');
 
+    mockFastOcr.processReceipt.mockResolvedValue({
+      paymentId: 'ocr-proc-1',
+      status: 'found',
+      result: {
+        amount: { value: '85.00', confidence: 95 },
+        payment_method: { value: 'YAPE', confidence: 97 },
+        operation_code: { value: '12345678', confidence: 94 },
+        counterparty: { value: 'DONA MARIA', confidence: 90 },
+        currency: { value: 'PEN', confidence: 99 },
+        overallConfidence: 94,
+        hasGaps: false,
+      },
+    });
+
     TestBed.configureTestingModule({
       providers: [
         CaptureSyncCoordinatorService,
+        CaptureOrchestratorService,
         { provide: CaptureQueueRepository, useClass: InMemoryCaptureQueueRepository },
         { provide: CaptureRemoteAdapter, useValue: mockRemoteAdapter },
+        { provide: FastReceiptOcrService, useValue: mockFastOcr },
         {
           provide: BusinessContextService,
           useValue: {
@@ -193,6 +217,124 @@ describe('CaptureSyncCoordinatorService', () => {
     );
     const synced = await queueRepo.getById('cap-offline');
     expect(synced?.stage).toBe('SYNCED');
+  });
+
+  it('regression: direct syncRecord() while offline makes 0 remote calls, leaves retryCount at 0, leaves lastError null, and reconnect triggerSync() completes it', async () => {
+    connectivity.setMockOnline(false);
+
+    const record = createMockRecord('cap-direct-offline', 'biz-alpha', 'PENDING_PAYMENT_CREATION', {
+      operatorConfirmed: true,
+      amount: '55.00',
+      method: 'PLIN',
+      retryCount: 0,
+      lastError: null,
+    });
+    await queueRepo.save(record);
+
+    // Direct invocation while offline must return false immediately
+    const success = await coordinator.syncRecord('cap-direct-offline');
+    expect(success).toBe(false);
+
+    // Invariant: 0 remote calls across all adapter operations
+    expect(mockRemoteAdapter.recordStandaloneCapture).not.toHaveBeenCalled();
+    expect(mockRemoteAdapter.requestUploadIntent).not.toHaveBeenCalled();
+    expect(mockRemoteAdapter.uploadToPresignedUrl).not.toHaveBeenCalled();
+    expect(mockRemoteAdapter.finalizeEvidence).not.toHaveBeenCalled();
+
+    // Invariant: durable queue record remains intact with 0 retries and no error
+    const stored = await queueRepo.getById('cap-direct-offline');
+    expect(stored?.stage).toBe('PENDING_PAYMENT_CREATION');
+    expect(stored?.operatorConfirmed).toBe(true);
+    expect(stored?.retryCount).toBe(0);
+    expect(stored?.lastError).toBeNull();
+    expect(stored?.lastAttemptAt).toBeUndefined();
+
+    // Manual retry while still offline also returns false without attempting remote mutations
+    const retrySuccess = await coordinator.syncRecord('cap-direct-offline', true);
+    expect(retrySuccess).toBe(false);
+    expect(mockRemoteAdapter.recordStandaloneCapture).not.toHaveBeenCalled();
+
+    const storedAfterRetry = await queueRepo.getById('cap-direct-offline');
+    expect(storedAfterRetry?.retryCount).toBe(0);
+    expect(storedAfterRetry?.lastError).toBeNull();
+
+    // Reconnection: connectivity recovers and triggerSync completes sync
+    connectivity.setMockOnline(true);
+    await coordinator.triggerSync();
+
+    expect(mockRemoteAdapter.recordStandaloneCapture).toHaveBeenCalledWith(
+      expect.objectContaining({ client_capture_id: 'cap-direct-offline', amount: '55.00', method: 'PLIN' }),
+      expect.any(String)
+    );
+    const synced = await queueRepo.getById('cap-direct-offline');
+    expect(synced?.stage).toBe('SYNCED');
+    expect(synced?.paymentId).toBe('pay-remote-123');
+    expect(synced?.evidenceId).toBe('evi-remote-999');
+  });
+
+  it('regression: real confirmation path (orchestrator.confirmCapture) while offline makes 0 remote calls, preserves PENDING_PAYMENT_CREATION, and completes upon reconnection', async () => {
+    const orchestrator = TestBed.inject(CaptureOrchestratorService);
+
+    // 1. Capture while offline
+    connectivity.setMockOnline(false);
+
+    const fakeFile = new File(['offline-evidence-bytes'], 'offline_receipt.jpg', { type: 'image/jpeg' });
+    const session = await orchestrator.processCapture(fakeFile, 'CAMERA');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(session.operatorConfirmed).toBe(false);
+    expect(session.stage).toBe('LOCAL_CAPTURED');
+    expect(orchestrator.currentSession()?.stage).toBe('WAITING_CONFIRMATION');
+    expect(orchestrator.pendingReviewCount()).toBe(1);
+    expect(orchestrator.pendingSyncCount()).toBe(0);
+
+    // 2. Real confirmation path invoked by operator while offline
+    await orchestrator.confirmCapture(session.clientCaptureId, {
+      amount: '85.00',
+      method: 'YAPE',
+      operationCode: '12345678',
+    });
+
+    // Invariant: 0 remote calls attempted during offline confirmation
+    expect(mockRemoteAdapter.recordStandaloneCapture).not.toHaveBeenCalled();
+    expect(mockRemoteAdapter.requestUploadIntent).not.toHaveBeenCalled();
+    expect(mockRemoteAdapter.uploadToPresignedUrl).not.toHaveBeenCalled();
+    expect(mockRemoteAdapter.finalizeEvidence).not.toHaveBeenCalled();
+
+    // Durable queue state in IndexedDB / repo
+    const confirmedRecord = await queueRepo.getById(session.clientCaptureId);
+    expect(confirmedRecord?.stage).toBe('PENDING_PAYMENT_CREATION');
+    expect(confirmedRecord?.operatorConfirmed).toBe(true);
+    expect(confirmedRecord?.retryCount).toBe(0);
+    expect(confirmedRecord?.lastError).toBeNull();
+    expect(confirmedRecord?.amount).toBe('85.00');
+    expect(confirmedRecord?.method).toBe('YAPE');
+    expect(confirmedRecord?.ocrStatus).toBe('found'); // Preserves OCR status truth
+
+    // Orchestrator active session state
+    const currentSession = orchestrator.currentSession();
+    expect(currentSession?.stage).toBe('PENDING_PAYMENT_CREATION');
+    expect(currentSession?.operatorConfirmed).toBe(true);
+    expect(currentSession?.error).toBeNull(); // No misleading error banner
+    expect(orchestrator.pendingSyncCount()).toBe(1);
+    expect(orchestrator.pendingReviewCount()).toBe(0);
+
+    // 3. Connectivity restored: triggerSync completes full sync
+    connectivity.setMockOnline(true);
+    await coordinator.triggerSync();
+
+    expect(mockRemoteAdapter.recordStandaloneCapture).toHaveBeenCalledWith(
+      expect.objectContaining({ client_capture_id: session.clientCaptureId, amount: '85.00', method: 'YAPE' }),
+      expect.any(String)
+    );
+    const syncedRecord = await queueRepo.getById(session.clientCaptureId);
+    expect(syncedRecord?.stage).toBe('SYNCED');
+    expect(syncedRecord?.paymentId).toBe('pay-remote-123');
+    expect(syncedRecord?.evidenceId).toBe('evi-remote-999');
+
+    // Orchestrator updates to synced
+    expect(orchestrator.currentSession()?.stage).toBe('SYNCED');
+    expect(orchestrator.pendingSyncCount()).toBe(0);
   });
 
   it('11 & 12. Retries do NOT create duplicate payments and use stable Idempotency-Key', async () => {

@@ -211,6 +211,39 @@ describe('PaymentCapturePageComponent (/payments/capture)', () => {
     expect(stored?.stage).toBe('PENDING_PAYMENT_CREATION');
   });
 
+  it('regression: offline confirmation durably preserves PENDING_PAYMENT_CREATION with offline banner and no error banner', async () => {
+    await createTestingModule();
+    connectivity.setMockOnline(false);
+
+    const fakeFile = new File(['mock-offline-yape'], 'offline_yape.jpg', { type: 'image/jpeg' });
+    await component.onImageAcquired({ file: fakeFile, source: 'CAMERA' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    fixture.detectChanges();
+
+    const sessionId = component.activeSession()!.clientCaptureId;
+
+    await component.onConfirmCapture({
+      amount: '35.00',
+      method: 'YAPE',
+      operationCode: '88776655',
+    });
+    fixture.detectChanges();
+
+    // Durable queue state in repo
+    const stored = await queueRepo.getById(sessionId);
+    expect(stored?.operatorConfirmed).toBe(true);
+    expect(stored?.stage).toBe('PENDING_PAYMENT_CREATION');
+    expect(stored?.retryCount).toBe(0);
+    expect(stored?.lastError).toBeNull();
+
+    // UI state: renders offline pending-sync banner, no error note
+    const rootEl = fixture.nativeElement as HTMLElement;
+    expect(rootEl.querySelector('[data-testid="status-offline"]')).not.toBeNull();
+    expect(rootEl.textContent).toContain('Datos confirmados · Pendiente de sincronización');
+    expect(rootEl.querySelector('[data-testid="sync-error-note"]')).toBeNull();
+    expect(rootEl.querySelector('[data-testid="status-error"]')).toBeNull();
+  });
+
   it('17. Background sync event updates visible UI to final SYNCED state', async () => {
     await createTestingModule();
 

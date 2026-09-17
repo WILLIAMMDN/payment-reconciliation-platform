@@ -136,6 +136,13 @@ export class CaptureSyncCoordinatorService {
       return false;
     }
 
+    // OFFLINE GUARD: Never attempt remote financial mutations or uploads while offline.
+    // The record remains durably stored in the queue without mutating retry counts or lastError.
+    // When connectivity is restored, triggerSync() will automatically process eligible pending records.
+    if (!this.connectivity.isOnline()) {
+      return false;
+    }
+
     this.inFlightRecordIds.add(recordId);
     this.syncEvents$.next({
       recordId: record.id,
