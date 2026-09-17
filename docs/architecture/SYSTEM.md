@@ -47,6 +47,11 @@ Actor (o worker) → POST /shifts/{id}/reconciliation → idempotency claim → 
 
 Consultas de anomalías (`GET /shifts/{id}/anomalies` y `GET /shifts/{id}/reconciliation/latest`) leen exclusivamente el último snapshot persistido; nunca recalculan al vuelo ni alteran hechos financieros fuente. Reintentos concurrentes con la misma idempotency key devuelven el replay exacto; requests concurrentes con claves distintas generan ejecuciones secuencializadas independientes sin bloqueos huérfanos ni deadlocks.
 
+La resolución manual agrega una fila append-only en `reconciliation_anomaly_resolutions`; no
+actualiza la anomalía ni el run. Una restricción única permite una resolución final por anomalía y
+el bloqueo de la fila de anomalía serializa carreras. El read model deriva `OPEN` o `RESOLVED` al
+unir esa fila y sólo las observaciones abiertas alimentan `total_open_anomalies` y sus conteos.
+
 ## Integraciones
 PaymentProviderAdapter abstrae Yape/Plin/bancos/importadores/futuras APIs.
 

@@ -26,6 +26,7 @@ class ReconciliationAnomalyStatus(StrEnum):
     """Resolution state available in this backend foundation."""
 
     OPEN = "OPEN"
+    RESOLVED = "RESOLVED"
 
 
 class EvidenceMethodSource(StrEnum):

@@ -14,9 +14,12 @@ from recon_api.modules.businesses.presentation.dependencies import require_permi
 from recon_api.modules.financial_controls.presentation.dependencies import require_idempotency_key
 from recon_api.modules.reconciliation.application.use_cases import (
     ReconciliationQueries,
+    ResolveReconciliationAnomaly,
     RunShiftReconciliation,
 )
 from recon_api.modules.reconciliation.presentation.schemas import (
+    AnomalyResolutionCreate,
+    AnomalyResolutionResponse,
     ReconciliationRunRead,
     ShiftAnomaliesRead,
 )
@@ -88,4 +91,33 @@ async def get_current_shift_anomalies(
     return await ReconciliationQueries(session).current_anomalies(
         business_id=context.current_business.id,
         shift_id=shift_id,
+    )
+
+
+@router.post(
+    "/{shift_id}/anomalies/{anomaly_id}/resolve",
+    response_model=AnomalyResolutionResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Resolve Reconciliation Anomaly",
+)
+async def resolve_reconciliation_anomaly(
+    shift_id: UUID,
+    anomaly_id: UUID,
+    payload: AnomalyResolutionCreate,
+    context: Annotated[
+        BusinessContext,
+        Depends(require_permission(Permission.RESOLVE_RECONCILIATION_ANOMALY)),
+    ],
+    idempotency_key: Annotated[str, Depends(require_idempotency_key)],
+    session: Annotated[AsyncSession, Depends(get_database_session)],
+) -> dict[str, object]:
+    """Atomically record human resolution of a detected shift anomaly."""
+    return await ResolveReconciliationAnomaly(session).execute(
+        business_id=context.current_business.id,
+        actor_user_id=context.current_user.id,
+        shift_id=shift_id,
+        anomaly_id=anomaly_id,
+        reason=payload.reason,
+        idempotency_key=idempotency_key,
+        request_id=get_request_id(),
     )

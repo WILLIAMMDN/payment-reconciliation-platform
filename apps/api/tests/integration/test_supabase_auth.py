@@ -50,6 +50,9 @@ async def test_valid_supabase_identity_anchors_user_before_business_bootstrap(
 ) -> None:
     private_key = generate_private_key(SECP256R1())
     user_id = uuid4()
+    suffix = uuid4().hex[:8]
+    raw_email = f" Authenticated.User.{suffix}@Example.COM "
+    expected_email = f"authenticated.user.{suffix}@example.com"
     now = datetime.now(UTC)
     token = jwt.encode(
         {
@@ -58,7 +61,7 @@ async def test_valid_supabase_identity_anchors_user_before_business_bootstrap(
             "iat": now,
             "iss": _ISSUER,
             "sub": str(user_id),
-            "email": " Authenticated.User@Example.COM ",
+            "email": raw_email,
         },
         private_key,
         algorithm="ES256",
@@ -120,4 +123,4 @@ async def test_valid_supabase_identity_anchors_user_before_business_bootstrap(
     assert membership is not None
     assert membership.role is BusinessRole.OWNER
     assert user is not None
-    assert user.email == "authenticated.user@example.com"
+    assert user.email == expected_email

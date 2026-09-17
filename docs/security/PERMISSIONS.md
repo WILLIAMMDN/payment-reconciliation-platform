@@ -71,6 +71,7 @@ Allowed values:
 | `declare_observed_cash` | `ALLOW` | `ALLOW` | `CONDITIONAL` | **Condition**: In *"Tengo equipo"*, workers declare physical cash count only for the shift they operated upon closing. Owners and Admins can declare observed cash for any shift. |
 | `close_shift` | `ALLOW` | `ALLOW` | `CONDITIONAL` | **Condition**: Workers may close only the shift they opened/operated, provided counted cash is declared atomically as required by `FIN-SPEC-001`. Owners and admins may close any shift. |
 | `view_financial_audit` | `ALLOW` | `ALLOW` | `DENY` | Audit logs contain sensitive before/after transaction snapshots, actor history, and discrepancy details. Principle of least privilege restricts access to management. |
+| `resolve_reconciliation_anomaly` | `ALLOW` | `ALLOW` | `DENY` | Documenting human resolution and explanation of shift reconciliation anomalies is restricted to OWNER and ADMIN for supervisory oversight and separation of duties. Workers cannot resolve audit discrepancies on their own shifts. Excluded from DIGITAL_ONLY workflow. |
 
 ---
 
@@ -152,7 +153,9 @@ Authorization is centralized and decoupled from router handlers:
 3. **Reusable FastAPI Dependency** (`recon_api.modules.businesses.presentation.dependencies.RequirePermission`):
    Callable dependency class taking a `Permission` and resolving `get_business_context`. Routers declare:
    ```python
-   context: Annotated[BusinessContext, Depends(require_permission(Permission.CREATE_BRANCH))]
+   context: Annotated[
+       BusinessContext, Depends(require_permission(Permission.CREATE_BRANCH))
+   ]
    ```
 4. **No Router Logic Leaks**: Routers never inspect `context.membership.role` directly using `if/else` statements.
 5. **Role-aware UX Context**: `GET /api/v1/businesses/current` returns `role`, `workflow_mode`

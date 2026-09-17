@@ -52,11 +52,11 @@ Este documento describe únicamente capacidades implementadas en el código inte
 
 ## Migraciones
 
-La cadena nueva es lineal:
+La cadena vigente es lineal:
 
-`0014_guard_search_path -> 0015_business_branding -> 0016_plan_subscriptions`
+`0014_guard_search_path -> 0015_business_branding -> 0016_plan_subscriptions -> 0017_capture_v2_payment_workflow -> 0018_reconciliation_anomaly_resolutions -> 0019_review_extraction_binding`
 
-`alembic heads` devuelve únicamente `0016_plan_subscriptions`.
+`alembic heads` devuelve únicamente `0019_review_extraction_binding`.
 
 ## Decisiones comerciales aún pendientes
 

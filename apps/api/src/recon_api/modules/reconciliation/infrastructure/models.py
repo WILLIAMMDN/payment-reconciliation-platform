@@ -28,6 +28,7 @@ from recon_api.modules.payments.infrastructure.models import PaymentRecord  # no
 from recon_api.modules.reconciliation.domain.entities import (
     AnomalyDetailValue,
     ReconciliationAnomaly,
+    ReconciliationAnomalyResolution,
     ReconciliationRun,
 )
 from recon_api.modules.reconciliation.domain.enums import (
@@ -164,6 +165,11 @@ class ReconciliationAnomalyRecord(Base):
             "reconciliation_run_id",
             "type",
         ),
+        UniqueConstraint(
+            "id",
+            "business_id",
+            name="uq_reconciliation_anomalies_id_business_id",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(PostgreSQLUUID(as_uuid=True), primary_key=True, default=uuid4)
@@ -187,14 +193,20 @@ class ReconciliationAnomalyRecord(Base):
     details_json: Mapped[dict[str, AnomalyDetailValue]] = mapped_column(JSONB, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
-    def to_entity(self) -> ReconciliationAnomaly:
+    def to_entity(
+        self, resolution: ReconciliationAnomalyResolution | None = None
+    ) -> ReconciliationAnomaly:
         return ReconciliationAnomaly(
             id=self.id,
             business_id=self.business_id,
             reconciliation_run_id=self.reconciliation_run_id,
             shift_id=self.shift_id,
             type=ReconciliationAnomalyType(self.type),
-            status=ReconciliationAnomalyStatus(self.status),
+            status=(
+                ReconciliationAnomalyStatus.RESOLVED
+                if resolution is not None
+                else ReconciliationAnomalyStatus(self.status)
+            ),
             sale_id=self.sale_id,
             payment_id=self.payment_id,
             related_payment_id=self.related_payment_id,
@@ -202,5 +214,79 @@ class ReconciliationAnomalyRecord(Base):
             observed_amount=self.observed_amount,
             currency=self.currency,
             details=dict(self.details_json),
+            created_at=self.created_at,
+            resolution=resolution,
+        )
+
+
+class ReconciliationAnomalyResolutionRecord(Base):
+    """One append-only human resolution of a reconciliation anomaly."""
+
+    __tablename__ = "reconciliation_anomaly_resolutions"
+    __table_args__ = (
+        UniqueConstraint(
+            "anomaly_id",
+            name="uq_reconciliation_anomaly_resolutions_anomaly_id",
+        ),
+        CheckConstraint(
+            "char_length(btrim(reason)) >= 3 AND char_length(reason) <= 500",
+            name="ck_reconciliation_anomaly_resolutions_reason_not_blank",
+        ),
+        ForeignKeyConstraint(
+            ["shift_id", "business_id"],
+            ["shifts.id", "shifts.business_id"],
+            name="fk_reconciliation_anomaly_resolutions_shift_business",
+        ),
+        ForeignKeyConstraint(
+            ["reconciliation_run_id", "business_id"],
+            ["reconciliation_runs.id", "reconciliation_runs.business_id"],
+            name="fk_reconciliation_anomaly_resolutions_run_business",
+        ),
+        ForeignKeyConstraint(
+            ["anomaly_id", "business_id"],
+            ["reconciliation_anomalies.id", "reconciliation_anomalies.business_id"],
+            name="fk_reconciliation_anomaly_resolutions_anomaly_business",
+        ),
+        ForeignKeyConstraint(
+            ["business_id", "resolved_by_user_id"],
+            ["memberships.business_id", "memberships.user_id"],
+            name="fk_reconciliation_anomaly_resolutions_resolver_membership",
+        ),
+        Index(
+            "ix_reconciliation_anomaly_resolutions_business_shift",
+            "business_id",
+            "shift_id",
+        ),
+        Index(
+            "ix_reconciliation_anomaly_resolutions_business_run",
+            "business_id",
+            "reconciliation_run_id",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(PostgreSQLUUID(as_uuid=True), primary_key=True, default=uuid4)
+    business_id: Mapped[UUID] = mapped_column(
+        PostgreSQLUUID(as_uuid=True), ForeignKey("businesses.id"), nullable=False
+    )
+    shift_id: Mapped[UUID] = mapped_column(PostgreSQLUUID(as_uuid=True), nullable=False)
+    reconciliation_run_id: Mapped[UUID] = mapped_column(
+        PostgreSQLUUID(as_uuid=True), nullable=False
+    )
+    anomaly_id: Mapped[UUID] = mapped_column(PostgreSQLUUID(as_uuid=True), nullable=False)
+    resolved_by_user_id: Mapped[UUID] = mapped_column(PostgreSQLUUID(as_uuid=True), nullable=False)
+    reason: Mapped[str] = mapped_column(String(500), nullable=False)
+    resolved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    def to_entity(self) -> ReconciliationAnomalyResolution:
+        return ReconciliationAnomalyResolution(
+            id=self.id,
+            business_id=self.business_id,
+            shift_id=self.shift_id,
+            reconciliation_run_id=self.reconciliation_run_id,
+            anomaly_id=self.anomaly_id,
+            resolved_by_user_id=self.resolved_by_user_id,
+            reason=self.reason,
+            resolved_at=self.resolved_at,
             created_at=self.created_at,
         )

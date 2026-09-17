@@ -1829,6 +1829,62 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /api/v1/shifts/{shift_id}/anomalies/{anomaly_id}/resolve:
+    post:
+      tags:
+      - reconciliation
+      summary: Resolve Reconciliation Anomaly
+      description: Atomically record human resolution of a detected shift anomaly.
+      operationId: resolve_reconciliation_anomaly_api_v1_shifts__shift_id__anomalies__anomaly_id__resolve_post
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: shift_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Shift Id
+      - name: anomaly_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Anomaly Id
+      - name: X-Business-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Business-Id
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          title: Idempotency-Key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnomalyResolutionCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnomalyResolutionResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /api/v1/subscription/current:
     get:
       tags:
@@ -1901,6 +1957,94 @@ components:
       - items:
           type: string
         type: array
+    AnomalyResolutionCreate:
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 3
+          title: Reason
+          description: Human investigation reason documenting the resolution.
+      type: object
+      required:
+      - reason
+      title: AnomalyResolutionCreate
+      description: Payload to resolve one explainable Shift anomaly.
+    AnomalyResolutionRead:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        reason:
+          type: string
+          title: Reason
+        resolved_by_user_id:
+          type: string
+          format: uuid
+          title: Resolved By User Id
+        resolved_at:
+          type: string
+          format: date-time
+          title: Resolved At
+      type: object
+      required:
+      - id
+      - reason
+      - resolved_by_user_id
+      - resolved_at
+      title: AnomalyResolutionRead
+      description: Read representation of a resolution inside an anomaly.
+    AnomalyResolutionResponse:
+      properties:
+        id:
+          type: string
+          format: uuid
+          title: Id
+        business_id:
+          type: string
+          format: uuid
+          title: Business Id
+        shift_id:
+          type: string
+          format: uuid
+          title: Shift Id
+        reconciliation_run_id:
+          type: string
+          format: uuid
+          title: Reconciliation Run Id
+        anomaly_id:
+          type: string
+          format: uuid
+          title: Anomaly Id
+        resolved_by_user_id:
+          type: string
+          format: uuid
+          title: Resolved By User Id
+        reason:
+          type: string
+          title: Reason
+        resolved_at:
+          type: string
+          format: date-time
+          title: Resolved At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - business_id
+      - shift_id
+      - reconciliation_run_id
+      - anomaly_id
+      - resolved_by_user_id
+      - reason
+      - resolved_at
+      - created_at
+      title: AnomalyResolutionResponse
+      description: Command response returned when resolving an anomaly.
     BranchCreate:
       properties:
         name:
@@ -3747,6 +3891,10 @@ components:
           type: string
           format: date-time
           title: Created At
+        resolution:
+          anyOf:
+          - $ref: '#/components/schemas/AnomalyResolutionRead'
+          - type: 'null'
       type: object
       required:
       - id
@@ -3766,6 +3914,7 @@ components:
       type: string
       enum:
       - OPEN
+      - RESOLVED
       title: ReconciliationAnomalyStatus
       description: Resolution state available in this backend foundation.
     ReconciliationAnomalyType:

@@ -9,6 +9,10 @@ delivery attempt in PostgreSQL. Redis is transport, not durable financial truth.
 The dispatcher does not branch on `event_type`. Existing and future valid outbox events use the
 same path without transport changes.
 
+Manual anomaly resolution emits `reconciliation.anomaly_resolved` in the same PostgreSQL
+transaction as its resolution, audit record, and completed idempotency result. The generic
+dispatcher requires no event-specific change.
+
 ## Claiming and transaction boundary
 
 Each batch runs in one PostgreSQL transaction. It selects rows where `published_at IS NULL`, orders

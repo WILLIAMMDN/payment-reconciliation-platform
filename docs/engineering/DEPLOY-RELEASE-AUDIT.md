@@ -21,7 +21,7 @@
 
 | Service Component | Hosting Platform | Project / Service ID | Source Branch | Automation Level |
 | :--- | :--- | :--- | :--- | :--- |
-| **Web Frontend (PWA)** | Firebase Hosting | Site `qadra` in project `payment-reconciliation-beta-pe` | `main` | Manual CLI deploy |
+| **Web Frontend (PWA)** | Firebase Hosting | Site `qadra` in project `payment-reconciliation-beta-pe` | `main` | Automated via GitHub Actions (`firebase-hosting-merge.yml`) on push to `main` |
 | **Backend / API** | Render Web Service | `payment-reconciliation-beta-api` | `main` | Git webhook / Dashboard |
 | **Queue / Cache** | Render Key-Value | `payment-reconciliation-beta-redis` | N/A | Standing instance |
 | **Auth & Storage & DB** | Supabase Cloud | Project `okkbcwlxpqlkbqrzzeak` (`https://okkbcwlxpqlkbqrzzeak.supabase.co`) | `main` | CLI / Dashboard SQL Editor |
@@ -41,17 +41,16 @@
     - `supabaseUrl`: `https://okkbcwlxpqlkbqrzzeak.supabase.co`
     - `supabasePublishableKey`: Public browser key (safe to distribute).
 - **Existing Workflows**:
-  - [.github/workflows/web-ci.yml](file:///home/wiliam/.gemini/antigravity/worktrees/payment-reconciliation-platform-ag/supabase_avatar_storage_infra/.github/workflows/web-ci.yml) validates visual compliance, linting, typechecks, unit tests, and production build, but **does not perform continuous deployment**.
+  - [.github/workflows/web-ci.yml](file:///home/wiliam/.gemini/antigravity/worktrees/payment-reconciliation-platform-ag/supabase_avatar_storage_infra/.github/workflows/web-ci.yml) validates visual compliance, linting, typechecks, unit tests, and production build on pull requests and pushes.
+  - [.github/workflows/firebase-hosting-merge.yml](file:///home/wiliam/.gemini/antigravity/worktrees/payment-reconciliation-platform-ag/supabase_avatar_storage_infra/.github/workflows/firebase-hosting-merge.yml) executes continuous deployment to the Firebase Hosting live channel (`qadra`) on every push to `main` using repository secret `FIREBASE_SERVICE_ACCOUNT_PAYMENT_RECONCILIATION_BETA_PE`.
 - **Real Build & Deploy Commands**:
   ```bash
   # 1. Build production bundle
   pnpm run build:web
 
-  # 2. Deploy to Firebase Hosting (requires authenticated local CLI session)
+  # 2. Deploy to Firebase Hosting (manual fallback CLI session)
   firebase deploy --only hosting:qadra
   ```
-- **Missing CI Integrations**:
-  - No `FIREBASE_TOKEN` or `FIREBASE_SERVICE_ACCOUNT` secret configured in GitHub Actions to automate deployments upon merge to `main`.
 - **Health & Readiness Verification**:
   - URL: `https://qadra.web.app` or `https://payment-reconciliation-beta-pe.web.app`.
   - Check service worker registration: `GET /ngsw.json`.
@@ -65,7 +64,11 @@
 - **Runtime Configuration**:
   - Docker runtime based on Python 3.13.
   - Startup runs Alembic migrations (`alembic --config apps/api/alembic.ini upgrade head`) followed by Uvicorn process factory `recon_api.bootstrap.app_factory:create_app`.
-  - Outbox dispatcher runs beside the API in beta mode; local Tesseract OCR has been retired from Render per ADR-012.
+  - **Alembic HEAD**: `0019_review_extraction_binding`. Migration
+    `0018_reconciliation_anomaly_resolutions` adds the append-only anomaly-resolution table;
+    `0019` repairs a legacy evidence-review/extraction composite-FK drift without weakening the
+    already-correct fresh schema.
+  - Outbox dispatcher runs beside the API in beta mode; local Tesseract OCR has been retired from Render per ADR-012/ADR-013. Edge OCR runs via Supabase Functions (`receipt-ocr`).
 - **Probes**:
   - **Liveness Probe**: `GET /health`
     - Returns `200 OK` with payload `{"status": "alive"}` without querying the database.
@@ -94,7 +97,7 @@
   - Strict path traversal mitigation: `name NOT LIKE '%..%'` and `array_length(storage.foldername(name), 1) = 1`.
   - Public access is disabled (`storage.buckets.public = false`).
 - **Applying Migrations**:
-  - Migration script: [20260916150000_user_profile_avatars.sql](file:///home/wiliam/.gemini/antigravity/worktrees/payment-reconciliation-platform-ag/supabase_avatar_storage_infra/infra/supabase/migrations/20260916150000_user_profile_avatars.sql).
+  - Migration script: `infra/supabase/migrations/20260916150000_user_profile_avatars.sql`.
   - **Method 1 (Supabase CLI)**:
     ```bash
     # Link project if not already linked:
@@ -106,7 +109,7 @@
   - **Method 2 (Supabase SQL Editor / Direct DB connection)**:
     - Execute the contents of `20260916150000_user_profile_avatars.sql` directly into the SQL Editor of project `okkbcwlxpqlkbqrzzeak`.
 - **Edge Functions**:
-  - Configured in [infra/supabase/config.toml](file:///home/wiliam/.gemini/antigravity/worktrees/payment-reconciliation-platform-ag/supabase_avatar_storage_infra/infra/supabase/config.toml).
+  - Configured in `infra/supabase/config.toml`.
   - Deploy command:
     ```bash
     npx supabase functions deploy receipt-ocr --project-ref okkbcwlxpqlkbqrzzeak --workdir infra
