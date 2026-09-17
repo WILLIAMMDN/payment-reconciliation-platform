@@ -1,15 +1,16 @@
-# Verified beta deployment state
+# Beta deployment state — historical snapshot
 
-Historical snapshot. ADR-012 supersedes the OCR runtime described below; that change
-does not itself deploy or mutate the environment recorded here.
+The observations below describe an earlier verified deployment and are not current-state claims:
 
-- Render API URL: `https://payment-reconciliation-beta-api.onrender.com`
-- Render deploy is live.
-- Alembic database revision: `0012_reconciliation_anomalies`.
-- Supabase bucket `payment-evidence`: private, 10 MiB limit, JPEG/PNG/WebP only.
-- Render outbox dispatcher: running.
-- Render OCR consumer: running.
-- Tesseract spa+eng: installed in beta image.
+- Render API URL: `https://payment-reconciliation-beta-api.onrender.com`.
+- The database was observed at `0012_reconciliation_anomalies`.
+- `payment-evidence` was private with the documented image allowlist and 10 MiB limit.
+- Render ran the outbox dispatcher and the now-retired Tesseract OCR consumer.
 - Firebase project: `payment-reconciliation-beta-pe`.
 
-Remaining release step: build Angular with the real public Supabase browser configuration and deploy Firebase Hosting from the already authenticated local Firebase CLI session.
+Current repository state supersedes that runtime shape: Alembic has one head at
+`0019_review_extraction_binding`; the container runs migrations before API/dispatcher startup;
+OCR uses the Supabase `receipt-ocr` Edge Function and OCR.space; and
+`.github/workflows/firebase-hosting-merge.yml` automates Firebase Hosting deployment after a push
+to `main`. None of those repository facts proves that the corresponding live rollout or GitHub
+secret has been verified.

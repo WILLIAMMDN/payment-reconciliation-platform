@@ -14,11 +14,12 @@ COPY apps/worker/src apps/worker/src
 RUN uv sync --locked --package recon-worker --no-dev
 FROM python:3.12.12-slim-bookworm AS runtime
 ENV PATH=/app/.venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=10000
-RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-spa && rm -rf /var/lib/apt/lists/*
+RUN addgroup --system --gid 10001 recon && adduser --system --uid 10001 --ingroup recon --home /nonexistent --no-create-home recon
 WORKDIR /app
-COPY --from=builder /app/.venv /app/.venv
-COPY --from=builder /app/apps/api /app/apps/api
-COPY --from=builder /app/apps/worker /app/apps/worker
-COPY infra/docker/beta-entrypoint.sh /app/beta-entrypoint.sh
+COPY --from=builder --chown=recon:recon /app/.venv /app/.venv
+COPY --from=builder --chown=recon:recon /app/apps/api /app/apps/api
+COPY --from=builder --chown=recon:recon /app/apps/worker /app/apps/worker
+COPY --chown=recon:recon infra/docker/beta-entrypoint.sh /app/beta-entrypoint.sh
 RUN chmod +x /app/beta-entrypoint.sh
+USER recon
 ENTRYPOINT ["/app/beta-entrypoint.sh"]

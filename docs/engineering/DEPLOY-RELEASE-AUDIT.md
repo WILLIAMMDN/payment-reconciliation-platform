@@ -64,7 +64,10 @@
 - **Runtime Configuration**:
   - Docker runtime based on Python 3.13.
   - Startup runs Alembic migrations (`alembic --config apps/api/alembic.ini upgrade head`) followed by Uvicorn process factory `recon_api.bootstrap.app_factory:create_app`.
-  - **Alembic HEAD**: `0018_reconciliation_anomaly_resolutions` (adds `reconciliation_anomaly_resolutions` audit table, append-only triggers, and human explanation endpoint `POST /api/v1/shifts/{shift_id}/anomalies/{anomaly_id}/resolve`).
+  - **Alembic HEAD**: `0019_review_extraction_binding`. Migration
+    `0018_reconciliation_anomaly_resolutions` adds the append-only anomaly-resolution table;
+    `0019` repairs a legacy evidence-review/extraction composite-FK drift without weakening the
+    already-correct fresh schema.
   - Outbox dispatcher runs beside the API in beta mode; local Tesseract OCR has been retired from Render per ADR-012/ADR-013. Edge OCR runs via Supabase Functions (`receipt-ocr`).
 - **Probes**:
   - **Liveness Probe**: `GET /health`
@@ -94,7 +97,7 @@
   - Strict path traversal mitigation: `name NOT LIKE '%..%'` and `array_length(storage.foldername(name), 1) = 1`.
   - Public access is disabled (`storage.buckets.public = false`).
 - **Applying Migrations**:
-  - Migration script: [20260916150000_user_profile_avatars.sql](file:///home/wiliam/.gemini/antigravity/worktrees/payment-reconciliation-platform-ag/supabase_avatar_storage_infra/infra/supabase/migrations/20260916150000_user_profile_avatars.sql).
+  - Migration script: `infra/supabase/migrations/20260916150000_user_profile_avatars.sql`.
   - **Method 1 (Supabase CLI)**:
     ```bash
     # Link project if not already linked:
@@ -106,7 +109,7 @@
   - **Method 2 (Supabase SQL Editor / Direct DB connection)**:
     - Execute the contents of `20260916150000_user_profile_avatars.sql` directly into the SQL Editor of project `okkbcwlxpqlkbqrzzeak`.
 - **Edge Functions**:
-  - Configured in [infra/supabase/config.toml](file:///home/wiliam/.gemini/antigravity/worktrees/payment-reconciliation-platform-ag/supabase_avatar_storage_infra/infra/supabase/config.toml).
+  - Configured in `infra/supabase/config.toml`.
   - Deploy command:
     ```bash
     npx supabase functions deploy receipt-ocr --project-ref okkbcwlxpqlkbqrzzeak --workdir infra

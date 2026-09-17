@@ -153,7 +153,9 @@ Authorization is centralized and decoupled from router handlers:
 3. **Reusable FastAPI Dependency** (`recon_api.modules.businesses.presentation.dependencies.RequirePermission`):
    Callable dependency class taking a `Permission` and resolving `get_business_context`. Routers declare:
    ```python
-   context: Annotated[BusinessContext, Depends(require_permission(Permission.CREATE_BRANCH))]
+   context: Annotated[
+       BusinessContext, Depends(require_permission(Permission.CREATE_BRANCH))
+   ]
    ```
 4. **No Router Logic Leaks**: Routers never inspect `context.membership.role` directly using `if/else` statements.
 5. **Role-aware UX Context**: `GET /api/v1/businesses/current` returns `role`, `workflow_mode`
