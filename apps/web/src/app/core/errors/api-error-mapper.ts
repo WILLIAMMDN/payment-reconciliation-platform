@@ -8,6 +8,7 @@ export interface ProblemDetail {
   readonly instance?: string;
   readonly request_id?: string;
   readonly application_code?: string;
+  readonly code?: string;
 }
 
 export const ERROR_MESSAGES_ES: Readonly<Record<string, string>> = {
@@ -37,6 +38,9 @@ export const ERROR_MESSAGES_ES: Readonly<Record<string, string>> = {
   logo_object_not_found: 'No se encontró el logo subido. Vuelve a intentarlo.',
   logo_verification_failed: 'No se pudo verificar el archivo subido.',
   logo_mime_spoofed: 'El archivo subido no corresponde a una imagen válida del tipo declarado.',
+  anomaly_already_resolved: 'Esta situación ya fue resuelta anteriormente.',
+  anomaly_not_found: 'La situación a resolver no fue encontrada.',
+  invalid_resolution_reason: 'El motivo de resolución debe tener entre 3 y 500 caracteres.',
   internal_error: 'Ocurrió un error interno en el servidor. Intente nuevamente más tarde.',
 };
 
@@ -55,7 +59,8 @@ export function getApiErrorMessage(
 
     const body = err.error as ProblemDetail | null;
     if (body && typeof body === 'object') {
-      if (body.application_code === 'invalid_money' && body.detail) {
+      const appCode = body.application_code || body.code;
+      if (appCode === 'invalid_money' && body.detail) {
         const detailLower = body.detail.toLowerCase();
         if (detailLower.includes('below 0.00') || detailLower.includes('por debajo')) {
           return 'El movimiento dejaría la caja esperada por debajo de S/ 0.00.';
@@ -65,8 +70,8 @@ export function getApiErrorMessage(
         }
       }
 
-      if (body.application_code && ERROR_MESSAGES_ES[body.application_code]) {
-        return ERROR_MESSAGES_ES[body.application_code];
+      if (appCode && ERROR_MESSAGES_ES[appCode]) {
+        return ERROR_MESSAGES_ES[appCode];
       }
 
       // Check if detail is safe to show (not a raw python/sql traceback)

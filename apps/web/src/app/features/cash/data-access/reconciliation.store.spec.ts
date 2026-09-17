@@ -7,7 +7,12 @@ import { signal } from '@angular/core';
 import { ReconciliationStore } from './reconciliation.store';
 import { ReconciliationApiService } from './reconciliation-api.service';
 import { ConnectivityService } from '../../../core/connectivity/connectivity.service';
-import { ReconciliationRunRead, ShiftAnomaliesRead } from './reconciliation-http.models';
+import {
+  AnomalyResolutionResponse,
+  ReconciliationAnomalyRead,
+  ReconciliationRunRead,
+  ShiftAnomaliesRead,
+} from './reconciliation-http.models';
 
 describe('ReconciliationStore', () => {
   let store: ReconciliationStore;
@@ -15,6 +20,7 @@ describe('ReconciliationStore', () => {
     runReconciliation: ReturnType<typeof vi.fn>;
     getLatestReconciliation: ReturnType<typeof vi.fn>;
     getShiftAnomalies: ReturnType<typeof vi.fn>;
+    resolveAnomaly: ReturnType<typeof vi.fn>;
   };
   let isOnlineSignal: ReturnType<typeof signal<boolean>>;
 
@@ -71,6 +77,7 @@ describe('ReconciliationStore', () => {
       runReconciliation: vi.fn(),
       getLatestReconciliation: vi.fn(),
       getShiftAnomalies: vi.fn(),
+      resolveAnomaly: vi.fn(),
     };
 
     TestBed.configureTestingModule({
@@ -400,5 +407,324 @@ describe('ReconciliationStore', () => {
     expect(store.runState()).toBe('idle');
     expect(store.latestRun()).toBeNull();
     expect(store.anomalies()).toEqual([]);
+  });
+
+  describe('resolveAnomaly', () => {
+    const anomalyId = 'anom-1';
+    const validReason = 'Comprobante bancario verificado manualmente';
+
+    beforeEach(() => {
+      store.currentShiftId.set(shiftId);
+      store.latestRun.set(mockRun);
+      store.anomalies.set(mockAnomalies.anomalies);
+    });
+
+    it('rejects reasons shorter than 3 characters without calling API', async () => {
+      const ok = await store.resolveAnomaly(shiftId, anomalyId, 'ab');
+
+      expect(ok).toBe(false);
+      expect(mockApi.resolveAnomaly).not.toHaveBeenCalled();
+      expect(store.resolutionError()).toBe('El motivo debe tener entre 3 y 500 caracteres.');
+    });
+
+    it('rejects reasons longer than 500 characters without calling API', async () => {
+      const longReason = 'a'.repeat(501);
+      const ok = await store.resolveAnomaly(shiftId, anomalyId, longReason);
+
+      expect(ok).toBe(false);
+      expect(mockApi.resolveAnomaly).not.toHaveBeenCalled();
+      expect(store.resolutionError()).toBe('El motivo debe tener entre 3 y 500 caracteres.');
+    });
+
+    it('rejects when offline without calling API', async () => {
+      isOnlineSignal.set(false);
+
+      const ok = await store.resolveAnomaly(shiftId, anomalyId, validReason);
+
+      expect(ok).toBe(false);
+      expect(mockApi.resolveAnomaly).not.toHaveBeenCalled();
+      expect(store.resolutionError()).toContain('Sin conexión');
+    });
+
+    it('resolves anomaly successfully with backend AnomalyResolutionResponse, hydrates resolution, and decrements open count and counts_by_type', async () => {
+      const mockResolutionResponse: AnomalyResolutionResponse = {
+        id: 'res-99',
+        business_id: 'biz-1',
+        shift_id: shiftId,
+        reconciliation_run_id: 'run-1',
+        anomaly_id: anomalyId,
+        resolved_by_user_id: 'user-1',
+        reason: validReason,
+        resolved_at: '2026-09-16T23:00:00Z',
+        created_at: '2026-09-16T23:00:00Z',
+      };
+
+      mockApi.resolveAnomaly.mockReturnValue(of(mockResolutionResponse));
+
+      const ok = await store.resolveAnomaly(shiftId, anomalyId, validReason);
+
+      expect(ok).toBe(true);
+      expect(mockApi.resolveAnomaly).toHaveBeenCalledWith(
+        shiftId,
+        anomalyId,
+        { reason: validReason },
+        expect.any(String)
+      );
+
+      const updated = store.anomalies().find((a) => a.id === anomalyId);
+      expect(updated?.status).toBe('RESOLVED');
+      expect(updated?.resolution).toEqual({
+        id: 'res-99',
+        reason: validReason,
+        resolved_by_user_id: 'user-1',
+        resolved_at: '2026-09-16T23:00:00Z',
+      });
+
+      // Immediate summary consistency: both total and counts_by_type are decremented
+      expect(store.latestRun()?.summary.total_open_anomalies).toBe(0);
+      expect(store.latestRun()?.summary.counts_by_type.SALE_WITHOUT_PAYMENT).toBe(0);
+      expect(store.resolutionError()).toBeNull();
+      expect(store.getActiveResolutionIdempotencyKeyForTest()).toBeNull();
+    });
+
+    it('maintains immediate summary consistency between total_open_anomalies and counts_by_type across multiple types', async () => {
+      // Setup run with 3 open anomalies (2 SALE_WITHOUT_PAYMENT, 1 PAYMENT_AMOUNT_MISMATCH)
+      const multiTypeRun: ReconciliationRunRead = {
+        ...mockRun,
+        summary: {
+          total_open_anomalies: 3,
+          counts_by_type: {
+            SALE_WITHOUT_PAYMENT: 2,
+            PAYMENT_AMOUNT_MISMATCH: 1,
+            PAYMENT_WITHOUT_SALE: 0,
+            POSSIBLE_DUPLICATE_PAYMENT: 0,
+            CONFIRMED_DUPLICATE_PAYMENT: 0,
+            DECLARED_METHOD_MISMATCH: 0,
+          },
+          cash_close_difference: '0.0000',
+        },
+      };
+
+      const targetAnomalyId = 'anom-mismatch-99';
+      const multiAnomalies: ReconciliationAnomalyRead[] = [
+        ...mockAnomalies.anomalies,
+        {
+          id: targetAnomalyId,
+          type: 'PAYMENT_AMOUNT_MISMATCH',
+          status: 'OPEN',
+          sale_id: null,
+          payment_id: 'p-1',
+          related_payment_id: null,
+          expected_amount: '50.0000',
+          observed_amount: '40.0000',
+          currency: 'PEN',
+          details: {},
+          created_at: '2026-09-10T20:00:01Z',
+        },
+      ];
+
+      store.latestRun.set(multiTypeRun);
+      store.anomalies.set(multiAnomalies);
+
+      const mockResolutionResponse: AnomalyResolutionResponse = {
+        id: 'res-mismatch-1',
+        business_id: 'biz-1',
+        shift_id: shiftId,
+        reconciliation_run_id: 'run-1',
+        anomaly_id: targetAnomalyId,
+        resolved_by_user_id: 'user-1',
+        reason: validReason,
+        resolved_at: '2026-09-16T23:00:00Z',
+        created_at: '2026-09-16T23:00:00Z',
+      };
+
+      mockApi.resolveAnomaly.mockReturnValue(of(mockResolutionResponse));
+
+      const ok = await store.resolveAnomaly(shiftId, targetAnomalyId, validReason);
+
+      expect(ok).toBe(true);
+
+      // Verify immediate consistency: total is 2, PAYMENT_AMOUNT_MISMATCH decremented to 0, SALE_WITHOUT_PAYMENT remains 2
+      const summary = store.latestRun()?.summary;
+      expect(summary?.total_open_anomalies).toBe(2);
+      expect(summary?.counts_by_type.PAYMENT_AMOUNT_MISMATCH).toBe(0);
+      expect(summary?.counts_by_type.SALE_WITHOUT_PAYMENT).toBe(2);
+
+      // Sum of counts_by_type strictly matches total_open_anomalies
+      const sumOfCounts = Object.values(summary?.counts_by_type ?? {}).reduce((a, b) => a + b, 0);
+      expect(sumOfCounts).toBe(summary?.total_open_anomalies);
+    });
+
+    it('reuses the exact same idempotency key across ambiguous retries with same reason', async () => {
+      const ambiguousError = new HttpErrorResponse({
+        error: { detail: 'Internal Server Error' },
+        status: 500,
+        statusText: 'Server Error',
+      });
+
+      mockApi.resolveAnomaly.mockReturnValue(throwError(() => ambiguousError));
+
+      // First attempt fails with 500
+      const firstOk = await store.resolveAnomaly(shiftId, anomalyId, validReason);
+      expect(firstOk).toBe(false);
+      const firstKey = store.getActiveResolutionIdempotencyKeyForTest();
+      expect(firstKey).toBeTruthy();
+      expect(mockApi.resolveAnomaly).toHaveBeenCalledTimes(1);
+
+      // Retry attempt with the SAME reason
+      const secondOk = await store.resolveAnomaly(shiftId, anomalyId, validReason);
+      expect(secondOk).toBe(false);
+      const secondKey = store.getActiveResolutionIdempotencyKeyForTest();
+      expect(secondKey).toBe(firstKey);
+      expect(mockApi.resolveAnomaly).toHaveBeenCalledTimes(2);
+      expect(mockApi.resolveAnomaly.mock.calls[1][3]).toBe(firstKey);
+    });
+
+    it('generates a new idempotency key when resolution reason changes', async () => {
+      const ambiguousError = new HttpErrorResponse({
+        error: { detail: 'Internal Server Error' },
+        status: 500,
+        statusText: 'Server Error',
+      });
+
+      mockApi.resolveAnomaly.mockReturnValue(throwError(() => ambiguousError));
+
+      await store.resolveAnomaly(shiftId, anomalyId, validReason);
+      const firstKey = store.getActiveResolutionIdempotencyKeyForTest();
+
+      // Change reason -> new logical intent -> new key
+      const newReason = 'Otro motivo diferente para resolver';
+      await store.resolveAnomaly(shiftId, anomalyId, newReason);
+      const secondKey = store.getActiveResolutionIdempotencyKeyForTest();
+
+      expect(secondKey).not.toBe(firstKey);
+    });
+
+    it('handles 409 anomaly_already_resolved by reloading authoritative state without fabricating fake status', async () => {
+      const errorResponse = new HttpErrorResponse({
+        error: {
+          type: 'https://api.qadra.pe/errors/anomaly_already_resolved',
+          title: 'Conflict',
+          status: 409,
+          detail: 'Reconciliation anomaly has already been resolved.',
+          instance: `/api/v1/shifts/${shiftId}/anomalies/${anomalyId}/resolve`,
+          request_id: 'req-conflict-1',
+          application_code: 'anomaly_already_resolved',
+        },
+        status: 409,
+        statusText: 'Conflict',
+      });
+
+      mockApi.resolveAnomaly.mockReturnValue(throwError(() => errorResponse));
+
+      const authoritativeServerAnomalies: ShiftAnomaliesRead = {
+        reconciliation_run_id: 'run-1',
+        shift_id: shiftId,
+        summary: {
+          ...mockRun.summary,
+          total_open_anomalies: 0,
+        },
+        anomalies: [
+          {
+            ...mockAnomalies.anomalies[0],
+            status: 'RESOLVED',
+            resolution: {
+              id: 'res-authoritative-1',
+              reason: 'Resuelto por otro supervisor en su sesión',
+              resolved_by_user_id: 'user-other',
+              resolved_at: '2026-09-16T22:50:00Z',
+            },
+          },
+        ],
+      };
+
+      mockApi.getShiftAnomalies.mockReturnValue(of(authoritativeServerAnomalies));
+      mockApi.getLatestReconciliation.mockReturnValue(
+        of({
+          ...mockRun,
+          summary: {
+            ...mockRun.summary,
+            total_open_anomalies: 0,
+          },
+        })
+      );
+
+      const ok = await store.resolveAnomaly(shiftId, anomalyId, validReason);
+
+      expect(ok).toBe(false);
+      expect(store.resolutionError()).toBe('Esta situación ya fue resuelta anteriormente.');
+      // Authoritative reload was invoked
+      expect(mockApi.getShiftAnomalies).toHaveBeenCalledWith(shiftId);
+      expect(mockApi.getLatestReconciliation).toHaveBeenCalledWith(shiftId);
+      // Store state reflects authoritative server payload, not fake local mutation
+      const refreshedAnomaly = store.anomalies().find((a) => a.id === anomalyId);
+      expect(refreshedAnomaly?.status).toBe('RESOLVED');
+      expect(refreshedAnomaly?.resolution?.reason).toBe('Resuelto por otro supervisor en su sesión');
+      expect(store.getActiveResolutionIdempotencyKeyForTest()).toBeNull();
+    });
+
+    it('handles 409 idempotency_conflict without mislabeling as already resolved or triggering authoritative reload', async () => {
+      const errorResponse = new HttpErrorResponse({
+        error: {
+          type: 'https://api.qadra.pe/errors/idempotency_conflict',
+          title: 'Conflict',
+          status: 409,
+          detail: 'Idempotency key has already been used for another request.',
+          instance: `/api/v1/shifts/${shiftId}/anomalies/${anomalyId}/resolve`,
+          request_id: 'req-conflict-idem',
+          application_code: 'idempotency_conflict',
+        },
+        status: 409,
+        statusText: 'Conflict',
+      });
+
+      mockApi.resolveAnomaly.mockReturnValue(throwError(() => errorResponse));
+
+      const ok = await store.resolveAnomaly(shiftId, anomalyId, validReason);
+
+      expect(ok).toBe(false);
+      // Must NOT be mislabeled as "Esta situación ya fue resuelta anteriormente."
+      expect(store.resolutionError()).not.toBe('Esta situación ya fue resuelta anteriormente.');
+      expect(store.resolutionError()).toBe(
+        'La clave de reintento (Idempotency-Key) ya fue utilizada para otra operación.'
+      );
+      // Must NOT reload authoritative state as if already resolved
+      expect(mockApi.getShiftAnomalies).not.toHaveBeenCalled();
+      expect(mockApi.getLatestReconciliation).not.toHaveBeenCalled();
+      // Active command is cleared so a fresh key can be issued on retry
+      expect(store.getActiveResolutionIdempotencyKeyForTest()).toBeNull();
+    });
+
+    it('handles 403 permission_denied with informative message and clears active command', async () => {
+      const errorResponse = new HttpErrorResponse({
+        error: { application_code: 'permission_denied', detail: 'Permission denied' },
+        status: 403,
+        statusText: 'Forbidden',
+      });
+
+      mockApi.resolveAnomaly.mockReturnValue(throwError(() => errorResponse));
+
+      const ok = await store.resolveAnomaly(shiftId, anomalyId, validReason);
+
+      expect(ok).toBe(false);
+      expect(store.resolutionError()).toBe('No tienes permisos suficientes para resolver situaciones.');
+      expect(store.getActiveResolutionIdempotencyKeyForTest()).toBeNull();
+    });
+
+    it('handles 404 anomaly_not_found with informative message and clears active command', async () => {
+      const errorResponse = new HttpErrorResponse({
+        error: { application_code: 'anomaly_not_found', detail: 'Not found' },
+        status: 404,
+        statusText: 'Not Found',
+      });
+
+      mockApi.resolveAnomaly.mockReturnValue(throwError(() => errorResponse));
+
+      const ok = await store.resolveAnomaly(shiftId, anomalyId, validReason);
+
+      expect(ok).toBe(false);
+      expect(store.resolutionError()).toBe('No se encontró la situación a resolver.');
+      expect(store.getActiveResolutionIdempotencyKeyForTest()).toBeNull();
+    });
   });
 });

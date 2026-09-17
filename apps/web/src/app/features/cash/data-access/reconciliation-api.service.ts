@@ -4,6 +4,8 @@ import { Observable } from 'rxjs';
 
 import { APP_CONFIG } from '../../../core/config/app-config.token';
 import {
+  AnomalyResolutionCreate,
+  AnomalyResolutionResponse,
   ReconciliationRunRead,
   ShiftAnomaliesRead,
 } from './reconciliation-http.models';
@@ -46,5 +48,22 @@ export class ReconciliationApiService {
   getShiftAnomalies(shiftId: string): Observable<ShiftAnomaliesRead> {
     const url = `${this.config.apiBaseUrl}/shifts/${shiftId}/anomalies`;
     return this.http.get<ShiftAnomaliesRead>(url);
+  }
+
+  /**
+   * Resolve a reconciliation anomaly with audit trail and human reason.
+   * Requires Idempotency-Key per financial controls contract.
+   */
+  resolveAnomaly(
+    shiftId: string,
+    anomalyId: string,
+    payload: AnomalyResolutionCreate,
+    idempotencyKey: string
+  ): Observable<AnomalyResolutionResponse> {
+    const url = `${this.config.apiBaseUrl}/shifts/${shiftId}/anomalies/${anomalyId}/resolve`;
+    const headers = new HttpHeaders({
+      'Idempotency-Key': idempotencyKey,
+    });
+    return this.http.post<AnomalyResolutionResponse>(url, payload, { headers });
   }
 }

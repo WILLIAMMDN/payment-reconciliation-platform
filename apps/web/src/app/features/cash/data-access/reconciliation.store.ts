@@ -3,17 +3,26 @@ import { firstValueFrom } from 'rxjs';
 
 import { ReconciliationApiService } from './reconciliation-api.service';
 import {
+  AnomalyResolutionRead,
   ReconciliationAnomalyRead,
   ReconciliationRunRead,
+  ReconciliationSummaryRead,
 } from './reconciliation-http.models';
 import { ConnectivityService } from '../../../core/connectivity/connectivity.service';
 import { generateIdempotencyKey } from '../../../core/idempotency/idempotency';
-import { getApiErrorMessage } from '../../../core/errors/api-error-mapper';
+import { ProblemDetail, getApiErrorMessage } from '../../../core/errors/api-error-mapper';
 
 export type ReconciliationLoadState = 'idle' | 'loading' | 'success' | 'not-found' | 'error';
 
 interface ActiveShiftCommand {
   readonly shiftId: string;
+  readonly idempotencyKey: string;
+}
+
+interface ActiveResolutionCommand {
+  readonly shiftId: string;
+  readonly anomalyId: string;
+  readonly normalizedReason: string;
   readonly idempotencyKey: string;
 }
 
@@ -36,12 +45,17 @@ export class ReconciliationStore {
   readonly loadError = signal<string | null>(null);
   readonly anomaliesError = signal<string | null>(null);
   readonly errorCode = signal<string | null>(null);
+  readonly isResolvingAnomaly = signal<boolean>(false);
+  readonly resolutionError = signal<string | null>(null);
 
   // Active shift context tracking
   readonly currentShiftId = signal<string | null>(null);
 
   // Automatic idempotency tracking bound to shift
   private activeCommand: ActiveShiftCommand | null = null;
+
+  // Stable idempotency tracking for anomaly resolution commands
+  private activeResolutionCommand: ActiveResolutionCommand | null = null;
 
   // Request epoch / generation counter to prevent race conditions & tenant leakage
   private requestEpoch = 0;
@@ -68,6 +82,10 @@ export class ReconciliationStore {
     return this.activeCommand?.idempotencyKey ?? null;
   }
 
+  getActiveResolutionIdempotencyKeyForTest(): string | null {
+    return this.activeResolutionCommand?.idempotencyKey ?? null;
+  }
+
   /**
    * Resets all in-memory reconciliation state and keys.
    * INVARIANT: Clears cross-tenant data when switching businesses.
@@ -76,6 +94,7 @@ export class ReconciliationStore {
   reset(): void {
     this.requestEpoch++;
     this.activeCommand = null;
+    this.activeResolutionCommand = null;
     this.currentShiftId.set(null);
     this.runState.set('idle');
     this.anomaliesState.set('idle');
@@ -86,6 +105,8 @@ export class ReconciliationStore {
     this.loadError.set(null);
     this.anomaliesError.set(null);
     this.errorCode.set(null);
+    this.isResolvingAnomaly.set(false);
+    this.resolutionError.set(null);
   }
 
   /**
@@ -278,5 +299,207 @@ export class ReconciliationStore {
     }
 
     return run;
+  }
+
+  /**
+   * Resolve an anomaly with reason, idempotency and offline check.
+   * Updates state atomically and decrements open count on success.
+   *
+   * Idempotency invariant:
+   * - Retrying an ambiguous error (network timeout, 5xx) with the SAME reason reuses the same Idempotency-Key.
+   * - A different reason or different target constitutes a new logical intent and receives a fresh key.
+   * - Terminal responses (success, 409 conflict, 403, 404, 422) clear the active command.
+   *
+   * 409 conflict invariant:
+   * - Reloads authoritative server data (loadAnomalies, loadLatestReconciliation).
+   * - Never fabricates a local RESOLVED state without persisted timestamp/reason.
+   */
+  async resolveAnomaly(
+    shiftId: string,
+    anomalyId: string,
+    reason: string
+  ): Promise<boolean> {
+    const trimmed = reason.trim();
+    if (trimmed.length < 3 || trimmed.length > 500) {
+      this.resolutionError.set('El motivo debe tener entre 3 y 500 caracteres.');
+      return false;
+    }
+
+    if (!this.connectivity.isOnline()) {
+      this.resolutionError.set('Sin conexión. Para resolver situaciones necesitas estar en línea.');
+      return false;
+    }
+
+    // Stable idempotency key reuse for ambiguous retry of the same resolution intent
+    let idempotencyKey: string;
+    if (
+      this.activeResolutionCommand &&
+      this.activeResolutionCommand.shiftId === shiftId &&
+      this.activeResolutionCommand.anomalyId === anomalyId &&
+      this.activeResolutionCommand.normalizedReason === trimmed
+    ) {
+      idempotencyKey = this.activeResolutionCommand.idempotencyKey;
+    } else {
+      idempotencyKey = generateIdempotencyKey();
+      this.activeResolutionCommand = {
+        shiftId,
+        anomalyId,
+        normalizedReason: trimmed,
+        idempotencyKey,
+      };
+    }
+
+    this.isResolvingAnomaly.set(true);
+    this.resolutionError.set(null);
+    const epoch = this.requestEpoch;
+
+    try {
+      const res = await firstValueFrom(
+        this.api.resolveAnomaly(shiftId, anomalyId, { reason: trimmed }, idempotencyKey)
+      );
+
+      if (this.requestEpoch !== epoch || this.currentShiftId() !== shiftId) {
+        return true;
+      }
+
+      // Success: Intent definitively completed
+      this.activeResolutionCommand = null;
+
+      // Identify target anomaly type before in-place mutation to update summary coherently
+      const targetAnomaly = this.anomalies().find((a) => a.id === anomalyId);
+      const anomalyType = targetAnomaly?.type;
+
+      // Update the anomaly in place with new status and exact resolution read model from backend response
+      const resolutionRead: AnomalyResolutionRead = {
+        id: res.id,
+        reason: res.reason,
+        resolved_by_user_id: res.resolved_by_user_id,
+        resolved_at: res.resolved_at,
+      };
+
+      this.anomalies.update((current) =>
+        current.map((a) =>
+          a.id === anomalyId
+            ? {
+                ...a,
+                status: 'RESOLVED',
+                resolution: resolutionRead,
+              }
+            : a
+        )
+      );
+
+      // Decrement both total_open_anomalies and counts_by_type safely for immediate summary consistency
+      const currentRun = this.latestRun();
+      if (currentRun) {
+        const currentCounts = { ...currentRun.summary.counts_by_type };
+        if (anomalyType && typeof currentCounts[anomalyType] === 'number') {
+          currentCounts[anomalyType] = Math.max(0, currentCounts[anomalyType] - 1);
+        }
+        const updatedSummary: ReconciliationSummaryRead = {
+          ...currentRun.summary,
+          total_open_anomalies: Math.max(0, currentRun.summary.total_open_anomalies - 1),
+          counts_by_type: currentCounts,
+        };
+        this.latestRun.set({
+          ...currentRun,
+          summary: updatedSummary,
+        });
+      }
+
+      // Best-effort background refresh of authoritative latest reconciliation summary
+      try {
+        const latestRun$ = this.api.getLatestReconciliation(shiftId);
+        if (latestRun$ && typeof latestRun$.subscribe === 'function') {
+          latestRun$.subscribe({
+            next: (authoritativeRun) => {
+              if (
+                this.requestEpoch === epoch &&
+                this.currentShiftId() === shiftId &&
+                authoritativeRun
+              ) {
+                this.latestRun.set(authoritativeRun);
+              }
+            },
+            error: () => {},
+          });
+        }
+      } catch {
+        // Safe fallback: in-memory decrement guarantees immediate consistency
+      }
+
+      return true;
+    } catch (err: unknown) {
+      if (this.requestEpoch !== epoch || this.currentShiftId() !== shiftId) {
+        return false;
+      }
+
+      const httpErr = err as {
+        status?: number;
+        error?: ProblemDetail | { detail?: string; application_code?: string; code?: string };
+      };
+      const appCode =
+        httpErr?.error && typeof httpErr.error === 'object'
+          ? (httpErr.error as ProblemDetail).application_code ||
+            (httpErr.error as { code?: string }).code
+          : undefined;
+
+      const isAlreadyResolved =
+        appCode === 'anomaly_already_resolved' ||
+        (httpErr?.status === 409 &&
+          !appCode &&
+          typeof httpErr?.error === 'object' &&
+          (httpErr.error as { detail?: string })?.detail === 'anomaly_already_resolved');
+
+      if (isAlreadyResolved) {
+        // Definitively rejected/conflict: already resolved on backend
+        this.activeResolutionCommand = null;
+        this.resolutionError.set('Esta situación ya fue resuelta anteriormente.');
+        // Reload authoritative state from server; do NOT fabricate fake local state!
+        try {
+          await this.loadAnomalies(shiftId);
+          await this.loadLatestReconciliation(shiftId);
+        } catch {
+          // Failure to reload is handled by individual loaders
+        }
+        return false;
+      }
+
+      if (httpErr?.status === 409) {
+        // Other 409 conflict (e.g. idempotency_conflict): do NOT mislabel as already resolved
+        this.activeResolutionCommand = null;
+        const msg = getApiErrorMessage(err, 'La operación entra en conflicto con el estado actual del negocio.');
+        this.resolutionError.set(msg);
+        return false;
+      }
+
+      if (httpErr?.status === 403) {
+        this.activeResolutionCommand = null;
+        this.resolutionError.set('No tienes permisos suficientes para resolver situaciones.');
+        return false;
+      }
+
+      if (httpErr?.status === 404) {
+        this.activeResolutionCommand = null;
+        this.resolutionError.set('No se encontró la situación a resolver.');
+        return false;
+      }
+
+      if (httpErr?.status === 422 || appCode === 'invalid_resolution_reason') {
+        this.activeResolutionCommand = null;
+        this.resolutionError.set('El motivo de resolución debe tener entre 3 y 500 caracteres.');
+        return false;
+      }
+
+      // Ambiguous error (e.g. network disconnect, 5xx server error):
+      // Keep this.activeResolutionCommand so retry reuses the same Idempotency-Key
+      const msg = getApiErrorMessage(err, 'Error al resolver la situación.');
+      this.resolutionError.set(msg);
+      return false;
+    } finally {
+      if (this.requestEpoch === epoch) {
+        this.isResolvingAnomaly.set(false);
+      }
+    }
   }
 }
