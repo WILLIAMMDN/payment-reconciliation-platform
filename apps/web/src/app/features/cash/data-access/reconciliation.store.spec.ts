@@ -15,6 +15,7 @@ describe('ReconciliationStore', () => {
     runReconciliation: ReturnType<typeof vi.fn>;
     getLatestReconciliation: ReturnType<typeof vi.fn>;
     getShiftAnomalies: ReturnType<typeof vi.fn>;
+    resolveAnomaly: ReturnType<typeof vi.fn>;
   };
   let isOnlineSignal: ReturnType<typeof signal<boolean>>;
 
@@ -71,6 +72,7 @@ describe('ReconciliationStore', () => {
       runReconciliation: vi.fn(),
       getLatestReconciliation: vi.fn(),
       getShiftAnomalies: vi.fn(),
+      resolveAnomaly: vi.fn(),
     };
 
     TestBed.configureTestingModule({
@@ -400,5 +402,125 @@ describe('ReconciliationStore', () => {
     expect(store.runState()).toBe('idle');
     expect(store.latestRun()).toBeNull();
     expect(store.anomalies()).toEqual([]);
+  });
+
+  describe('resolveAnomaly', () => {
+    const anomalyId = 'anom-1';
+    const validReason = 'Comprobante bancario verificado manualmente';
+
+    beforeEach(() => {
+      store.currentShiftId.set(shiftId);
+      store.latestRun.set(mockRun);
+      store.anomalies.set(mockAnomalies.anomalies);
+    });
+
+    it('rejects reasons shorter than 3 characters without calling API', async () => {
+      const ok = await store.resolveAnomaly(shiftId, anomalyId, 'ab');
+
+      expect(ok).toBe(false);
+      expect(mockApi.resolveAnomaly).not.toHaveBeenCalled();
+      expect(store.resolutionError()).toBe('El motivo debe tener entre 3 y 500 caracteres.');
+    });
+
+    it('rejects reasons longer than 500 characters without calling API', async () => {
+      const longReason = 'a'.repeat(501);
+      const ok = await store.resolveAnomaly(shiftId, anomalyId, longReason);
+
+      expect(ok).toBe(false);
+      expect(mockApi.resolveAnomaly).not.toHaveBeenCalled();
+      expect(store.resolutionError()).toBe('El motivo debe tener entre 3 y 500 caracteres.');
+    });
+
+    it('rejects when offline without calling API', async () => {
+      isOnlineSignal.set(false);
+
+      const ok = await store.resolveAnomaly(shiftId, anomalyId, validReason);
+
+      expect(ok).toBe(false);
+      expect(mockApi.resolveAnomaly).not.toHaveBeenCalled();
+      expect(store.resolutionError()).toContain('Sin conexión');
+    });
+
+    it('resolves anomaly successfully, marks status RESOLVED, sets resolution and decrements open count', async () => {
+      const mockResolutionResponse = {
+        resolution: {
+          id: 'res-99',
+          anomaly_id: anomalyId,
+          resolved_by_membership_id: 'mem-1',
+          resolved_at: '2026-09-16T23:00:00Z',
+          reason: validReason,
+        },
+        anomaly: {
+          ...mockAnomalies.anomalies[0],
+          status: 'RESOLVED' as const,
+        },
+      };
+
+      mockApi.resolveAnomaly.mockReturnValue(of(mockResolutionResponse));
+
+      const ok = await store.resolveAnomaly(shiftId, anomalyId, validReason);
+
+      expect(ok).toBe(true);
+      expect(mockApi.resolveAnomaly).toHaveBeenCalledWith(
+        shiftId,
+        anomalyId,
+        { reason: validReason },
+        expect.any(String)
+      );
+
+      const updated = store.anomalies().find((a) => a.id === anomalyId);
+      expect(updated?.status).toBe('RESOLVED');
+      expect(updated?.resolution).toEqual(mockResolutionResponse.resolution);
+
+      expect(store.latestRun()?.summary.total_open_anomalies).toBe(0);
+      expect(store.resolutionError()).toBeNull();
+    });
+
+    it('handles 409 anomaly_already_resolved by marking anomaly resolved and setting message', async () => {
+      const errorResponse = new HttpErrorResponse({
+        error: { detail: 'anomaly_already_resolved' },
+        status: 409,
+        statusText: 'Conflict',
+      });
+
+      mockApi.resolveAnomaly.mockReturnValue(throwError(() => errorResponse));
+
+      const ok = await store.resolveAnomaly(shiftId, anomalyId, validReason);
+
+      expect(ok).toBe(false);
+      const updated = store.anomalies().find((a) => a.id === anomalyId);
+      expect(updated?.status).toBe('RESOLVED');
+      expect(store.resolutionError()).toBe('Esta situación ya fue resuelta anteriormente.');
+    });
+
+    it('handles 403 permission_denied with informative message', async () => {
+      const errorResponse = new HttpErrorResponse({
+        error: { detail: 'permission_denied' },
+        status: 403,
+        statusText: 'Forbidden',
+      });
+
+      mockApi.resolveAnomaly.mockReturnValue(throwError(() => errorResponse));
+
+      const ok = await store.resolveAnomaly(shiftId, anomalyId, validReason);
+
+      expect(ok).toBe(false);
+      expect(store.resolutionError()).toBe('No tienes permisos suficientes para resolver situaciones.');
+    });
+
+    it('handles 404 anomaly_not_found with informative message', async () => {
+      const errorResponse = new HttpErrorResponse({
+        error: { detail: 'anomaly_not_found' },
+        status: 404,
+        statusText: 'Not Found',
+      });
+
+      mockApi.resolveAnomaly.mockReturnValue(throwError(() => errorResponse));
+
+      const ok = await store.resolveAnomaly(shiftId, anomalyId, validReason);
+
+      expect(ok).toBe(false);
+      expect(store.resolutionError()).toBe('No se encontró la situación a resolver.');
+    });
   });
 });

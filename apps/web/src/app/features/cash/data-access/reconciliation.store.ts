@@ -36,6 +36,8 @@ export class ReconciliationStore {
   readonly loadError = signal<string | null>(null);
   readonly anomaliesError = signal<string | null>(null);
   readonly errorCode = signal<string | null>(null);
+  readonly isResolvingAnomaly = signal<boolean>(false);
+  readonly resolutionError = signal<string | null>(null);
 
   // Active shift context tracking
   readonly currentShiftId = signal<string | null>(null);
@@ -86,6 +88,8 @@ export class ReconciliationStore {
     this.loadError.set(null);
     this.anomaliesError.set(null);
     this.errorCode.set(null);
+    this.isResolvingAnomaly.set(false);
+    this.resolutionError.set(null);
   }
 
   /**
@@ -278,5 +282,112 @@ export class ReconciliationStore {
     }
 
     return run;
+  }
+
+  /**
+   * Resolve an anomaly with reason, idempotency and offline check.
+   * Updates state atomically and decrements open count on success.
+   */
+  async resolveAnomaly(
+    shiftId: string,
+    anomalyId: string,
+    reason: string
+  ): Promise<boolean> {
+    const trimmed = reason.trim();
+    if (trimmed.length < 3 || trimmed.length > 500) {
+      this.resolutionError.set('El motivo debe tener entre 3 y 500 caracteres.');
+      return false;
+    }
+
+    if (!this.connectivity.isOnline()) {
+      this.resolutionError.set('Sin conexión. Para resolver situaciones necesitas estar en línea.');
+      return false;
+    }
+
+    this.isResolvingAnomaly.set(true);
+    this.resolutionError.set(null);
+
+    const idempotencyKey = generateIdempotencyKey();
+    const epoch = this.requestEpoch;
+
+    try {
+      const res = await firstValueFrom(
+        this.api.resolveAnomaly(shiftId, anomalyId, { reason: trimmed }, idempotencyKey)
+      );
+
+      if (this.requestEpoch !== epoch || this.currentShiftId() !== shiftId) {
+        return true;
+      }
+
+      // Update the anomaly in place with new status and resolution
+      this.anomalies.update((current) =>
+        current.map((a) =>
+          a.id === anomalyId
+            ? {
+                ...a,
+                status: 'RESOLVED',
+                resolution: res.resolution,
+              }
+            : a
+        )
+      );
+
+      // Decrement total_open_anomalies in latestRun if present
+      const currentRun = this.latestRun();
+      if (currentRun) {
+        const updatedSummary = {
+          ...currentRun.summary,
+          total_open_anomalies: Math.max(0, currentRun.summary.total_open_anomalies - 1),
+        };
+        this.latestRun.set({
+          ...currentRun,
+          summary: updatedSummary,
+        });
+      }
+
+      return true;
+    } catch (err: unknown) {
+      if (this.requestEpoch !== epoch || this.currentShiftId() !== shiftId) {
+        return false;
+      }
+
+      const httpErr = err as { status?: number; error?: { detail?: string } };
+      if (httpErr?.status === 409) {
+        const detail = httpErr.error?.detail ?? '';
+        if (detail === 'anomaly_already_resolved') {
+          // If already resolved on backend, reflect it in UI
+          this.anomalies.update((current) =>
+            current.map((a) =>
+              a.id === anomalyId
+                ? {
+                    ...a,
+                    status: 'RESOLVED',
+                  }
+                : a
+            )
+          );
+          this.resolutionError.set('Esta situación ya fue resuelta anteriormente.');
+          return false;
+        }
+      }
+
+      if (httpErr?.status === 403) {
+        this.resolutionError.set('No tienes permisos suficientes para resolver situaciones.');
+        return false;
+      }
+
+      if (httpErr?.status === 404) {
+        this.resolutionError.set('No se encontró la situación a resolver.');
+        return false;
+      }
+
+      const msg = getApiErrorMessage(err, 'Error al resolver la situación.');
+      this.resolutionError.set(msg);
+      return false;
+    } finally {
+      if (this.requestEpoch === epoch) {
+        this.isResolvingAnomaly.set(false);
+      }
+    }
   }
 }

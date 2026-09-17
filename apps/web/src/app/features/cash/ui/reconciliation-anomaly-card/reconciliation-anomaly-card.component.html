@@ -1,8 +1,16 @@
 <article class="anomaly-card" [attr.data-testid]="'anomaly-card-' + anomaly().id">
-  <!-- Warning rail & Title (No capsule tags) -->
+  <!-- Header with Title and Resolution Badge -->
   <div class="anomaly-header">
-    <span nz-icon nzType="exclamation-circle" class="anomaly-icon" aria-hidden="true"></span>
-    <h4 class="anomaly-title">{{ parsed().title }}</h4>
+    <div class="header-main">
+      <span nz-icon nzType="exclamation-circle" class="anomaly-icon" aria-hidden="true"></span>
+      <h4 class="anomaly-title">{{ parsed().title }}</h4>
+    </div>
+    @if (parsed().isResolved) {
+      <span class="status-resolved-tag" [attr.data-testid]="'status-resolved-' + anomaly().id">
+        <span nz-icon nzType="check-circle" aria-hidden="true"></span>
+        <span>Resuelta</span>
+      </span>
+    }
   </div>
 
   <!-- Safe Explanation Copy (Never Accusatory) -->
@@ -66,7 +74,78 @@
     </div>
   }
 
-  <!-- Validated Navigation Actions (Only to Real Routes) -->
+  <!-- Resolution Audit Box (Read-only for resolved anomalies) -->
+  @if (parsed().isResolved) {
+    <div class="resolution-audit-box" [attr.data-testid]="'resolution-audit-' + anomaly().id">
+      <div class="resolution-meta-row">
+        <span class="resolution-label">Resolución registrada:</span>
+        @if (parsed().resolvedAt; as dateStr) {
+          <span class="resolution-date">{{ dateStr | date: 'dd/MM/yyyy HH:mm' }}</span>
+        }
+      </div>
+      @if (parsed().resolutionReason; as reason) {
+        <p class="resolution-reason">“{{ reason }}”</p>
+      }
+    </div>
+  }
+
+  <!-- Inline Resolution Form Panel -->
+  @if (isResolvingFormOpen()) {
+    <div class="resolution-form-panel" [attr.data-testid]="'resolution-form-' + anomaly().id">
+      <div class="panel-header">
+        <span class="panel-title">Motivo de resolución</span>
+        <span class="char-count" [class.char-count-error]="reasonText().trim().length > 500">
+          {{ reasonText().trim().length }}/500
+        </span>
+      </div>
+
+      @if (resolutionError(); as err) {
+        <div class="panel-error-alert" role="alert">
+          <span nz-icon nzType="close-circle" aria-hidden="true"></span>
+          <span>{{ err }}</span>
+        </div>
+      }
+
+      <textarea
+        class="reason-textarea"
+        rows="3"
+        placeholder="Describe la justificación de esta situación (mín. 3 caracteres)..."
+        [ngModel]="reasonText()"
+        (ngModelChange)="reasonText.set($event)"
+        [disabled]="isSubmitting()"
+        maxlength="500"
+        [attr.data-testid]="'input-resolution-reason-' + anomaly().id"
+      ></textarea>
+
+      <div class="panel-footer">
+        <button
+          type="button"
+          class="btn-cancel"
+          (click)="closeResolutionForm()"
+          [disabled]="isSubmitting()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn-confirm-resolve"
+          (click)="submitResolution()"
+          [disabled]="isSubmitting() || reasonText().trim().length < 3 || reasonText().trim().length > 500"
+          [attr.data-testid]="'btn-submit-resolution-' + anomaly().id"
+        >
+          @if (isSubmitting()) {
+            <span nz-icon nzType="loading" aria-hidden="true"></span>
+            <span>Guardando...</span>
+          } @else {
+            <span nz-icon nzType="check" aria-hidden="true"></span>
+            <span>Confirmar resolución</span>
+          }
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- Validated Actions -->
   <div class="anomaly-actions">
     @if (hasEvidenceReviewLink()) {
       <a
@@ -77,6 +156,18 @@
         <span nz-icon nzType="file-search" aria-hidden="true"></span>
         <span>Revisar comprobante</span>
       </a>
+    }
+
+    @if (canResolveAnomaly() && !isResolvingFormOpen()) {
+      <button
+        type="button"
+        class="btn-action-resolve"
+        (click)="openResolutionForm()"
+        [attr.data-testid]="'btn-resolve-anomaly-' + anomaly().id"
+      >
+        <span nz-icon nzType="check" aria-hidden="true"></span>
+        <span>Resolver situación</span>
+      </button>
     }
 
     @if (parsed().saleId) {

@@ -207,7 +207,10 @@
       } @else if (anomaliesState() === 'success' && anomalies().length > 0) {
         <div class="anomalies-list">
           @for (anomaly of anomalies(); track anomaly.id) {
-            <app-reconciliation-anomaly-card [anomaly]="anomaly"></app-reconciliation-anomaly-card>
+            <app-reconciliation-anomaly-card
+              [anomaly]="anomaly"
+              [shiftId]="shiftId()"
+            ></app-reconciliation-anomaly-card>
           }
         </div>
       }

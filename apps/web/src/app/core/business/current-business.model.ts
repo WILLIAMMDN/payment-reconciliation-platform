@@ -28,6 +28,7 @@ export type Permission =
   | 'reverse_cash_movement'
   | 'declare_observed_cash'
   | 'close_shift'
+  | 'resolve_reconciliation_anomaly'
   | 'view_financial_audit'
   | 'manage_members'
   | 'manage_business'

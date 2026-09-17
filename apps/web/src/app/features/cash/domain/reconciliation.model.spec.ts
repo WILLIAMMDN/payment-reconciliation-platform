@@ -223,5 +223,56 @@ describe('reconciliation.model', () => {
       expect(parsed.signals).not.toContain('SOME_UNKNOWN_FUTURE_SIGNAL_CODE');
       expect(parsed.signals).not.toContain('INTERNAL_FLAG_XYZ');
     });
+
+    it('correctly parses anomaly with resolution data', () => {
+      const anomaly: ReconciliationAnomalyRead = {
+        id: 'anom-res-1',
+        type: 'PAYMENT_AMOUNT_MISMATCH',
+        status: 'RESOLVED',
+        sale_id: 'sale-1',
+        payment_id: null,
+        related_payment_id: null,
+        expected_amount: '100.0000',
+        observed_amount: '80.0000',
+        currency: 'PEN',
+        details: {},
+        created_at: '2026-09-10T20:00:01Z',
+        resolution: {
+          id: 'res-1',
+          anomaly_id: 'anom-res-1',
+          resolved_by_membership_id: 'mem-123',
+          resolved_at: '2026-09-16T22:00:00Z',
+          reason: 'Diferencia de S/ 20 compensada por propina autorizada',
+        },
+      };
+
+      const parsed = parseAnomalyForDisplay(anomaly);
+      expect(parsed.isResolved).toBe(true);
+      expect(parsed.resolutionReason).toBe('Diferencia de S/ 20 compensada por propina autorizada');
+      expect(parsed.resolvedAt).toBe('2026-09-16T22:00:00Z');
+      expect(parsed.resolvedByMembershipId).toBe('mem-123');
+    });
+
+    it('identifies open anomaly without resolution as not resolved', () => {
+      const anomaly: ReconciliationAnomalyRead = {
+        id: 'anom-open-1',
+        type: 'SALE_WITHOUT_PAYMENT',
+        status: 'OPEN',
+        sale_id: 'sale-2',
+        payment_id: null,
+        related_payment_id: null,
+        expected_amount: '50.0000',
+        observed_amount: null,
+        currency: 'PEN',
+        details: {},
+        created_at: '2026-09-10T20:00:01Z',
+      };
+
+      const parsed = parseAnomalyForDisplay(anomaly);
+      expect(parsed.isResolved).toBe(false);
+      expect(parsed.resolutionReason).toBeNull();
+      expect(parsed.resolvedAt).toBeNull();
+      expect(parsed.resolvedByMembershipId).toBeNull();
+    });
   });
 });
