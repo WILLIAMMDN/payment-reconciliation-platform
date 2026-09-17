@@ -20,12 +20,28 @@
       }
     </div>
 
-    <!-- Pending Queue Counter -->
+    <!-- Pending Queue Counters -->
     <div class="pending-status-col">
-      @if (pendingCount() > 0) {
-        <div class="pending-sync-counter" title="Comprobantes pendientes de sincronización" data-testid="pending-sync-counter">
+      @if (pendingReviewCount() > 0) {
+        <button
+          type="button"
+          class="pending-review-counter"
+          title="Comprobantes pendientes de revisión y confirmación"
+          (click)="onResumePendingReview()"
+          data-testid="pending-review-counter"
+        >
+          <span nz-icon nzType="edit" aria-hidden="true"></span>
+          <span>{{ pendingReviewCount() }} por confirmar</span>
+        </button>
+      }
+      @if (pendingSyncCount() > 0) {
+        <div
+          class="pending-sync-counter"
+          title="Cobros confirmados pendientes de sincronización"
+          data-testid="pending-sync-counter"
+        >
           <span nz-icon nzType="cloud-sync" aria-hidden="true"></span>
-          <span>{{ pendingCount() }}</span>
+          <span>{{ pendingSyncCount() }}</span>
         </div>
       }
     </div>
@@ -35,7 +51,25 @@
   @if (!isOnline()) {
     <div class="offline-banner" role="status" data-testid="capture-offline-banner">
       <span nz-icon nzType="wifi" aria-hidden="true"></span>
-      <span>Sin conexión — tus comprobantes se guardan de forma duradera en el dispositivo y se sincronizarán al reconectarte.</span>
+      <span>Sin conexión — tus comprobantes se guardan de forma segura en el dispositivo. Los cobros confirmados se sincronizarán al reconectarte.</span>
+    </div>
+  }
+
+  <!-- Pending Review Banner when viewfinder is visible -->
+  @if (!hasActiveSession() && pendingReviewCount() > 0) {
+    <div class="pending-review-banner" role="status" data-testid="pending-review-banner">
+      <span nz-icon nzType="info-circle" class="review-banner-icon" aria-hidden="true"></span>
+      <div class="review-banner-content">
+        <span>Tienes {{ pendingReviewCount() }} comprobante(s) pendiente(s) de revisión y confirmación.</span>
+      </div>
+      <button
+        type="button"
+        class="btn-resume-review"
+        (click)="onResumePendingReview()"
+        data-testid="btn-resume-pending-review"
+      >
+        Revisar comprobante
+      </button>
     </div>
   }
 
@@ -61,6 +95,8 @@
         (captureAnother)="onCaptureAnother()"
         (finish)="onFinish()"
         (updateData)="onUpdateData($event)"
+        (confirm)="onConfirmCapture($event)"
+        (retrySync)="onRetrySync()"
       ></app-capture-result-card>
     } @else {
       <!-- Live Viewfinder / Scanner -->

@@ -24,6 +24,7 @@ import { signal } from '@angular/core';
 import { Subject } from 'rxjs';
 
 import { PaymentCapturePageComponent } from './payment-capture-page.component';
+import { CaptureOrchestratorService } from '../../data-access/capture-orchestrator.service';
 import { CaptureQueueRepository } from '../../data-access/capture-queue.repository';
 import { CaptureSyncCoordinatorService } from '../../data-access/capture-sync-coordinator.service';
 import { InMemoryCaptureQueueRepository } from '../../data-access/in-memory-capture-queue.repository';
@@ -93,6 +94,7 @@ describe('PaymentCapturePageComponent (/payments/capture)', () => {
           WarningOutline,
           WifiOutline,
         ]),
+        CaptureOrchestratorService,
         { provide: CaptureQueueRepository, useClass: InMemoryCaptureQueueRepository },
         { provide: CaptureSyncCoordinatorService, useValue: mockSyncCoordinator },
         { provide: FastReceiptOcrService, useValue: mockFastOcr },
@@ -172,15 +174,108 @@ describe('PaymentCapturePageComponent (/payments/capture)', () => {
 
     // Invariant check: Banner copy confirms captured status
     expect(rootEl.textContent).toContain('Comprobante capturado');
-    expect(rootEl.textContent).toContain('Guardado localmente');
+    expect(rootEl.textContent).toContain('Evidencia preservada de forma duradera');
+    expect(rootEl.textContent).toContain('Comprobante guardado localmente · Analizando');
 
     // Fast OCR settles
     await new Promise((resolve) => setTimeout(resolve, 50));
     fixture.detectChanges();
 
+    expect(rootEl.textContent).toContain('Revisa los datos antes de registrar el cobro');
+
     // Extracted values visible
     expect(rootEl.querySelector('[data-testid="result-amount"]')?.textContent).toContain('35.00');
     expect(rootEl.querySelector('[data-testid="result-operation-code"]')?.textContent).toContain('88776655');
+  });
+
+  it('allows user to confirm standalone capture and transitions state', async () => {
+    await createTestingModule();
+
+    const fakeFile = new File(['mock-yape-evidence'], 'yape.jpg', { type: 'image/jpeg' });
+    await component.onImageAcquired({ file: fakeFile, source: 'CAMERA' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    fixture.detectChanges();
+
+    const sessionId = component.activeSession()!.clientCaptureId;
+
+    // Trigger confirmation via component handler
+    await component.onConfirmCapture({
+      amount: '35.00',
+      method: 'YAPE',
+      operationCode: '88776655',
+    });
+    fixture.detectChanges();
+
+    const stored = await queueRepo.getById(sessionId);
+    expect(stored?.operatorConfirmed).toBe(true);
+    expect(stored?.stage).toBe('PENDING_PAYMENT_CREATION');
+  });
+
+  it('regression: offline confirmation durably preserves PENDING_PAYMENT_CREATION with offline banner and no error banner', async () => {
+    await createTestingModule();
+    connectivity.setMockOnline(false);
+
+    const fakeFile = new File(['mock-offline-yape'], 'offline_yape.jpg', { type: 'image/jpeg' });
+    await component.onImageAcquired({ file: fakeFile, source: 'CAMERA' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    fixture.detectChanges();
+
+    const sessionId = component.activeSession()!.clientCaptureId;
+
+    await component.onConfirmCapture({
+      amount: '35.00',
+      method: 'YAPE',
+      operationCode: '88776655',
+    });
+    fixture.detectChanges();
+
+    // Durable queue state in repo
+    const stored = await queueRepo.getById(sessionId);
+    expect(stored?.operatorConfirmed).toBe(true);
+    expect(stored?.stage).toBe('PENDING_PAYMENT_CREATION');
+    expect(stored?.retryCount).toBe(0);
+    expect(stored?.lastError).toBeNull();
+
+    // UI state: renders offline pending-sync banner, no error note
+    const rootEl = fixture.nativeElement as HTMLElement;
+    expect(rootEl.querySelector('[data-testid="status-offline"]')).not.toBeNull();
+    expect(rootEl.textContent).toContain('Datos confirmados · Pendiente de sincronización');
+    expect(rootEl.querySelector('[data-testid="sync-error-note"]')).toBeNull();
+    expect(rootEl.querySelector('[data-testid="status-error"]')).toBeNull();
+  });
+
+  it('17. Background sync event updates visible UI to final SYNCED state', async () => {
+    await createTestingModule();
+
+    const fakeFile = new File(['mock-yape-evidence'], 'yape.jpg', { type: 'image/jpeg' });
+    await component.onImageAcquired({ file: fakeFile, source: 'CAMERA' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    fixture.detectChanges();
+
+    const sessionId = component.activeSession()!.clientCaptureId;
+
+    // Simulate record marked SYNCED in repository
+    const record = await queueRepo.getById(sessionId);
+    await queueRepo.save({
+      ...record!,
+      stage: 'SYNCED',
+      syncedAt: new Date().toISOString(),
+    });
+
+    // Emit sync event
+    mockSyncCoordinator.syncEvents$.next({
+      recordId: sessionId,
+      businessId: 'biz-test',
+      stage: 'SYNCED',
+      status: 'success',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    fixture.detectChanges();
+
+    // UI reflects SYNCED
+    const rootEl = fixture.nativeElement as HTMLElement;
+    expect(rootEl.textContent).toContain('Cobro registrado · Evidencia sincronizada');
+    expect(rootEl.querySelector('[data-testid="btn-edit-link"]')).toBeNull();
   });
 
   it('opens in SALE context when query params are provided and preserves linked sale context', async () => {
@@ -241,5 +336,92 @@ describe('PaymentCapturePageComponent (/payments/capture)', () => {
     expect(component.captureError()).toContain('Error de almacenamiento local');
     const rootEl = fixture.nativeElement as HTMLElement;
     expect(rootEl.querySelector('[data-testid="storage-error-banner"]')).not.toBeNull();
+  });
+
+  it('regression: browser refresh + resume restores pending WAITING_CONFIRMATION capture automatically', async () => {
+    await createTestingModule();
+
+    const fakeFile = new File(['refresh-evidence'], 'rec.jpg', { type: 'image/jpeg' });
+    await component.onImageAcquired({ file: fakeFile, source: 'CAMERA' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    fixture.detectChanges();
+
+    const initialSessionId = component.activeSession()!.clientCaptureId;
+    expect(component.activeSession()?.stage).toBe('WAITING_CONFIRMATION');
+
+    // Simulate browser reload: create a new component fixture using the existing TestBed/queueRepo
+    const orchestrator = TestBed.inject(CaptureOrchestratorService);
+    orchestrator.clearSession();
+    expect(orchestrator.currentSession()).toBeNull();
+
+    const newFixture = TestBed.createComponent(PaymentCapturePageComponent);
+    const newComponent = newFixture.componentInstance;
+    newComponent.ngOnInit();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    newFixture.detectChanges();
+
+    // Verify session was restored automatically on reload/ngOnInit
+    expect(newComponent.hasActiveSession()).toBe(true);
+    expect(newComponent.activeSession()?.clientCaptureId).toBe(initialSessionId);
+    expect(newComponent.activeSession()?.stage).toBe('WAITING_CONFIRMATION');
+    expect(newComponent.activeSession()?.operatorConfirmed).toBe(false);
+
+    const rootEl = newFixture.nativeElement as HTMLElement;
+    expect(rootEl.querySelector('[data-testid="capture-result-card"]')).not.toBeNull();
+    expect(rootEl.querySelector('[data-testid="btn-confirm-capture"]')).not.toBeNull();
+    expect(rootEl.querySelector('[data-testid="result-amount"]')?.textContent).toContain('35.00');
+  });
+
+  it('regression: capture-another preserves unconfirmed draft and allows operator to resume review from banner', async () => {
+    await createTestingModule();
+
+    const fakeFile = new File(['draft-evidence'], 'rec1.jpg', { type: 'image/jpeg' });
+    await component.onImageAcquired({ file: fakeFile, source: 'CAMERA' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    fixture.detectChanges();
+
+    const firstCaptureId = component.activeSession()!.clientCaptureId;
+    expect(component.activeSession()?.stage).toBe('WAITING_CONFIRMATION');
+
+    // Operator clicks "Capturar otro"
+    component.onCaptureAnother();
+    fixture.detectChanges();
+
+    // Viewfinder is active again
+    expect(component.hasActiveSession()).toBe(false);
+    const rootEl = fixture.nativeElement as HTMLElement;
+    expect(rootEl.querySelector('[data-testid="capture-viewfinder"]')).not.toBeNull();
+
+    // Unconfirmed capture is not abandoned: pending review counter and banner are visible
+    expect(component.pendingReviewCount()).toBe(1);
+    const counterBtn = rootEl.querySelector('[data-testid="pending-review-counter"]');
+    expect(counterBtn?.textContent).toContain('1 por confirmar');
+
+    const reviewBanner = rootEl.querySelector('[data-testid="pending-review-banner"]');
+    expect(reviewBanner).not.toBeNull();
+    expect(reviewBanner?.textContent).toContain('Tienes 1 comprobante(s) pendiente(s)');
+
+    // Operator clicks "Revisar comprobante" button to resume confirmation
+    const resumeBtn = rootEl.querySelector('[data-testid="btn-resume-pending-review"]') as HTMLButtonElement;
+    expect(resumeBtn).not.toBeNull();
+    await component.onResumePendingReview();
+    fixture.detectChanges();
+
+    // Session is restored to result card
+    expect(component.hasActiveSession()).toBe(true);
+    expect(component.activeSession()?.clientCaptureId).toBe(firstCaptureId);
+    expect(rootEl.querySelector('[data-testid="capture-result-card"]')).not.toBeNull();
+
+    // Operator confirms the draft
+    await component.onConfirmCapture({
+      amount: '35.00',
+      method: 'YAPE',
+    });
+    fixture.detectChanges();
+
+    const confirmedRecord = await queueRepo.getById(firstCaptureId);
+    expect(confirmedRecord?.operatorConfirmed).toBe(true);
+    expect(confirmedRecord?.stage).toBe('PENDING_PAYMENT_CREATION');
+    expect(component.pendingReviewCount()).toBe(0);
   });
 });

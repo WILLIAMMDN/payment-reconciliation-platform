@@ -81,33 +81,205 @@ describe('CaptureOrchestratorService', () => {
     expect(session.clientCaptureId).toBeTruthy();
     expect(session.businessId).toBe('biz-test-1');
     expect(session.stage).toBe('LOCAL_CAPTURED');
+    expect(session.operatorConfirmed).toBe(false);
 
     // Verify it is already in IndexedDB
     const inQueue = await queueRepo.getById(session.clientCaptureId);
     expect(inQueue).not.toBeNull();
     expect(inQueue?.id).toBe(session.clientCaptureId);
     expect(inQueue?.imageBlob).toBe(fakeFile);
+    expect(inQueue?.operatorConfirmed).toBe(false);
 
-    // Standalone synchronization is triggered only after OCR has produced financial data.
+    // Standalone capture MUST NOT trigger sync before operator confirmation!
     await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(mockSyncCoordinator.syncRecord).not.toHaveBeenCalled();
+  });
+
+  it('1 & 2. Standalone capture with OCR completed does NOT create payment before confirmation, shows amount and awaits confirmation', async () => {
+    mockFastOcr.processReceipt.mockResolvedValueOnce({
+      paymentId: 'ocr-yape-45',
+      status: 'found',
+      result: {
+        amount: { value: '45.00', confidence: 96 },
+        payment_method: { value: 'YAPE', confidence: 98 },
+        operation_code: { value: '99887766', confidence: 95 },
+        currency: { value: 'PEN', confidence: 99 },
+        overallConfidence: 96,
+        hasGaps: false,
+      },
+    });
+
+    const fakeFile = new File(['receipt-45'], 'yape45.jpg', { type: 'image/jpeg' });
+    const session = await orchestrator.processCapture(fakeFile, 'CAMERA', { type: 'STANDALONE' });
+
+    // Wait for Fast OCR to complete
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const inQueue = await queueRepo.getById(session.clientCaptureId);
+    expect(inQueue?.stage).toBe('WAITING_CONFIRMATION');
+    expect(inQueue?.ocrStatus).toBe('found');
+    expect(inQueue?.amount).toBe('45.00');
+    expect(inQueue?.method).toBe('YAPE');
+    expect(inQueue?.operatorConfirmed).toBe(false);
+
+    // INVARIANT: Fast OCR does NOT automatically create a remote Payment or trigger sync!
+    expect(mockSyncCoordinator.syncRecord).not.toHaveBeenCalled();
+
+    // Active session reflects OCR extracted data but remains unconfirmed
+    const current = orchestrator.currentSession();
+    expect(current?.stage).toBe('WAITING_CONFIRMATION');
+    expect(current?.amount).toBe('45.00');
+    expect(current?.method).toBe('YAPE');
+    expect(current?.operatorConfirmed).toBe(false);
+  });
+
+  it('3. User corrects 45 -> 40 before confirming and confirmation triggers sync with 40', async () => {
+    mockFastOcr.processReceipt.mockResolvedValueOnce({
+      paymentId: 'ocr-yape-45',
+      status: 'found',
+      result: {
+        amount: { value: '45.00', confidence: 96 },
+        payment_method: { value: 'YAPE', confidence: 98 },
+        currency: { value: 'PEN', confidence: 99 },
+        overallConfidence: 96,
+      },
+    });
+
+    const fakeFile = new File(['receipt'], 'yape.jpg', { type: 'image/jpeg' });
+    const session = await orchestrator.processCapture(fakeFile, 'CAMERA', { type: 'STANDALONE' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    // User corrects amount to 40 and confirms
+    await orchestrator.confirmCapture(session.clientCaptureId, { amount: '40' });
+
+    const confirmed = await queueRepo.getById(session.clientCaptureId);
+    expect(confirmed?.amount).toBe('40.00');
+    expect(confirmed?.operatorConfirmed).toBe(true);
+    expect(confirmed?.stage).toBe('PENDING_PAYMENT_CREATION');
+    expect(confirmed?.confirmedAt).toBeTruthy();
+
+    // Now sync is triggered with the confirmed record
     expect(mockSyncCoordinator.syncRecord).toHaveBeenCalledWith(session.clientCaptureId);
   });
 
-  it('runs Fast OCR and updates the queued record with extracted amount/provider/operation', async () => {
-    const fakeFile = new File(['receipt-bytes'], 'plin.jpg', { type: 'image/jpeg' });
+  it('4. User corrects method before confirming', async () => {
+    mockFastOcr.processReceipt.mockResolvedValueOnce({
+      paymentId: 'ocr-plin',
+      status: 'found',
+      result: {
+        amount: { value: '30.00', confidence: 96 },
+        payment_method: { value: 'PLIN', confidence: 90 },
+        currency: { value: 'PEN', confidence: 99 },
+        overallConfidence: 93,
+      },
+    });
 
-    const session = await orchestrator.processCapture(fakeFile, 'CAMERA');
-
-    // Wait a tick for async Fast OCR promise to settle
+    const fakeFile = new File(['receipt'], 'receipt.jpg', { type: 'image/jpeg' });
+    const session = await orchestrator.processCapture(fakeFile, 'CAMERA', { type: 'STANDALONE' });
     await new Promise((resolve) => setTimeout(resolve, 50));
 
-    const updated = await queueRepo.getById(session.clientCaptureId);
-    expect(updated?.stage).toBe('OCR_COMPLETED');
-    expect(updated?.ocrStatus).toBe('found');
-    expect(updated?.amount).toBe('85.00');
-    expect(updated?.method).toBe('YAPE');
-    expect(updated?.operationCode).toBe('12345678');
-    expect(updated?.recipient).toBe('DONA MARIA');
+    // Operator corrects method to YAPE and confirms
+    await orchestrator.confirmCapture(session.clientCaptureId, { method: 'YAPE' });
+
+    const confirmed = await queueRepo.getById(session.clientCaptureId);
+    expect(confirmed?.method).toBe('YAPE');
+    expect(confirmed?.operatorConfirmed).toBe(true);
+    expect(mockSyncCoordinator.syncRecord).toHaveBeenCalledWith(session.clientCaptureId);
+  });
+
+  it('5. Rejects confirmation if amount is missing', async () => {
+    mockFastOcr.processReceipt.mockResolvedValueOnce({
+      paymentId: 'ocr-no-amount',
+      status: 'review',
+      result: {
+        payment_method: { value: 'YAPE', confidence: 95 },
+        overallConfidence: 50,
+      },
+    });
+
+    const fakeFile = new File(['receipt'], 'blurred.jpg', { type: 'image/jpeg' });
+    const session = await orchestrator.processCapture(fakeFile, 'CAMERA', { type: 'STANDALONE' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    // Attempting to confirm without amount must throw
+    await expect(orchestrator.confirmCapture(session.clientCaptureId)).rejects.toThrow(
+      'Monto de cobro inválido'
+    );
+    expect(mockSyncCoordinator.syncRecord).not.toHaveBeenCalled();
+  });
+
+  it('6. Rejects confirmation if amount is 0', async () => {
+    const fakeFile = new File(['receipt'], 'zero.jpg', { type: 'image/jpeg' });
+    const session = await orchestrator.processCapture(fakeFile, 'CAMERA', { type: 'STANDALONE' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    await expect(
+      orchestrator.confirmCapture(session.clientCaptureId, { amount: '0.00', method: 'YAPE' })
+    ).rejects.toThrow('Monto de cobro inválido');
+
+    await expect(
+      orchestrator.confirmCapture(session.clientCaptureId, { amount: '0', method: 'YAPE' })
+    ).rejects.toThrow('Monto de cobro inválido');
+
+    expect(mockSyncCoordinator.syncRecord).not.toHaveBeenCalled();
+  });
+
+  it('8. Refresh / restart preserves durable operator confirmation in queue repository', async () => {
+    const fakeFile = new File(['receipt'], 'yape.jpg', { type: 'image/jpeg' });
+    const session = await orchestrator.processCapture(fakeFile, 'CAMERA', { type: 'STANDALONE' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    await orchestrator.confirmCapture(session.clientCaptureId, { amount: '60.00', method: 'YAPE' });
+
+    // Simulate browser restart / clearing in-memory state
+    orchestrator.clearSession();
+    expect(orchestrator.currentSession()).toBeNull();
+
+    // Query durable queue directly
+    const durable = await queueRepo.getById(session.clientCaptureId);
+    expect(durable).not.toBeNull();
+    expect(durable?.operatorConfirmed).toBe(true);
+    expect(durable?.confirmedAt).toBeTruthy();
+    expect(durable?.stage).toBe('PENDING_PAYMENT_CREATION');
+  });
+
+  it('9. Financial invariant: Local mutation after SYNCED is rejected to prevent divergence', async () => {
+    const fakeFile = new File(['receipt'], 'yape.jpg', { type: 'image/jpeg' });
+    const session = await orchestrator.processCapture(fakeFile, 'CAMERA', { type: 'STANDALONE' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    // Simulate record marked SYNCED
+    const record = await queueRepo.getById(session.clientCaptureId);
+    await queueRepo.save({
+      ...record!,
+      stage: 'SYNCED',
+      amount: '50.00',
+      syncedAt: new Date().toISOString(),
+    });
+
+    // Attempt to update local capture data on a SYNCED record
+    await orchestrator.updateCaptureData(session.clientCaptureId, { amount: '999.00' });
+
+    // Record in queue remains unchanged at 50.00
+    const unchanged = await queueRepo.getById(session.clientCaptureId);
+    expect(unchanged?.amount).toBe('50.00');
+    expect(unchanged?.stage).toBe('SYNCED');
+  });
+
+  it('10. SALE-linked context triggers sync without standalone confirmation blocking', async () => {
+    const fakeFile = new File(['sale-evidence'], 'sale_receipt.jpg', { type: 'image/jpeg' });
+
+    const session = await orchestrator.processCapture(fakeFile, 'CAMERA', {
+      type: 'SALE',
+      saleId: 'sale-999',
+      paymentId: 'pay-existing-1',
+    });
+
+    expect(session.entryContext.type).toBe('SALE');
+    expect(session.operatorConfirmed).toBe(true);
+
+    // For SALE, payment already exists so sync is triggered immediately for evidence upload
+    expect(mockSyncCoordinator.syncRecord).toHaveBeenCalledWith(session.clientCaptureId);
   });
 
   it('refreshes the visible capture session when background sync completes', async () => {
@@ -168,11 +340,11 @@ describe('CaptureOrchestratorService', () => {
     expect(preserved?.imageBlob).toBe(fakeFile);
   });
 
-  it('INVARIANT: Local OCR failure NEVER discards the captured evidence', async () => {
+  it('INVARIANT: Local OCR failure NEVER discards the captured evidence and awaits review', async () => {
     mockFastOcr.processReceipt.mockRejectedValueOnce(new Error('OCR engine timeout'));
 
     const fakeFile = new File(['blurred-receipt'], 'unreadable.jpg', { type: 'image/jpeg' });
-    const session = await orchestrator.processCapture(fakeFile, 'CAMERA');
+    const session = await orchestrator.processCapture(fakeFile, 'CAMERA', { type: 'STANDALONE' });
 
     await new Promise((resolve) => setTimeout(resolve, 50));
 
@@ -181,7 +353,9 @@ describe('CaptureOrchestratorService', () => {
     expect(preserved).not.toBeNull();
     expect(preserved?.imageBlob).toBe(fakeFile);
     expect(preserved?.ocrStatus).toBe('review');
-    expect(preserved?.stage).toBe('OCR_COMPLETED');
+    expect(preserved?.stage).toBe('WAITING_CONFIRMATION');
+    expect(preserved?.operatorConfirmed).toBe(false);
+    expect(mockSyncCoordinator.syncRecord).not.toHaveBeenCalled();
   });
 
   it('blocks capture immediately with StoragePreservationError if local durable storage fails', async () => {
@@ -291,5 +465,93 @@ describe('CaptureOrchestratorService', () => {
     expect(summary.plinCount).toBe(1);
     expect(summary.plinAmount).toBe('0.20');
     expect(summary.pendingSyncCount).toBe(1);
+  });
+
+  it('preserves original review/unreadable ocrStatus when operator confirms with manual corrections', async () => {
+    mockFastOcr.processReceipt.mockResolvedValueOnce({
+      paymentId: 'ocr-fail',
+      status: 'review',
+      result: {
+        amount: null,
+        payment_method: null,
+        operation_code: null,
+        counterparty: null,
+        currency: null,
+        overallConfidence: 40,
+        hasGaps: true,
+      },
+    });
+
+    const fakeFile = new File(['blurred-img'], 'blurry.jpg', { type: 'image/jpeg' });
+    const session = await orchestrator.processCapture(fakeFile, 'CAMERA', { type: 'STANDALONE' });
+
+    // Wait for Fast OCR
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const inReview = await queueRepo.getById(session.clientCaptureId);
+    expect(inReview?.ocrStatus).toBe('review');
+    expect(inReview?.stage).toBe('WAITING_CONFIRMATION');
+
+    // Operator enters corrections and confirms
+    await orchestrator.confirmCapture(session.clientCaptureId, {
+      amount: '75.50',
+      method: 'PLIN',
+      operationCode: '99887766',
+    });
+
+    const confirmed = await queueRepo.getById(session.clientCaptureId);
+    expect(confirmed?.operatorConfirmed).toBe(true);
+    expect(confirmed?.stage).toBe('PENDING_PAYMENT_CREATION');
+    expect(confirmed?.amount).toBe('75.50');
+    expect(confirmed?.method).toBe('PLIN');
+    // Invariant: OCR status must NOT be rewritten to 'found' — OCR truth is preserved independently
+    expect(confirmed?.ocrStatus).toBe('review');
+
+    // Active session also reflects the preserved ocrStatus
+    const active = orchestrator.currentSession();
+    expect(active?.ocrStatus).toBe('review');
+    expect(active?.operatorConfirmed).toBe(true);
+  });
+
+  it('restores pending unconfirmed standalone capture session from durable queue', async () => {
+    const fakeFile = new File(['evidence'], 'receipt.jpg', { type: 'image/jpeg' });
+    const session = await orchestrator.processCapture(fakeFile, 'CAMERA', { type: 'STANDALONE' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(orchestrator.currentSession()).not.toBeNull();
+
+    // Session is cleared (e.g. navigation or page reload)
+    orchestrator.clearSession();
+    expect(orchestrator.currentSession()).toBeNull();
+
+    // Restore pending capture
+    const restored = await orchestrator.restorePendingCaptureSession();
+    expect(restored).not.toBeNull();
+    expect(restored?.clientCaptureId).toBe(session.clientCaptureId);
+    expect(restored?.stage).toBe('WAITING_CONFIRMATION');
+    expect(restored?.operatorConfirmed).toBe(false);
+    expect(orchestrator.currentSession()?.clientCaptureId).toBe(session.clientCaptureId);
+  });
+
+  it('accurately distinguishes pendingReviewCount from pendingSyncCount', async () => {
+    const fakeFile = new File(['evidence'], 'receipt.jpg', { type: 'image/jpeg' });
+    const session = await orchestrator.processCapture(fakeFile, 'CAMERA', { type: 'STANDALONE' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    await orchestrator.refreshPendingCount();
+    expect(orchestrator.pendingReviewCount()).toBe(1);
+    expect(orchestrator.pendingSyncCount()).toBe(0);
+    expect(orchestrator.pendingCount()).toBe(1);
+
+    // Operator confirms
+    await orchestrator.confirmCapture(session.clientCaptureId, {
+      amount: '85.00',
+      method: 'YAPE',
+    });
+
+    await orchestrator.refreshPendingCount();
+    expect(orchestrator.pendingReviewCount()).toBe(0);
+    expect(orchestrator.pendingSyncCount()).toBe(1);
+    expect(orchestrator.pendingCount()).toBe(1);
   });
 });

@@ -67,7 +67,23 @@
 .pending-status-col {
   min-width: 60px;
   display: flex;
+  align-items: center;
+  gap: 6px;
   justify-content: flex-end;
+}
+
+.pending-review-counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
 }
 
 .pending-sync-counter {
@@ -80,7 +96,44 @@
   font-size: 12px;
   font-weight: 700;
   padding: 4px 8px;
-  border-radius: 12px;
+  border-radius: 6px;
+}
+
+.pending-review-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  color: #1e40af;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.review-banner-icon {
+  font-size: 16px;
+  color: #255dff;
+}
+
+.review-banner-content {
+  flex: 1;
+  font-weight: 500;
+}
+
+.btn-resume-review {
+  display: inline-flex;
+  align-items: center;
+  background: #255dff;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .offline-banner {
