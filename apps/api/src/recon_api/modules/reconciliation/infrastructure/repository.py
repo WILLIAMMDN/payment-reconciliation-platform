@@ -36,8 +36,12 @@ from recon_api.modules.reconciliation.domain.enums import (
     ReconciliationAnomalyStatus,
     ReconciliationRunStatus,
 )
+from recon_api.modules.reconciliation.domain.errors import (
+    ReconciliationAnomalyNotFoundError,
+)
 from recon_api.modules.reconciliation.infrastructure.models import (
     ReconciliationAnomalyRecord,
+    ReconciliationAnomalyResolutionRecord,
     ReconciliationRunRecord,
 )
 from recon_api.modules.sales.infrastructure.models import SaleRecord
@@ -441,21 +445,100 @@ class SqlAlchemyReconciliationRepository:
     async def list_anomalies(
         self, *, business_id: UUID, run_id: UUID
     ) -> tuple[ReconciliationAnomaly, ...]:
-        records = await self._session.scalars(
-            select(ReconciliationAnomalyRecord)
-            .where(
-                ReconciliationAnomalyRecord.business_id == business_id,
-                ReconciliationAnomalyRecord.reconciliation_run_id == run_id,
+        rows = (
+            await self._session.execute(
+                select(
+                    ReconciliationAnomalyRecord,
+                    ReconciliationAnomalyResolutionRecord,
+                )
+                .outerjoin(
+                    ReconciliationAnomalyResolutionRecord,
+                    and_(
+                        ReconciliationAnomalyResolutionRecord.business_id == business_id,
+                        ReconciliationAnomalyResolutionRecord.anomaly_id
+                        == ReconciliationAnomalyRecord.id,
+                    ),
+                )
+                .where(
+                    ReconciliationAnomalyRecord.business_id == business_id,
+                    ReconciliationAnomalyRecord.reconciliation_run_id == run_id,
+                )
+                .order_by(
+                    ReconciliationAnomalyRecord.type,
+                    ReconciliationAnomalyRecord.sale_id,
+                    ReconciliationAnomalyRecord.payment_id,
+                    ReconciliationAnomalyRecord.related_payment_id,
+                    ReconciliationAnomalyRecord.id,
+                )
             )
-            .order_by(
-                ReconciliationAnomalyRecord.type,
-                ReconciliationAnomalyRecord.sale_id,
-                ReconciliationAnomalyRecord.payment_id,
-                ReconciliationAnomalyRecord.related_payment_id,
-                ReconciliationAnomalyRecord.id,
+        ).all()
+        return tuple(
+            anomaly_rec.to_entity(
+                resolution=resolution_rec.to_entity() if resolution_rec is not None else None
             )
+            for anomaly_rec, resolution_rec in rows
         )
-        return tuple(record.to_entity() for record in records.all())
+
+    async def get_anomaly_for_resolution(
+        self,
+        *,
+        business_id: UUID,
+        shift_id: UUID,
+        anomaly_id: UUID,
+    ) -> tuple[ReconciliationAnomalyRecord, ReconciliationAnomalyResolutionRecord | None]:
+        await self._require_shift(business_id=business_id, shift_id=shift_id)
+        row = (
+            await self._session.execute(
+                select(
+                    ReconciliationAnomalyRecord,
+                    ReconciliationAnomalyResolutionRecord,
+                )
+                .outerjoin(
+                    ReconciliationAnomalyResolutionRecord,
+                    and_(
+                        ReconciliationAnomalyResolutionRecord.business_id == business_id,
+                        ReconciliationAnomalyResolutionRecord.anomaly_id
+                        == ReconciliationAnomalyRecord.id,
+                    ),
+                )
+                .where(
+                    ReconciliationAnomalyRecord.business_id == business_id,
+                    ReconciliationAnomalyRecord.shift_id == shift_id,
+                    ReconciliationAnomalyRecord.id == anomaly_id,
+                )
+                .with_for_update(of=ReconciliationAnomalyRecord)
+            )
+        ).one_or_none()
+        if row is None:
+            raise ReconciliationAnomalyNotFoundError(anomaly_id)
+        return row[0], row[1]
+
+    async def create_resolution(
+        self,
+        *,
+        resolution_id: UUID,
+        business_id: UUID,
+        shift_id: UUID,
+        reconciliation_run_id: UUID,
+        anomaly_id: UUID,
+        resolved_by_user_id: UUID,
+        reason: str,
+        resolved_at: datetime,
+    ) -> ReconciliationAnomalyResolutionRecord:
+        record = ReconciliationAnomalyResolutionRecord(
+            id=resolution_id,
+            business_id=business_id,
+            shift_id=shift_id,
+            reconciliation_run_id=reconciliation_run_id,
+            anomaly_id=anomaly_id,
+            resolved_by_user_id=resolved_by_user_id,
+            reason=reason,
+            resolved_at=resolved_at,
+            created_at=resolved_at,
+        )
+        self._session.add(record)
+        await self._session.flush()
+        return record
 
     async def _require_shift(self, *, business_id: UUID, shift_id: UUID) -> None:
         shift_exists = await self._session.scalar(

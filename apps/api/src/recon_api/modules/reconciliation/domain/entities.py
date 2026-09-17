@@ -112,6 +112,21 @@ class ReconciliationRun:
 
 
 @dataclass(frozen=True, slots=True)
+class ReconciliationAnomalyResolution:
+    """Append-only record of a human investigation and resolution of an anomaly."""
+
+    id: UUID
+    business_id: UUID
+    shift_id: UUID
+    reconciliation_run_id: UUID
+    anomaly_id: UUID
+    resolved_by_user_id: UUID
+    reason: str
+    resolved_at: datetime
+    created_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
 class ReconciliationAnomaly:
     """One durable, explainable observation in a reconciliation run."""
 
@@ -129,3 +144,4 @@ class ReconciliationAnomaly:
     currency: str | None
     details: dict[str, AnomalyDetailValue]
     created_at: datetime
+    resolution: ReconciliationAnomalyResolution | None = None

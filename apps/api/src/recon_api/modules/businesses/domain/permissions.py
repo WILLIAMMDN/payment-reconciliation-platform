@@ -37,6 +37,7 @@ class Permission(StrEnum):
     DECLARE_OBSERVED_CASH = "declare_observed_cash"
     CLOSE_SHIFT = "close_shift"
     VIEW_FINANCIAL_AUDIT = "view_financial_audit"
+    RESOLVE_RECONCILIATION_ANOMALY = "resolve_reconciliation_anomaly"
 
 
 # Base static permissions granted by membership role.
@@ -77,6 +78,7 @@ ROLE_PERMISSIONS: Final[dict[BusinessRole, frozenset[Permission]]] = {
             Permission.DECLARE_OBSERVED_CASH,
             Permission.CLOSE_SHIFT,
             Permission.VIEW_FINANCIAL_AUDIT,
+            Permission.RESOLVE_RECONCILIATION_ANOMALY,
         }
     ),
     BusinessRole.ADMIN: frozenset(
@@ -103,6 +105,7 @@ ROLE_PERMISSIONS: Final[dict[BusinessRole, frozenset[Permission]]] = {
             Permission.DECLARE_OBSERVED_CASH,
             Permission.CLOSE_SHIFT,
             Permission.VIEW_FINANCIAL_AUDIT,
+            Permission.RESOLVE_RECONCILIATION_ANOMALY,
         }
     ),
     BusinessRole.WORKER: frozenset(

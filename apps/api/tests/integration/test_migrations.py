@@ -15,7 +15,7 @@ from sqlalchemy.pool import NullPool
 pytestmark = pytest.mark.integration
 
 _API_ROOT = Path(__file__).parents[2]
-_HEAD_REVISION = "0017_capture_v2_payment_workflow"
+_HEAD_REVISION = "0018_reconciliation_anomaly_resolutions"
 
 
 async def _create_database(database_url: str, database_name: str) -> None:
@@ -123,6 +123,7 @@ def test_migration_chain_step_by_step(
         "0015_business_branding",
         "0016_plan_subscriptions",
         "0017_capture_v2_payment_workflow",
+        "0018_reconciliation_anomaly_resolutions",
     ]
 
     asyncio.run(_create_database(integration_database_url, database_name))
@@ -629,5 +630,99 @@ def test_migration_0007_digital_payment_evidence_upgrade_and_downgrade(
                 await engine.dispose()
 
         asyncio.run(_verify_downgrade())
+    finally:
+        asyncio.run(_drop_database(integration_database_url, database_name))
+
+
+def test_migration_0018_reconciliation_anomaly_resolutions_upgrade_and_downgrade(
+    integration_database_url: str,
+) -> None:
+    """Validate 0018 creates resolutions table, constraints, trigger, and verifies downgrade."""
+    database_name = f"recon_0018_test_{uuid4().hex}"
+    migration_url = make_url(integration_database_url).set(database=database_name)
+    rendered_migration_url = migration_url.render_as_string(hide_password=False)
+    config = Config(str(_API_ROOT / "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", rendered_migration_url.replace("%", "%%"))
+
+    asyncio.run(_create_database(integration_database_url, database_name))
+    try:
+        # 1. Upgrade to 0017
+        command.upgrade(config, "0017_capture_v2_payment_workflow")
+        assert (
+            asyncio.run(_current_revision(rendered_migration_url))
+            == "0017_capture_v2_payment_workflow"
+        )
+
+        # 2. Upgrade to 0018
+        command.upgrade(config, "0018_reconciliation_anomaly_resolutions")
+        assert (
+            asyncio.run(_current_revision(rendered_migration_url))
+            == "0018_reconciliation_anomaly_resolutions"
+        )
+
+        async def _verify_upgrade() -> None:
+            engine = create_async_engine(rendered_migration_url, poolclass=NullPool)
+            try:
+                async with engine.connect() as conn:
+                    table_exists = await conn.scalar(
+                        text(
+                            "SELECT COUNT(*) FROM information_schema.tables "
+                            "WHERE table_name = 'reconciliation_anomaly_resolutions'"
+                        )
+                    )
+                    assert table_exists == 1
+
+                    constraint_exists = await conn.scalar(
+                        text(
+                            "SELECT COUNT(*) FROM information_schema.table_constraints "
+                            "WHERE table_name = 'reconciliation_anomaly_resolutions' "
+                            "AND constraint_name = "
+                            "'uq_reconciliation_anomaly_resolutions_anomaly_id'"
+                        )
+                    )
+                    assert constraint_exists == 1
+
+                    trigger_exists = await conn.scalar(
+                        text(
+                            "SELECT COUNT(DISTINCT trigger_name) FROM information_schema.triggers "
+                            "WHERE event_object_table = 'reconciliation_anomaly_resolutions' "
+                            "AND trigger_name = 'reconciliation_anomaly_resolutions_append_only'"
+                        )
+                    )
+                    assert trigger_exists == 1
+            finally:
+                await engine.dispose()
+
+        asyncio.run(_verify_upgrade())
+
+        # 3. Downgrade to 0017
+        command.downgrade(config, "0017_capture_v2_payment_workflow")
+        assert (
+            asyncio.run(_current_revision(rendered_migration_url))
+            == "0017_capture_v2_payment_workflow"
+        )
+
+        async def _verify_downgrade() -> None:
+            engine = create_async_engine(rendered_migration_url, poolclass=NullPool)
+            try:
+                async with engine.connect() as conn:
+                    table_exists = await conn.scalar(
+                        text(
+                            "SELECT COUNT(*) FROM information_schema.tables "
+                            "WHERE table_name = 'reconciliation_anomaly_resolutions'"
+                        )
+                    )
+                    assert table_exists == 0
+            finally:
+                await engine.dispose()
+
+        asyncio.run(_verify_downgrade())
+
+        # 4. Re-upgrade to head
+        command.upgrade(config, "head")
+        assert (
+            asyncio.run(_current_revision(rendered_migration_url))
+            == "0018_reconciliation_anomaly_resolutions"
+        )
     finally:
         asyncio.run(_drop_database(integration_database_url, database_name))
