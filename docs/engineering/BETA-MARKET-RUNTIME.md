@@ -35,6 +35,6 @@ Operational topology for the Qadra Beta Release Candidate.
 ## Operational Source of Truth & Live Drift Status
 
 - **Authoritative Source Branch**: `main`.
-- **Verified Runtime Alignment (2026-09-18)**: Render is LIVE on Qadra API commit `9c7fda6`; Supabase is at Alembic `0019_review_extraction_binding`; Firebase is serving the `main` frontend. The previous frontend/backend/database version skew has been removed.
-- **Remaining Configuration Drift**: Render still nominally tracks `feat/beta-market-deploy`, but that branch has been fast-forwarded to the same `9c7fda6` commit as `main`. This is no longer a runtime-code drift, but the branch setting must still be changed permanently to `main` before the temporary beta branch is removed.
+- **Verified Runtime Alignment (2026-09-18)**: Render is LIVE on Qadra Beta RC commit `245187d`; Supabase remains at Alembic `0019_review_extraction_binding`; Firebase Hosting successfully deployed the same `main@245187d` release. Post-deploy smoke verification passed 10/10.
+- **Remaining Configuration Drift**: Render still nominally tracks `feat/beta-market-deploy`, which has been fast-forwarded without force to finalized runtime payload `245187d`. There is no runtime-code drift; only the permanent Render branch setting still needs to be changed to `main` before the temporary beta branch can be removed.
 - **Remediation**: Refer to [DEPLOY-RELEASE-AUDIT.md](file:///docs/engineering/DEPLOY-RELEASE-AUDIT.md) for the permanent branch-convergence runbook and Release Candidate checklist.
