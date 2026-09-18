@@ -54,6 +54,27 @@ describe('PWA Manifest and Service Worker Config Validation', () => {
     expect(hasMaskable).toBe(true);
   });
 
+  it('should brand every user-visible install and metadata surface as Qadra', () => {
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    const indexHtml = fs.readFileSync(path.resolve(webRoot, 'src/index.html'), 'utf8');
+
+    expect(manifest.name).toBe('Qadra - Control de Pagos y Ventas');
+    expect(manifest.short_name).toBe('Qadra');
+    expect(indexHtml).toContain('<title>Qadra</title>');
+    expect(indexHtml).toContain('<meta name="apple-mobile-web-app-title" content="Qadra">');
+    expect(indexHtml).toContain('<noscript>Se requiere JavaScript para utilizar Qadra.</noscript>');
+
+    const legacyBrand = /\brecon(?:\s+platform)?\b/i;
+    expect(JSON.stringify([manifest.name, manifest.short_name, manifest.description])).not.toMatch(legacyBrand);
+    const title = /<title>([^<]*)<\/title>/.exec(indexHtml)?.[1] ?? '';
+    const appleTitle = /apple-mobile-web-app-title" content="([^"]*)"/.exec(indexHtml)?.[1] ?? '';
+    const description = /name="description" content="([^"]*)"/.exec(indexHtml)?.[1] ?? '';
+    const noscript = /<noscript>([^<]*)<\/noscript>/.exec(indexHtml)?.[1] ?? '';
+    for (const text of [title, appleTitle, description, noscript]) {
+      expect(text).not.toMatch(legacyBrand);
+    }
+  });
+
   it('should have generated valid icon files on disk matching manifest', () => {
     expect(fs.existsSync(path.join(iconsDir, 'icon-192x192.png'))).toBe(true);
     expect(fs.existsSync(path.join(iconsDir, 'icon-512x512.png'))).toBe(true);

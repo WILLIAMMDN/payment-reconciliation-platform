@@ -29,7 +29,7 @@ export const DEFAULT_DEV_BUSINESS_ID = environment.devContext.defaultBusinessId;
 export const DEFAULT_DEV_USER_ID = environment.devContext.defaultUserId;
 
 export const DEFAULT_APP_CONFIG: AppConfig = {
-  appName: 'Recon Platform',
+  appName: 'Qadra',
   appVersion: '0.1.0',
   environment: environment.envName,
   apiBaseUrl: environment.apiBaseUrl,

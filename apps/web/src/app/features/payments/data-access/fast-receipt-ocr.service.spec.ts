@@ -38,7 +38,7 @@ describe('FastReceiptOcrService', () => {
     };
 
     const mockConfig: Partial<AppConfig> = {
-      appName: 'Recon Platform',
+      appName: 'Qadra',
       appVersion: '0.1.0',
       environment: 'development',
       apiBaseUrl: 'http://localhost:8000',
