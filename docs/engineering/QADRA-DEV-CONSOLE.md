@@ -23,6 +23,13 @@ powershell -ExecutionPolicy Bypass -File tools/dev/qadra-dev.ps1 start-api
 powershell -ExecutionPolicy Bypass -File tools/dev/qadra-dev.ps1 logs-web
 powershell -ExecutionPolicy Bypass -File tools/dev/qadra-dev.ps1 logs-api
 powershell -ExecutionPolicy Bypass -File tools/dev/qadra-dev.ps1 check
+powershell -ExecutionPolicy Bypass -File tools/dev/qadra-dev.ps1 smoke-live
+```
+
+In Linux / CI / Git Bash environments, the companion smoke script can be run directly:
+
+```bash
+./infra/scripts/smoke-deployment.sh
 ```
 
 ## Operational model
