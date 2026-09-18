@@ -9,6 +9,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
@@ -51,6 +52,199 @@ async def _current_revision(database_url: str) -> str | None:
         async with engine.connect() as connection:
             revision = await connection.scalar(text("SELECT version_num FROM alembic_version"))
             return str(revision) if revision is not None else None
+    finally:
+        await engine.dispose()
+
+
+async def _install_legacy_review_binding(database_url: str) -> None:
+    engine = create_async_engine(database_url, poolclass=NullPool)
+    try:
+        async with engine.begin() as connection:
+            await connection.execute(
+                text(
+                    "ALTER TABLE payment_evidence_reviews DROP CONSTRAINT "
+                    "fk_payment_evidence_reviews_extraction_evidence_business"
+                )
+            )
+            await connection.execute(
+                text(
+                    "ALTER TABLE payment_evidence_extractions DROP CONSTRAINT "
+                    "uq_payment_evidence_extractions_id_evidence_business"
+                )
+            )
+            await connection.execute(
+                text(
+                    "ALTER TABLE payment_evidence_extractions ADD CONSTRAINT "
+                    "uq_payment_evidence_extractions_id_business_id "
+                    "UNIQUE (id, business_id)"
+                )
+            )
+            await connection.execute(
+                text(
+                    "ALTER TABLE payment_evidence_reviews ADD CONSTRAINT "
+                    "fk_payment_evidence_reviews_extraction_business "
+                    "FOREIGN KEY (extraction_id, business_id) "
+                    "REFERENCES payment_evidence_extractions (id, business_id)"
+                )
+            )
+    finally:
+        await engine.dispose()
+
+
+async def _seed_legacy_review_history(
+    database_url: str,
+    *,
+    mismatched_evidence: bool,
+) -> UUID:
+    business_id = uuid4()
+    user_id = uuid4()
+    membership_id = uuid4()
+    payment_id = uuid4()
+    client_capture_id = uuid4()
+    extraction_evidence_id = uuid4()
+    review_evidence_id = uuid4() if mismatched_evidence else extraction_evidence_id
+    extraction_id = uuid4()
+    review_id = uuid4()
+
+    engine = create_async_engine(database_url, poolclass=NullPool)
+    try:
+        async with engine.begin() as connection:
+            await connection.execute(
+                text("INSERT INTO users (id) VALUES (:user_id)"),
+                {"user_id": user_id},
+            )
+            await connection.execute(
+                text(
+                    "INSERT INTO businesses (id, name) "
+                    "VALUES (:business_id, 'Legacy Review Business')"
+                ),
+                {"business_id": business_id},
+            )
+            await connection.execute(
+                text(
+                    "INSERT INTO memberships (id, business_id, user_id, role) "
+                    "VALUES (:membership_id, :business_id, :user_id, 'OWNER')"
+                ),
+                {
+                    "membership_id": membership_id,
+                    "business_id": business_id,
+                    "user_id": user_id,
+                },
+            )
+            await connection.execute(
+                text(
+                    "INSERT INTO payments ("
+                    "id, business_id, shift_id, created_by_user_id, method, amount, currency, "
+                    "verification_status, occurred_at, created_at, source, client_capture_id"
+                    ") VALUES ("
+                    ":payment_id, :business_id, NULL, :user_id, 'YAPE', 10.00, 'PEN', "
+                    "'RECORDED', now(), now(), 'QUICK_CAPTURE', :client_capture_id"
+                    ")"
+                ),
+                {
+                    "payment_id": payment_id,
+                    "business_id": business_id,
+                    "user_id": user_id,
+                    "client_capture_id": client_capture_id,
+                },
+            )
+
+            evidence_rows = [
+                {
+                    "id": extraction_evidence_id,
+                    "storage_key": f"legacy/{extraction_evidence_id}.png",
+                    "sha256": "a" * 64,
+                }
+            ]
+            if mismatched_evidence:
+                evidence_rows.append(
+                    {
+                        "id": review_evidence_id,
+                        "storage_key": f"legacy/{review_evidence_id}.png",
+                        "sha256": "b" * 64,
+                    }
+                )
+            for evidence in evidence_rows:
+                await connection.execute(
+                    text(
+                        "INSERT INTO payment_evidence ("
+                        "id, business_id, payment_id, storage_key, sha256, mime_type, "
+                        "size_bytes, evidence_type, capture_source, status, captured_at, created_at"
+                        ") VALUES ("
+                        ":id, :business_id, :payment_id, :storage_key, :sha256, 'image/png', "
+                        "128, 'PAYMENT_RECEIPT', 'FILE', 'EXTRACTED', now(), now()"
+                        ")"
+                    ),
+                    {
+                        **evidence,
+                        "business_id": business_id,
+                        "payment_id": payment_id,
+                    },
+                )
+
+            await connection.execute(
+                text(
+                    "INSERT INTO payment_evidence_extractions ("
+                    "id, business_id, evidence_id, engine, engine_version, status, attempts, "
+                    "raw_text, fields_json, overall_confidence, error_code, started_at, "
+                    "completed_at, created_at"
+                    ") VALUES ("
+                    ":extraction_id, :business_id, :evidence_id, 'legacy-ocr', '1', "
+                    "'EXTRACTED', 1, 'receipt', '{}'::jsonb, 90, NULL, now(), now(), now()"
+                    ")"
+                ),
+                {
+                    "extraction_id": extraction_id,
+                    "business_id": business_id,
+                    "evidence_id": extraction_evidence_id,
+                },
+            )
+            await connection.execute(
+                text(
+                    "INSERT INTO payment_evidence_reviews ("
+                    "id, business_id, evidence_id, extraction_id, revision, reviewed_by_user_id, "
+                    "corrections_json, effective_fields_json, reason, created_at"
+                    ") VALUES ("
+                    ":review_id, :business_id, :review_evidence_id, :extraction_id, 1, :user_id, "
+                    "'{}'::jsonb, '{}'::jsonb, 'Legacy review retained by migration', now()"
+                    ")"
+                ),
+                {
+                    "review_id": review_id,
+                    "business_id": business_id,
+                    "review_evidence_id": review_evidence_id,
+                    "extraction_id": extraction_id,
+                    "user_id": user_id,
+                },
+            )
+    finally:
+        await engine.dispose()
+
+    return review_id
+
+
+async def _review_count(database_url: str, review_id: UUID) -> int:
+    engine = create_async_engine(database_url, poolclass=NullPool)
+    try:
+        async with engine.connect() as connection:
+            value = await connection.scalar(
+                text("SELECT count(*) FROM payment_evidence_reviews WHERE id = :review_id"),
+                {"review_id": review_id},
+            )
+            return int(value or 0)
+    finally:
+        await engine.dispose()
+
+
+async def _constraint_count(database_url: str, name: str) -> int:
+    engine = create_async_engine(database_url, poolclass=NullPool)
+    try:
+        async with engine.connect() as connection:
+            value = await connection.scalar(
+                text("SELECT count(*) FROM pg_constraint WHERE conname = :name"),
+                {"name": name},
+            )
+            return int(value or 0)
     finally:
         await engine.dispose()
 
@@ -253,72 +447,125 @@ def test_0019_repairs_legacy_review_extraction_binding(
     config = Config(str(_API_ROOT / "alembic.ini"))
     config.set_main_option("sqlalchemy.url", rendered_migration_url.replace("%", "%%"))
 
-    async def _install_legacy_shape() -> None:
-        engine = create_async_engine(rendered_migration_url, poolclass=NullPool)
-        try:
-            async with engine.begin() as connection:
-                await connection.execute(
-                    text(
-                        "ALTER TABLE payment_evidence_reviews DROP CONSTRAINT "
-                        "fk_payment_evidence_reviews_extraction_evidence_business"
-                    )
-                )
-                await connection.execute(
-                    text(
-                        "ALTER TABLE payment_evidence_extractions DROP CONSTRAINT "
-                        "uq_payment_evidence_extractions_id_evidence_business"
-                    )
-                )
-                await connection.execute(
-                    text(
-                        "ALTER TABLE payment_evidence_extractions ADD CONSTRAINT "
-                        "uq_payment_evidence_extractions_id_business_id "
-                        "UNIQUE (id, business_id)"
-                    )
-                )
-                await connection.execute(
-                    text(
-                        "ALTER TABLE payment_evidence_reviews ADD CONSTRAINT "
-                        "fk_payment_evidence_reviews_extraction_business "
-                        "FOREIGN KEY (extraction_id, business_id) "
-                        "REFERENCES payment_evidence_extractions (id, business_id)"
-                    )
-                )
-        finally:
-            await engine.dispose()
-
-    async def _constraint_count(name: str) -> int:
-        engine = create_async_engine(rendered_migration_url, poolclass=NullPool)
-        try:
-            async with engine.connect() as connection:
-                value = await connection.scalar(
-                    text("SELECT count(*) FROM pg_constraint WHERE conname = :name"),
-                    {"name": name},
-                )
-                return int(value or 0)
-        finally:
-            await engine.dispose()
-
     asyncio.run(_create_database(integration_database_url, database_name))
     try:
         command.upgrade(config, "0018_reconciliation_anomaly_resolutions")
-        asyncio.run(_install_legacy_shape())
+        asyncio.run(_install_legacy_review_binding(rendered_migration_url))
+        review_id = asyncio.run(
+            _seed_legacy_review_history(
+                rendered_migration_url,
+                mismatched_evidence=False,
+            )
+        )
+
         command.upgrade(config, "head")
+
         assert asyncio.run(_current_revision(rendered_migration_url)) == _HEAD_REVISION
+        assert asyncio.run(_review_count(rendered_migration_url, review_id)) == 1
         assert (
             asyncio.run(
-                _constraint_count("fk_payment_evidence_reviews_extraction_evidence_business")
+                _constraint_count(
+                    rendered_migration_url,
+                    "fk_payment_evidence_reviews_extraction_evidence_business",
+                )
             )
             == 1
         )
         assert (
-            asyncio.run(_constraint_count("uq_payment_evidence_extractions_id_evidence_business"))
+            asyncio.run(
+                _constraint_count(
+                    rendered_migration_url,
+                    "uq_payment_evidence_extractions_id_evidence_business",
+                )
+            )
             == 1
         )
         assert (
-            asyncio.run(_constraint_count("fk_payment_evidence_reviews_extraction_business")) == 0
+            asyncio.run(
+                _constraint_count(
+                    rendered_migration_url,
+                    "fk_payment_evidence_reviews_extraction_business",
+                )
+            )
+            == 0
         )
-        assert asyncio.run(_constraint_count("uq_payment_evidence_extractions_id_business_id")) == 0
+        assert (
+            asyncio.run(
+                _constraint_count(
+                    rendered_migration_url,
+                    "uq_payment_evidence_extractions_id_business_id",
+                )
+            )
+            == 0
+        )
+    finally:
+        asyncio.run(_drop_database(integration_database_url, database_name))
+
+
+def test_0019_fails_closed_on_mismatched_legacy_review_binding(
+    integration_database_url: str,
+) -> None:
+    database_name = f"recon_review_binding_invalid_{uuid4().hex}"
+    migration_url = make_url(integration_database_url).set(database=database_name)
+    rendered_migration_url = migration_url.render_as_string(hide_password=False)
+    config = Config(str(_API_ROOT / "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", rendered_migration_url.replace("%", "%%"))
+
+    asyncio.run(_create_database(integration_database_url, database_name))
+    try:
+        command.upgrade(config, "0018_reconciliation_anomaly_resolutions")
+        asyncio.run(_install_legacy_review_binding(rendered_migration_url))
+        review_id = asyncio.run(
+            _seed_legacy_review_history(
+                rendered_migration_url,
+                mismatched_evidence=True,
+            )
+        )
+
+        with pytest.raises(IntegrityError):
+            command.upgrade(config, "head")
+
+        assert (
+            asyncio.run(_current_revision(rendered_migration_url))
+            == "0018_reconciliation_anomaly_resolutions"
+        )
+        assert asyncio.run(_review_count(rendered_migration_url, review_id)) == 1
+        assert (
+            asyncio.run(
+                _constraint_count(
+                    rendered_migration_url,
+                    "fk_payment_evidence_reviews_extraction_evidence_business",
+                )
+            )
+            == 0
+        )
+        assert (
+            asyncio.run(
+                _constraint_count(
+                    rendered_migration_url,
+                    "uq_payment_evidence_extractions_id_evidence_business",
+                )
+            )
+            == 0
+        )
+        assert (
+            asyncio.run(
+                _constraint_count(
+                    rendered_migration_url,
+                    "fk_payment_evidence_reviews_extraction_business",
+                )
+            )
+            == 1
+        )
+        assert (
+            asyncio.run(
+                _constraint_count(
+                    rendered_migration_url,
+                    "uq_payment_evidence_extractions_id_business_id",
+                )
+            )
+            == 1
+        )
     finally:
         asyncio.run(_drop_database(integration_database_url, database_name))
 
@@ -801,5 +1048,173 @@ def test_migration_0018_reconciliation_anomaly_resolutions_upgrade_and_downgrade
         # 4. Re-upgrade to head
         command.upgrade(config, "head")
         assert asyncio.run(_current_revision(rendered_migration_url)) == _HEAD_REVISION
+    finally:
+        asyncio.run(_drop_database(integration_database_url, database_name))
+
+
+def test_0018_downgrade_refuses_to_destroy_resolution_history(
+    integration_database_url: str,
+) -> None:
+    database_name = f"recon_0018_downgrade_guard_{uuid4().hex}"
+    migration_url = make_url(integration_database_url).set(database=database_name)
+    rendered_migration_url = migration_url.render_as_string(hide_password=False)
+    config = Config(str(_API_ROOT / "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", rendered_migration_url.replace("%", "%%"))
+
+    user_id = uuid4()
+    business_id = uuid4()
+    membership_id = uuid4()
+    branch_id = uuid4()
+    register_id = uuid4()
+    shift_id = uuid4()
+    run_id = uuid4()
+    anomaly_id = uuid4()
+    resolution_id = uuid4()
+
+    async def _insert_resolution_history() -> None:
+        engine = create_async_engine(rendered_migration_url, poolclass=NullPool)
+        try:
+            async with engine.begin() as connection:
+                await connection.execute(
+                    text("INSERT INTO users (id) VALUES (:user_id)"),
+                    {"user_id": user_id},
+                )
+                await connection.execute(
+                    text(
+                        "INSERT INTO businesses (id, name) "
+                        "VALUES (:business_id, 'Resolution Guard Business')"
+                    ),
+                    {"business_id": business_id},
+                )
+                await connection.execute(
+                    text(
+                        "INSERT INTO memberships (id, business_id, user_id, role) "
+                        "VALUES (:membership_id, :business_id, :user_id, 'OWNER')"
+                    ),
+                    {
+                        "membership_id": membership_id,
+                        "business_id": business_id,
+                        "user_id": user_id,
+                    },
+                )
+                await connection.execute(
+                    text(
+                        "INSERT INTO branches (id, business_id, name) "
+                        "VALUES (:branch_id, :business_id, 'Principal')"
+                    ),
+                    {"branch_id": branch_id, "business_id": business_id},
+                )
+                await connection.execute(
+                    text(
+                        "INSERT INTO registers (id, business_id, branch_id, name, code) "
+                        "VALUES (:register_id, :business_id, :branch_id, 'Caja', 'C-001')"
+                    ),
+                    {
+                        "register_id": register_id,
+                        "business_id": business_id,
+                        "branch_id": branch_id,
+                    },
+                )
+                await connection.execute(
+                    text(
+                        "INSERT INTO shifts ("
+                        "id, business_id, register_id, opened_by_user_id, opening_cash, "
+                        "status, currency"
+                        ") VALUES ("
+                        ":shift_id, :business_id, :register_id, :user_id, 0, 'OPEN', 'PEN'"
+                        ")"
+                    ),
+                    {
+                        "shift_id": shift_id,
+                        "business_id": business_id,
+                        "register_id": register_id,
+                        "user_id": user_id,
+                    },
+                )
+                await connection.execute(
+                    text(
+                        "INSERT INTO reconciliation_runs ("
+                        "id, business_id, shift_id, status, started_at, completed_at, "
+                        "created_by_user_id, request_id, cash_close_difference, created_at"
+                        ") VALUES ("
+                        ":run_id, :business_id, :shift_id, 'COMPLETED', now(), now(), "
+                        ":user_id, 'rc-0018-downgrade-guard', NULL, now()"
+                        ")"
+                    ),
+                    {
+                        "run_id": run_id,
+                        "business_id": business_id,
+                        "shift_id": shift_id,
+                        "user_id": user_id,
+                    },
+                )
+                await connection.execute(
+                    text(
+                        "INSERT INTO reconciliation_anomalies ("
+                        "id, business_id, reconciliation_run_id, shift_id, type, status, "
+                        "details_json, created_at"
+                        ") VALUES ("
+                        ":anomaly_id, :business_id, :run_id, :shift_id, "
+                        "'PAYMENT_WITHOUT_SALE', 'OPEN', "
+                        '\'{"reason_code":"test_guard"}\'::jsonb, now()'
+                        ")"
+                    ),
+                    {
+                        "anomaly_id": anomaly_id,
+                        "business_id": business_id,
+                        "run_id": run_id,
+                        "shift_id": shift_id,
+                    },
+                )
+                await connection.execute(
+                    text(
+                        "INSERT INTO reconciliation_anomaly_resolutions ("
+                        "id, business_id, shift_id, reconciliation_run_id, anomaly_id, "
+                        "resolved_by_user_id, reason, resolved_at, created_at"
+                        ") VALUES ("
+                        ":resolution_id, :business_id, :shift_id, :run_id, :anomaly_id, "
+                        ":user_id, 'Verified operator resolution', now(), now()"
+                        ")"
+                    ),
+                    {
+                        "resolution_id": resolution_id,
+                        "business_id": business_id,
+                        "shift_id": shift_id,
+                        "run_id": run_id,
+                        "anomaly_id": anomaly_id,
+                        "user_id": user_id,
+                    },
+                )
+        finally:
+            await engine.dispose()
+
+    async def _resolution_count() -> int:
+        engine = create_async_engine(rendered_migration_url, poolclass=NullPool)
+        try:
+            async with engine.connect() as connection:
+                value = await connection.scalar(
+                    text(
+                        "SELECT count(*) FROM reconciliation_anomaly_resolutions "
+                        "WHERE id = :resolution_id"
+                    ),
+                    {"resolution_id": resolution_id},
+                )
+                return int(value or 0)
+        finally:
+            await engine.dispose()
+
+    asyncio.run(_create_database(integration_database_url, database_name))
+    try:
+        command.upgrade(config, "0018_reconciliation_anomaly_resolutions")
+        asyncio.run(_insert_resolution_history())
+
+        with pytest.raises(DBAPIError, match="cannot downgrade 0018"):
+            command.downgrade(config, "0017_capture_v2_payment_workflow")
+
+        assert (
+            asyncio.run(_current_revision(rendered_migration_url))
+            == "0018_reconciliation_anomaly_resolutions"
+        )
+        assert asyncio.run(_resolution_count()) == 1
     finally:
         asyncio.run(_drop_database(integration_database_url, database_name))

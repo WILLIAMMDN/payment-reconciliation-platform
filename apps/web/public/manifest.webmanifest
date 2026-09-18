@@ -1,6 +1,6 @@
 {
-  "name": "Recon Platform - Control de Pagos y Ventas",
-  "short_name": "Recon",
+  "name": "Qadra - Control de Pagos y Ventas",
+  "short_name": "Qadra",
   "description": "Plataforma de ventas, pagos, evidencias y arqueo de caja",
   "start_url": "/",
   "scope": "/",

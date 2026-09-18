@@ -16,10 +16,10 @@ describe('AppComponent', () => {
     expect(app).toBeTruthy();
   });
 
-  it('should have title Recon Platform', () => {
+  it('should have title Qadra', () => {
     const fixture = TestBed.createComponent(AppComponent);
     const app = fixture.componentInstance;
-    expect(app.title).toBe('Recon Platform');
+    expect(app.title).toBe('Qadra');
   });
 
   it('should contain a router-outlet for views', () => {
