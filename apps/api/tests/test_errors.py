@@ -1,5 +1,8 @@
 """HTTP error boundary tests."""
 
+import logging
+from http import HTTPStatus
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -49,3 +52,28 @@ def test_application_error_is_translated_without_sensitive_detail(
         record for record in caplog.records if record.getMessage() == "application_error"
     )
     assert application_error_record.__dict__["request_id"] == "error-test-1234"
+    assert application_error_record.levelno == logging.ERROR
+    assert application_error_record.__dict__["status_code"] == 500
+
+
+def test_client_application_error_is_logged_as_info(caplog: pytest.LogCaptureFixture) -> None:
+    test_app = FastAPI()
+    register_error_handlers(test_app)
+
+    @test_app.get("/test/unauthorized")
+    async def fail() -> None:
+        raise ApplicationError(
+            code="authentication_required",
+            message="missing token",
+            status_code=HTTPStatus.UNAUTHORIZED,
+            public_detail="Authentication is required.",
+        )
+
+    with caplog.at_level(logging.INFO), TestClient(test_app) as client:
+        response = client.get("/test/unauthorized")
+
+    assert response.status_code == 401
+    record = next(record for record in caplog.records if record.getMessage() == "application_error")
+    assert record.levelno == logging.INFO
+    assert record.__dict__["application_code"] == "authentication_required"
+    assert record.__dict__["status_code"] == 401

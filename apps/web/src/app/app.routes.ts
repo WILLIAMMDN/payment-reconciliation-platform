@@ -1,5 +1,4 @@
 import { Routes } from '@angular/router';
-import { ShellComponent } from './layout/shell/shell.component';
 import { permissionGuard } from './core/guards/permission.guard';
 import { authGuard } from './core/guards/auth.guard';
 import { PRELOAD_PRIMARY_ROUTE } from './core/routing/primary-routes-preload.strategy';
@@ -30,7 +29,8 @@ export const routes: Routes = [
   },
   {
     path: '',
-    component: ShellComponent,
+    loadComponent: () =>
+      import('./layout/shell/shell.component').then((m) => m.ShellComponent),
     canActivate: [authGuard],
     children: [
       {

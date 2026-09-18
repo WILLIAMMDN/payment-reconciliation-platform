@@ -49,9 +49,14 @@ async def application_error_handler(request: Request, exc: Exception) -> JSONRes
     detail = (
         application_error.public_detail if application_error else "An unexpected error occurred."
     )
-    logger.error(
+    log_method = logger.error if status >= HTTPStatus.INTERNAL_SERVER_ERROR else logger.info
+    log_method(
         "application_error",
-        extra={"application_code": application_code, "error_type": type(exc).__name__},
+        extra={
+            "application_code": application_code,
+            "error_type": type(exc).__name__,
+            "status_code": status.value,
+        },
     )
     return _problem_response(
         request,
