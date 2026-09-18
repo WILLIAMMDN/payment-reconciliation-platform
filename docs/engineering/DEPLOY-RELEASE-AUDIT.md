@@ -1,8 +1,8 @@
 # Qadra Beta Release Candidate: Deployment & Release Infrastructure Audit
 
 **Date**: 2026-09-18
-**Status**: Authoritative Operational Reference — Release Candidate 1 (RC1)
-**Source of Truth Base**: `origin/main` at `9c7fda65c561a6a615d1c05d961981e67b30d73d`
+**Status**: Authoritative Operational Reference — Beta RC Finalized
+**Finalized Beta RC Release Payload**: `245187d825737454cb5801a685741382b52eff55` (PR #54); `main` remains the authoritative branch for subsequent changes.
 **Identity Rule**: Qadra is NOT DAEMON.
 
 ---
@@ -31,7 +31,7 @@ This matrix contrasts the **Repository-Authoritative Desired Topology** (frozen 
 | Service Component | Hosting Platform | Target Resource / Project | Desired Source Branch & Revision | Verified Live State (Active Environment) | Drift Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Web Frontend (PWA)** | Firebase Hosting | Site `qadra` in project `payment-reconciliation-beta-pe` | `main` (auto via `.github/workflows/firebase-hosting-merge.yml`) | Deployed automatically on merge to `main`. Serving latest Angular 22 app shell. | **ALIGNED** |
-| **Backend API & Outbox** | Render Web Service | Service `payment-reconciliation-beta-api` | `main` (`9c7fda6` verified baseline) | LIVE on commit `9c7fda6`. Render still nominally tracks `feat/beta-market-deploy`, but that branch is fast-forwarded to the same commit as `main`. | **RUNTIME ALIGNED / CONFIG DRIFT** |
+| **Backend API & Outbox** | Render Web Service | Service `payment-reconciliation-beta-api` | `main` (`245187d` finalized Beta RC) | LIVE on commit `245187d`. Render still nominally tracks `feat/beta-market-deploy`, but that branch is fast-forwarded to the same commit as `main`. | **RUNTIME ALIGNED / CONFIG DRIFT** |
 | **Database Schema** | Supabase Cloud (PostgreSQL) | Project `okkbcwlxpqlkbqrzzeak` | Alembic HEAD `0019_review_extraction_binding` | Alembic revision `0019_review_extraction_binding`; `reconciliation_anomaly_resolutions` exists in production. | **ALIGNED** |
 | **Queue / Cache** | Render Key-Value | `payment-reconciliation-beta-redis` | Internal standing Redis 7.4 instance | Standing instance active (`redis://red-daji956k1f9s73doo1ng:6379/0`). | **ALIGNED** |
 | **OCR Pipeline** | Supabase Functions / Browser | Function `receipt-ocr` / client `tesseract.js` | Supabase Edge Function (OCR.space engine 2) + browser advisory | Local Tesseract retired from Render container per ADR-012/ADR-013. | **ALIGNED** |
@@ -42,7 +42,7 @@ This matrix contrasts the **Repository-Authoritative Desired Topology** (frozen 
 ## 3. Production Drift Analysis & Stale Documentation Correction
 
 ### 3.1 Contradictions Corrected in this Audit
-1. **Render Tracking Branch**: Render is still configured to track `feat/beta-market-deploy`; however, on 2026-09-18 that branch was safely fast-forwarded without force to `main@9c7fda6`, and Render deployed that commit successfully. Runtime code is aligned now, while the permanent branch setting remains to be changed to `main`.
+1. **Render Tracking Branch**: Render is still configured to track `feat/beta-market-deploy`; however, on 2026-09-18 that branch was safely fast-forwarded without force to finalized `main@245187d`, and Render deployed that exact commit successfully. Runtime code is aligned; the remaining task is only to change the permanent Render branch setting to `main`.
 2. **Live Database Head**: The previous `0017` production state has already been remediated. The deployed entrypoint applied `0018_reconciliation_anomaly_resolutions` and `0019_review_extraction_binding` before traffic, and live Supabase is now at `0019_review_extraction_binding`.
 3. **Container Runtime Version**: Previous documentation referenced Python 3.13 for Render. The repository's Dockerfiles ([Dockerfile](file:///Dockerfile) and [infra/docker/beta.Dockerfile](file:///infra/docker/beta.Dockerfile)) and lockfile lock Python 3.12 (`python:3.12.12-slim-bookworm`).
 4. **Render OCR Status**: Stale references suggesting Render runs OCR have been clarified. Render is strictly an API and outbox dispatcher runtime; OCR has been retired to Supabase Edge Functions and browser-local advisory OCR per ADR-012 and ADR-013.
@@ -54,7 +54,7 @@ During earlier beta deployment experimentation, the feature branch `feat/beta-ma
 - `2da14d3` / `377b92a`: Continuous deployment to Firebase Hosting from `main`.
 - `1b9fda9` / `82dedb9`: User profile settings and secured avatar storage.
 
-That branch mismatch previously caused Firebase to serve newer frontend behavior while Render and Supabase lagged. On 2026-09-18 the temporary Render branch was fast-forwarded to `main@9c7fda6`; Render redeployed successfully and the entrypoint migrated Supabase to `0019`, eliminating the runtime version skew. The remaining task is configuration hygiene: point Render directly at `main` so the drift cannot recur.
+That branch mismatch previously caused Firebase to serve newer frontend behavior while Render and Supabase lagged. On 2026-09-18 the temporary Render branch was first synchronized to `main@9c7fda6` to remove the dangerous runtime skew, then synchronized again to finalized Beta RC `main@245187d` after PR #54 merged. Render deployed `245187d` LIVE, Firebase deployed the same `main` revision successfully, and the final production smoke passed 10/10. The remaining task is configuration hygiene: point Render directly at `main` so the drift cannot recur.
 
 ---
 
@@ -141,7 +141,7 @@ To verify live operational readiness across all tiers without requiring authenti
 | :---: | :--- | :--- | :--- | :---: | :---: |
 | **1** | **Monorepo CI Gates** | GitHub Actions workflows on `main` | `Web CI`, `API CI`, `Worker CI` all green | **PASS** | YES (must remain green) |
 | **2** | **Firebase Hosting Deployment** | `firebase-hosting-merge.yml` run history | Live channel deployed from `main` | **PASS** | NO (verified live) |
-| **3** | **Render Service Tracking Branch** | Render Dashboard Settings | Tracking branch is set to `main` | **ACTION REQUIRED** (`feat/beta-market-deploy` currently mirrors `main@9c7fda6`) | **YES** |
+| **3** | **Render Service Tracking Branch** | Render Dashboard Settings | Tracking branch is set to `main` | **ACTION REQUIRED** (`feat/beta-market-deploy` currently points to finalized runtime payload `245187d`) | **YES** |
 | **4** | **Supabase Database Schema** | Alembic migration state | Head revision is `0019_review_extraction_binding` | **PASS** (`0019_review_extraction_binding`) | **NO** |
 | **5** | **API Liveness Probe** | `curl https://.../health` | HTTP 200, `{"status":"alive"}` | **PASS** | NO |
 | **6** | **API Database Readiness Probe** | `curl https://.../ready` | HTTP 200, `{"database":"available"}` | **PASS** | NO |
@@ -153,8 +153,8 @@ To verify live operational readiness across all tiers without requiring authenti
 | **12** | **Full Smoke Suite** | `smoke-deployment.sh` / `smoke-live` | 10/10 checks pass | **PASS** | NO |
 
 **Release State**:
-- **Repository baseline**: `main@9c7fda6` is healthy and production-compatible; final RC integration still adds the reviewed branding and release-tooling commits before merge.
-- **Live runtime alignment**: API `9c7fda6`, database `0019`, and Firebase frontend are aligned. The remaining production blocker is the permanent Render branch setting (`feat/beta-market-deploy` → `main`), followed by the final post-merge deployment smoke.
+- **Finalized release payload**: Qadra Beta RC is commit `245187d` from PR #54; it merged after Web, API, and Worker CI passed, including PostgreSQL-backed migration regressions. `main` remains authoritative for later documentation or product changes.
+- **Live runtime alignment**: Render API `245187d`, Firebase frontend `245187d`, and database `0019` are aligned. Final production smoke passed 10/10 and Qadra PWA branding is live. The only remaining release-infrastructure blocker is the permanent Render branch setting (`feat/beta-market-deploy` → `main`).
 
 ---
 
@@ -175,7 +175,7 @@ To verify live operational readiness across all tiers without requiring authenti
 ### 7.2 Backend / API (Render Web Service)
 - **Live Endpoint**: `https://payment-reconciliation-beta-api.onrender.com`
 - **Tracked Repository**: `WILLIAMMDN/payment-reconciliation-platform`
-- **Target Tracking Branch**: `main`
+- **Target Tracking Branch**: `main` (current Render configuration still tracks `feat/beta-market-deploy`, which points to finalized runtime payload `245187d`)
 - **Runtime Configuration**:
   - Multi-stage Docker build based on Python 3.12 ([Dockerfile](file:///Dockerfile) / [infra/docker/beta.Dockerfile](file:///infra/docker/beta.Dockerfile)).
   - Startup script: [infra/docker/beta-entrypoint.sh](file:///infra/docker/beta-entrypoint.sh).
