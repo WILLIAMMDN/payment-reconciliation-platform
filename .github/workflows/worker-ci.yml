@@ -15,7 +15,7 @@ concurrency:
 jobs:
   worker-ci:
     name: Worker Quality Gates
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, qadra]
     services:
       postgres:
         image: postgres:18-alpine
@@ -100,3 +100,7 @@ jobs:
 
       - name: Smoke test local worker runtime
         run: infra/scripts/smoke-worker-runtime.sh
+
+      - name: Clean self-hosted Docker state
+        if: always()
+        run: docker compose down --volumes --remove-orphans || true
