@@ -37,6 +37,7 @@ export interface PaymentRead {
   readonly duplicate_status?: string;
   readonly source?: 'QADRA_SALE' | 'QUICK_CAPTURE' | 'EXTERNAL_SYSTEM';
   readonly client_capture_id?: string | null;
+  readonly external_sale_id?: string | null;
   readonly occurred_at: string;
   readonly created_at: string;
   readonly allocation: PaymentAllocationRead | null;

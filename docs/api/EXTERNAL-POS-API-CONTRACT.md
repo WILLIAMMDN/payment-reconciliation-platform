@@ -126,3 +126,37 @@ PLAZITA POS
 
 Uripa and Andahuaylas remain separate Branch contexts under the same Business and can therefore be
 aggregated or filtered centrally without duplicating the merchant's POS.
+
+## Web workflow
+
+The Angular application exposes the integration at `/integrations`.
+
+Users with `view_payment` can see imported POS sales. Users with
+`manage_business_settings` can create the POS connection, map external branch/register
+references and import CSV files. Users with both `create_digital_payment` and
+`create_payment_evidence` can register a digital payment from an imported sale and upload
+its payment receipt in the same flow.
+
+## CSV fallback contract
+
+CSV is a fallback for merchants whose POS does not provide an API/webhook. One row represents
+one product line; rows that share the same sale identity are grouped into one ExternalSale.
+
+Required columns:
+
+`external_sale_id,external_branch_ref,external_register_ref,occurred_at,total_amount,currency,line_number,description,quantity,subtotal`
+
+Optional columns:
+
+`sale_number,external_product_id,sku,unit_price`
+
+Example:
+
+~~~csv
+external_sale_id,sale_number,external_branch_ref,external_register_ref,occurred_at,total_amount,currency,line_number,external_product_id,sku,description,quantity,unit_price,subtotal
+A-004381,B001-004381,URIPA,CAJA-01,2026-09-18T18:42:00-05:00,27.50,PEN,1,P-100,COCA-500,Coca Cola 500 ml,2,5.00,10.00
+A-004381,B001-004381,URIPA,CAJA-01,2026-09-18T18:42:00-05:00,27.50,PEN,2,P-200,DET-01,Detergente,1,12.50,12.50
+~~~
+
+The browser parses and groups the CSV, then sends each sale through the same idempotent API used
+by direct POS integrations. CSV therefore does not create a separate financial path.
