@@ -1,14 +1,15 @@
 """Focused unit coverage for the external POS integration slice."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime
 from decimal import Decimal
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from recon_api.modules.external_sales.application import use_cases as external_use_cases
 from recon_api.modules.external_sales.application.use_cases import (
@@ -29,7 +30,7 @@ class _ScalarResult:
     def __init__(self, values: Iterable[Any]) -> None:
         self._values = list(values)
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Any]:
         return iter(self._values)
 
 
@@ -142,7 +143,7 @@ async def test_import_external_sale_preserves_pos_items_and_location_mapping(
     )
     session = FakeAsyncSession([system, None, mapping])
 
-    result = await ExternalPosService(session).import_sale(
+    result = await ExternalPosService(cast(AsyncSession, session)).import_sale(
         business_id=business_id,
         business_currency="PEN",
         actor_user_id=user_id,
@@ -220,7 +221,7 @@ async def test_external_sale_payment_uses_external_system_origin(
     )
     session = FakeAsyncSession([sale, None])
 
-    result = await ExternalPosService(session).record_external_payment(
+    result = await ExternalPosService(cast(AsyncSession, session)).record_external_payment(
         business_id=business_id,
         business_currency="PEN",
         actor_user_id=user_id,
