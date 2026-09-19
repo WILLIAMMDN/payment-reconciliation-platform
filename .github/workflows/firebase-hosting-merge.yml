@@ -15,7 +15,7 @@ concurrency:
 jobs:
   build_and_deploy:
     name: Build and Deploy to Firebase Hosting
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, qadra]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

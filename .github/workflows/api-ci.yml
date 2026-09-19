@@ -16,7 +16,7 @@ concurrency:
 jobs:
   api-ci:
     name: API Quality Gates
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, qadra]
     services:
       postgres:
         image: postgres:18-alpine
@@ -83,3 +83,7 @@ jobs:
 
       - name: API startup smoke check
         run: uv run --package recon-api python3 -c "from recon_api.bootstrap.app_factory import create_app; app = create_app(); assert app is not None"
+
+      - name: Clean self-hosted Docker state
+        if: always()
+        run: docker compose down --volumes --remove-orphans || true
