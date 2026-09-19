@@ -1,6 +1,6 @@
-<div class="cash-page-container">
+<div class="cash-page-container q-page">
   <!-- Page Header -->
-  <div class="page-header">
+  <div class="page-header q-page-header">
     <div class="header-titles">
       <h2 class="page-title">Posición de Caja & Arqueo</h2>
       <p class="page-subtitle">Segregación estricta entre efectivo en gaveta y medios de cobro electrónicos</p>
@@ -32,10 +32,7 @@
         </button>
       } @else if (activeClose(); as close) {
         <div class="closed-status-banner">
-          <span class="closed-status-indicator">
-            <span class="status-dot dot-closed" aria-hidden="true"></span>
-            <span>Turno Cerrado</span>
-          </span>
+          <app-status-tag label="Turno Cerrado" tone="neutral" size="md"></app-status-tag>
           <app-cash-difference-badge
             [status]="close.status"
             [differenceAmount]="close.difference_amount"

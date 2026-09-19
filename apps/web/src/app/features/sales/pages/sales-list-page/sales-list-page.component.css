@@ -338,3 +338,199 @@
     align-items: center;
   }
 }
+
+/* Qadra Visual System v2 */
+.sales-page-container {
+  max-width: var(--recon-content-max);
+}
+
+.page-header {
+  margin-bottom: 18px;
+}
+
+.page-title {
+  margin: 0;
+  color: var(--recon-color-ink-strong);
+  font-size: 24px;
+  font-weight: var(--recon-font-weight-bold);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+
+.page-subtitle {
+  margin-top: 5px;
+  color: var(--recon-color-slate);
+  font-size: 13px;
+}
+
+.stats-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 220px));
+  gap: 0;
+  width: fit-content;
+  margin-bottom: 14px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--recon-color-border);
+  border-radius: var(--recon-radius-lg);
+}
+
+.stat-item,
+.stat-item:first-child,
+.stat-item.highlight {
+  min-height: 64px;
+  padding: 12px 16px;
+  background: #fff;
+  border: 0;
+}
+
+.stat-item + .stat-item {
+  border-left: 1px solid var(--recon-color-border);
+}
+
+.stat-label {
+  color: var(--recon-color-slate);
+  font-size: 10px;
+  font-weight: var(--recon-font-weight-bold);
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+.stat-value {
+  color: var(--recon-color-ink-strong);
+  font-size: 19px;
+  font-weight: var(--recon-font-weight-bold);
+}
+
+.filter-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  background: #fff;
+  border: 1px solid var(--recon-color-border);
+  border-radius: var(--recon-radius-lg);
+}
+
+.filter-label {
+  color: var(--recon-color-slate);
+  font-size: 11px;
+  font-weight: var(--recon-font-weight-bold);
+  white-space: nowrap;
+}
+
+.filter-btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.filter-btn {
+  min-height: 32px;
+  padding: 0 10px;
+  color: var(--recon-color-slate);
+  font-size: 11px;
+  font-weight: var(--recon-font-weight-semibold);
+  background: #fff;
+  border: 1px solid var(--recon-color-border);
+  border-radius: var(--recon-radius-sm);
+}
+
+.filter-btn:hover {
+  color: var(--recon-color-primary);
+  border-color: var(--recon-color-primary);
+}
+
+.filter-btn.active {
+  color: #fff;
+  background: var(--recon-color-primary);
+  border-color: var(--recon-color-primary);
+}
+
+.table-container {
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--recon-color-border);
+  border-radius: var(--recon-radius-lg);
+}
+
+.recon-table th {
+  color: var(--recon-color-slate);
+  font-size: 10px;
+  font-weight: var(--recon-font-weight-bold);
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+  background: var(--recon-color-surface-subtle);
+}
+
+.sale-tag,
+.sale-tag-link {
+  color: var(--recon-color-primary);
+  font-size: 11px;
+  font-weight: var(--recon-font-weight-bold);
+  background: transparent;
+  border: 0;
+}
+
+.btn-table-action {
+  min-height: 30px;
+  padding: 0 9px;
+  color: var(--recon-color-primary);
+  font-size: 11px;
+  font-weight: var(--recon-font-weight-bold);
+  background: #fff;
+  border: 1px solid var(--recon-color-primary);
+  border-radius: var(--recon-radius-sm);
+}
+
+.btn-table-action:hover {
+  color: #fff;
+  background: var(--recon-color-primary);
+}
+
+@media (max-width: 768px) {
+  .stats-bar {
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+
+  .filter-container {
+    align-items: flex-start;
+    flex-direction: column;
+    margin-right: -16px;
+    margin-left: -16px;
+    padding: 12px 16px;
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+  }
+
+  .filter-btn-group {
+    width: 100%;
+  }
+
+  .filter-btn {
+    flex: 1;
+  }
+
+  .mobile-cards-list {
+    margin-right: -16px;
+    margin-left: -16px;
+    border-top: 1px solid var(--recon-color-border);
+  }
+
+  .mobile-sale-card {
+    padding: 14px 16px;
+    background: #fff;
+    border-bottom: 1px solid var(--recon-color-border);
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .mobile-card-action {
+    color: var(--recon-color-primary);
+    font-weight: var(--recon-font-weight-bold);
+  }
+}

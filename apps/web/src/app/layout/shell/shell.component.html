@@ -109,10 +109,6 @@
             <span>Cerrar sesión</span>
           </button>
         }
-        <div class="status-indicator">
-          <span class="status-dot" aria-hidden="true"></span>
-          <span class="status-label">Operación activa</span>
-        </div>
       </div>
     </aside>
 
@@ -185,18 +181,11 @@
               data-testid="network-status-badge"
               aria-label="Sin conexión"
             >
-              <span class="network-dot offline" aria-hidden="true"></span>
+              <span nz-icon nzType="disconnect" aria-hidden="true"></span>
               <span class="badge-text">Sin conexión</span>
             </span>
           } @else {
-            <span
-              class="network-badge badge-online"
-              data-testid="network-status-badge"
-              aria-label="En línea"
-            >
-              <span class="network-dot online" aria-hidden="true"></span>
-              <span class="visually-hidden">En línea</span>
-            </span>
+            <span class="visually-hidden" data-testid="network-status-badge">En línea</span>
           }
         </div>
       </header>

@@ -491,20 +491,6 @@
   color: var(--recon-color-slate);
 }
 
-.status-dot-active {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--recon-radius-sm);
-  background-color: var(--recon-color-success);
-}
-
-.status-dot-inactive {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--recon-radius-sm);
-  background-color: var(--recon-color-danger);
-}
-
 /* Actions Column */
 .action-buttons-group {
   display: inline-flex;

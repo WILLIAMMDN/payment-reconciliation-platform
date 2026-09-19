@@ -666,3 +666,72 @@
   .type-selector-grid{grid-template-columns:1fr;}
   .mobile-movement-side .btn-action-revert{min-height:44px;padding:0 10px;}
 }
+
+/* Qadra Visual System v2
+ * Page/header/button primitives are inherited from the shared authenticated-route system.
+ */
+
+.closed-status-banner {
+  gap: 8px;
+  background: transparent;
+  border: 0;
+}
+
+.section-card {
+  margin-bottom: 14px;
+  padding: 0;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--recon-color-border);
+  border-radius: var(--recon-radius-lg);
+  box-shadow: none;
+}
+
+.cash-formula-grid {
+  padding: 18px;
+  gap: 8px;
+  background: var(--recon-color-surface);
+}
+
+.metric-box {
+  min-height: 112px;
+  padding: 14px;
+  background: #fff;
+  border: 1px solid var(--recon-color-border);
+  border-radius: var(--recon-radius-md);
+}
+
+.metric-box.result-box {
+  color: #fff;
+  background: var(--recon-color-primary);
+  border-color: var(--recon-color-primary);
+}
+
+.metric-box.result-box .metric-label,
+.metric-box.result-box .metric-note,
+.metric-box.result-box .expected-label {
+  color: inherit;
+}
+
+.metric-label {
+  color: var(--recon-color-slate);
+  font-size: 10px;
+  font-weight: var(--recon-font-weight-bold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.metric-note {
+  color: var(--recon-color-muted);
+  font-size: 10px;
+}
+
+.operator-sign {
+  color: var(--recon-color-slate);
+  font-weight: var(--recon-font-weight-bold);
+}
+
+.table-container {
+  border: 0;
+  border-radius: 0;
+}

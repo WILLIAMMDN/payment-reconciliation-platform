@@ -20,11 +20,12 @@ import {
   TeamMember,
 } from '../../data-access/team-http.models';
 import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
+import { StatusTagComponent } from '../../../../shared/ui/status-tag/status-tag.component';
 
 @Component({
   selector: 'app-team-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzIconDirective],
+  imports: [CommonModule, FormsModule, NzIconDirective, StatusTagComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './team-page.component.html',
   styleUrl: './team-page.component.css',

@@ -1,36 +1,17 @@
-/* Import framework-agnostic design tokens */
 @import '../../../packages/design-tokens/src/tokens.css';
-
-/* Import NG-ZORRO CSS variable base stylesheet */
 @import 'ng-zorro-antd/ng-zorro-antd.variable.min.css';
 
-/*
- * Web visual roles
- * - Cobalt: navigation, selection and information hierarchy.
- * - Lime: the single, high-value sales action.
- * - Green: confirmed operational success only.
- * - Neutrals: the default canvas, dividers and dense working surfaces.
- *
- * These application-level aliases refine the shared tokens without changing
- * the cross-platform package from this frontend-only block.
- */
 :root {
-  --recon-color-ink: #182033;
-  --recon-color-slate: #5b667a;
-  --recon-color-canvas: #f5f7fa;
-  --recon-color-border: #dfe4ec;
-  --recon-color-primary-soft: #edf2ff;
-  --recon-color-primary-border: #cdd9ff;
-  --recon-color-action-soft: #efffc7;
+  --recon-color-primary-soft: #e9efff;
+  --recon-color-primary-border: #b9c9ff;
+  --recon-color-action-soft: #eeffc0;
   --recon-color-action-border: #8fc600;
-  --recon-color-success-soft: #eef8f1;
-  --recon-color-divider-strong: #cbd3df;
-
-  --ant-primary-color-hover: #174bdc;
-  --ant-primary-color-active: #103cad;
+  --recon-color-success-soft: #e6f4ea;
+  --recon-color-divider-strong: var(--recon-color-border-strong);
+  --recon-page-padding-x: 32px;
+  --recon-page-padding-y: 28px;
 }
 
-/* Global Resets & Friendly Precision Baseline */
 *,
 *::before,
 *::after {
@@ -39,59 +20,462 @@
 
 html,
 body {
-  margin: 0;
-  padding: 0;
   width: 100%;
   min-height: 100%;
+  margin: 0;
+  padding: 0;
   font-family: var(--recon-font-sans);
   font-size: 16px;
   line-height: 1.5;
   color: var(--recon-color-ink);
-  background-color: var(--recon-color-canvas);
+  background: var(--recon-color-canvas);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Accessible Skip Link */
+body {
+  min-width: 320px;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--recon-color-focus);
+  outline-offset: 2px;
+}
+
+::selection {
+  color: #fff;
+  background: var(--recon-color-primary);
+}
+
 .skip-link {
   position: absolute;
   top: -100px;
   left: var(--recon-space-2);
   z-index: 10000;
-  padding: var(--recon-space-1) var(--recon-space-2);
-  background-color: var(--recon-color-primary);
-  color: var(--recon-color-surface);
-  font-weight: 600;
+  padding: 8px 12px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: var(--recon-font-weight-semibold);
   text-decoration: none;
+  background: var(--recon-color-primary);
   border-radius: var(--recon-radius-sm);
-  transition: top 0.2s ease-in-out;
 }
 
 .skip-link:focus {
-  top: var(--recon-space-2);
-  outline: 2px solid var(--recon-color-action);
-  outline-offset: 2px;
+  top: 8px;
 }
 
-/* Focus Visible Requirement */
-:focus-visible {
-  outline: 2px solid var(--recon-color-primary);
-  outline-offset: 2px;
+/* Shared page composition */
+.q-page {
+  width: 100%;
+  max-width: var(--recon-content-max);
+  margin: 0 auto;
+  padding: var(--recon-page-padding-y) var(--recon-page-padding-x) 40px;
 }
 
-/* Global button reset */
-button {
-  font-family: inherit;
+.q-page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 24px;
 }
 
-a,
-button {
-  -webkit-tap-highlight-color: transparent;
+.q-page-title-group {
+  min-width: 0;
+}
+
+.q-page-title {
+  margin: 0;
+  color: var(--recon-color-ink-strong);
+  font-size: 24px;
+  font-weight: var(--recon-font-weight-bold);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+
+.q-page-subtitle {
+  margin: 6px 0 0;
+  color: var(--recon-color-slate);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.q-page-actions,
+.q-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.q-panel {
+  background: var(--recon-color-surface);
+  border: 1px solid var(--recon-color-border);
+  border-radius: var(--recon-radius-lg);
+}
+
+.q-panel--section {
+  padding: 20px;
+}
+
+.q-panel--flush {
+  overflow: hidden;
+}
+
+.q-section-title {
+  margin: 0;
+  color: var(--recon-color-ink-strong);
+  font-size: 15px;
+  font-weight: var(--recon-font-weight-bold);
+  line-height: 1.3;
+}
+
+.q-section-caption {
+  margin: 4px 0 0;
+  color: var(--recon-color-slate);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.q-divider {
+  height: 1px;
+  background: var(--recon-color-border);
+  border: 0;
+}
+
+.q-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  color: var(--recon-color-ink);
+  font-size: 13px;
+  font-weight: var(--recon-font-weight-bold);
+  line-height: 1;
+  text-decoration: none;
+  background: var(--recon-color-surface);
+  border: 1px solid var(--recon-color-border-strong);
+  border-radius: var(--recon-radius-md);
+  cursor: pointer;
+  transition:
+    border-color var(--recon-motion-fast) var(--recon-ease-standard),
+    background var(--recon-motion-fast) var(--recon-ease-standard),
+    color var(--recon-motion-fast) var(--recon-ease-standard);
+}
+
+.q-button:hover {
+  color: var(--recon-color-primary);
+  border-color: var(--recon-color-primary);
+}
+
+.q-button--primary {
+  color: #fff;
+  background: var(--recon-color-primary);
+  border-color: var(--recon-color-primary);
+}
+
+.q-button--primary:hover {
+  color: #fff;
+  background: var(--recon-color-primary-hover);
+  border-color: var(--recon-color-primary-hover);
+}
+
+.q-button--action {
+  color: var(--recon-color-action-text);
+  background: var(--recon-color-action);
+  border-color: var(--recon-color-action-border);
+}
+
+.q-button--action:hover {
+  color: var(--recon-color-action-text);
+  background: var(--recon-color-action-hover);
+  border-color: var(--recon-color-action-border);
+}
+
+.q-button:disabled,
+.q-button[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.q-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.q-metric-card {
+  min-width: 0;
+  padding: 18px;
+  background: var(--recon-color-surface);
+  border: 1px solid var(--recon-color-border);
+  border-radius: var(--recon-radius-lg);
+}
+
+.q-metric-label {
+  color: var(--recon-color-slate);
+  font-size: 11px;
+  font-weight: var(--recon-font-weight-semibold);
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+}
+
+.q-metric-note {
+  margin-top: 6px;
+  color: var(--recon-color-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.q-data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.q-data-table thead th {
+  height: 42px;
+  padding: 0 14px;
+  color: var(--recon-color-slate);
+  font-size: 11px;
+  font-weight: var(--recon-font-weight-bold);
+  text-align: left;
+  letter-spacing: 0.02em;
+  background: var(--recon-color-surface-subtle);
+  border-bottom: 1px solid var(--recon-color-border);
+}
+
+.q-data-table tbody td {
+  padding: 13px 14px;
+  border-bottom: 1px solid var(--recon-color-border);
+}
+
+.q-data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+@media (max-width: 1100px) {
+  .q-metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 768px) {
+  :root {
+    --recon-page-padding-x: 16px;
+    --recon-page-padding-y: 18px;
+  }
+
   html,
   body {
-    background-color: var(--recon-color-surface);
+    background: var(--recon-color-surface);
+  }
+
+  .q-page {
+    padding-bottom: 92px;
+  }
+
+  .q-page-header {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .q-page-actions,
+  .q-toolbar {
+    width: 100%;
+  }
+
+  .q-page-actions > *,
+  .q-toolbar > * {
+    flex: 1;
+  }
+
+  .q-metric-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .q-panel {
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+  }
+}
+
+
+/* --------------------------------------------------------------------------
+ * Qadra Visual System v2 — migration layer for every authenticated route.
+ * Keeps data/DOM semantics intact while normalising hierarchy and controls.
+ * -------------------------------------------------------------------------- */
+.q-page :is(.page-header, .team-header, .identity-header) {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 20px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.q-page :is(.page-title, .form-title) {
+  margin: 0;
+  color: var(--recon-color-ink-strong);
+  font-size: 24px;
+  font-weight: var(--recon-font-weight-bold);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+
+.q-page :is(.page-subtitle, .page-description) {
+  max-width: 760px;
+  margin: 5px 0 0;
+  color: var(--recon-color-slate);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.q-page :is(.page-top-bar, .review-top-bar, .page-top-nav) {
+  min-height: 48px;
+  margin-bottom: 18px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.q-page :is(.back-link, .btn-back) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 10px;
+  color: var(--recon-color-primary);
+  font-size: 12px;
+  font-weight: var(--recon-font-weight-bold);
+  text-decoration: none;
+  background: #fff;
+  border: 1px solid var(--recon-color-border-strong);
+  border-radius: var(--recon-radius-md);
+}
+
+.q-page :is(.back-link, .btn-back):hover {
+  color: #fff;
+  background: var(--recon-color-primary);
+  border-color: var(--recon-color-primary);
+}
+
+.q-page :is(.card, .panel, .section-card, .details-card, .form-card, .summary-card, .info-card, .settings-card, .identity-card, .content-card) {
+  background: #fff;
+  border-color: var(--recon-color-border);
+  border-radius: var(--recon-radius-lg);
+  box-shadow: none;
+}
+
+.q-page :is(input:not([type='checkbox']):not([type='radio']), select, textarea) {
+  color: var(--recon-color-ink);
+  background: #fff;
+  border-color: var(--recon-color-border-strong);
+  border-radius: var(--recon-radius-md);
+  box-shadow: none;
+}
+
+.q-page :is(input:not([type='checkbox']):not([type='radio']), select, textarea):focus {
+  border-color: var(--recon-color-primary);
+  outline: 2px solid var(--recon-color-primary-soft);
+  outline-offset: 0;
+  box-shadow: none;
+}
+
+.q-page table thead th {
+  color: var(--recon-color-slate);
+  font-size: 10px;
+  font-weight: var(--recon-font-weight-bold);
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+  background: var(--recon-color-surface-subtle);
+  border-color: var(--recon-color-border);
+}
+
+.q-page table tbody td {
+  border-color: var(--recon-color-border);
+}
+
+.q-page table tbody tr:hover td {
+  background: #f8faff;
+}
+
+.q-page :is(.status-badge, .state-badge):not(app-status-tag) {
+  border-radius: var(--recon-radius-sm);
+  box-shadow: none;
+}
+
+.q-page :is(.primary-button, .btn-primary, .btn-submit, .submit-button) {
+  color: #fff;
+  background: var(--recon-color-primary);
+  border-color: var(--recon-color-primary);
+  border-radius: var(--recon-radius-md);
+  box-shadow: none;
+}
+
+.q-page :is(.primary-button, .btn-primary, .btn-submit, .submit-button):hover {
+  color: #fff;
+  background: var(--recon-color-primary-hover);
+  border-color: var(--recon-color-primary-hover);
+}
+
+.q-page :is(.secondary-button, .btn-secondary) {
+  color: var(--recon-color-primary);
+  background: #fff;
+  border-color: var(--recon-color-primary);
+  border-radius: var(--recon-radius-md);
+  box-shadow: none;
+}
+
+.q-page :is(.danger-button, .btn-danger) {
+  color: #fff;
+  background: var(--recon-color-danger);
+  border-color: var(--recon-color-danger);
+  border-radius: var(--recon-radius-md);
+  box-shadow: none;
+}
+
+@media (max-width: 768px) {
+  .q-page :is(.page-header, .team-header, .identity-header) {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .q-page :is(.page-title, .form-title) {
+    font-size: 21px;
   }
 }

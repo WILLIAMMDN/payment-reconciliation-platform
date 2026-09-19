@@ -1,4 +1,4 @@
-<div class="close-page-container">
+<div class="close-page-container q-page">
   @if (activeClose(); as close) {
     <app-cash-close-summary [close]="close"></app-cash-close-summary>
   } @else if (snapshotLoadState() === 'loading' || shiftLoadState() === 'loading') {

@@ -10,6 +10,7 @@ import { CashRepository } from '../../data-access/cash.repository';
 import { CashMovement } from '../../domain/cash.model';
 import { MoneyDisplayComponent } from '../../../../shared/ui/money-display/money-display.component';
 import { CashDifferenceBadgeComponent } from '../../../../shared/ui/cash-difference-badge/cash-difference-badge.component';
+import { StatusTagComponent } from '../../../../shared/ui/status-tag/status-tag.component';
 import { ShiftContextService } from '../../../../core/shifts/shift-context.service';
 import { InMemorySessionStore } from '../../../../core/session/in-memory-session.store';
 import { APP_CONFIG } from '../../../../core/config/app-config.token';
@@ -37,6 +38,7 @@ import { firstValueFrom } from 'rxjs';
     NzTableModule,
     MoneyDisplayComponent,
     CashDifferenceBadgeComponent,
+    StatusTagComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './cash-page.component.html',

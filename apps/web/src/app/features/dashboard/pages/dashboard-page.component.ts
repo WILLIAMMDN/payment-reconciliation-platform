@@ -22,6 +22,7 @@ import { PaymentStatusBadgeComponent } from '../../../shared/ui/payment-status-b
 import { CashDifferenceBadgeComponent } from '../../../shared/ui/cash-difference-badge/cash-difference-badge.component';
 import { NoticeBannerComponent } from '../../../shared/ui/notice-banner/notice-banner.component';
 import { EmptyStateComponent } from '../../../shared/ui/empty-state/empty-state.component';
+import { StatusTagComponent } from '../../../shared/ui/status-tag/status-tag.component';
 
 import {
   formatBigIntToExactMoney,
@@ -44,6 +45,7 @@ import { ResidentReadOptions } from '../../../core/cache/resident-resource';
     CashDifferenceBadgeComponent,
     NoticeBannerComponent,
     EmptyStateComponent,
+    StatusTagComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './dashboard-page.component.html',

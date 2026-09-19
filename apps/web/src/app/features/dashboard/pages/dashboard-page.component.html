@@ -1,13 +1,14 @@
-<div class="dashboard-container">
+<div class="dashboard-container q-page">
   <!-- Top Bar with Status and Actions -->
-  <div class="dashboard-header">
+  <div class="dashboard-header q-page-header">
     <div class="header-titles">
       <div class="title-row">
         <h2 class="page-title">Panel de Operaciones</h2>
-        <span class="shift-status-indicator" [class.is-closed]="!isShiftOpen()">
-          <span class="status-dot" [class.dot-closed]="!isShiftOpen()" aria-hidden="true"></span>
-          <span>{{ isShiftOpen() ? 'Turno Activo' : (activeClose() ? 'Turno Cerrado' : 'Sin turno abierto') }}</span>
-        </span>
+        <app-status-tag
+          [label]="isShiftOpen() ? 'Turno Activo' : (activeClose() ? 'Turno Cerrado' : 'Sin turno abierto')"
+          [tone]="isShiftOpen() ? 'success' : (activeClose() ? 'neutral' : 'warning')"
+          size="md"
+        ></app-status-tag>
       </div>
       <p class="page-subtitle">Ventas, cobranzas y arqueo de caja de la jornada</p>
     </div>

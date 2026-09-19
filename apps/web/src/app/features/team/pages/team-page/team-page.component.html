@@ -1,4 +1,4 @@
-<div class="team-page-container" data-testid="team-page">
+<div class="team-page-container q-page" data-testid="team-page">
   <!-- Page Header -->
   <header class="team-header">
     <div class="header-titles">
@@ -129,15 +129,9 @@
 
                     <td class="col-status" [attr.data-testid]="'member-status-' + member.id">
                       @if (member.status === 'ACTIVE') {
-                        <span class="status-badge status-active">
-                          <span class="status-dot-active" aria-hidden="true"></span>
-                          <span>Activo</span>
-                        </span>
+                        <app-status-tag label="Activo" tone="success"></app-status-tag>
                       } @else {
-                        <span class="status-badge status-inactive">
-                          <span class="status-dot-inactive" aria-hidden="true"></span>
-                          <span>Inactivo</span>
-                        </span>
+                        <app-status-tag label="Inactivo" tone="neutral"></app-status-tag>
                       }
                     </td>
 

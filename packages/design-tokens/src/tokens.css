@@ -1,54 +1,189 @@
 :root {
-  /* Recon base design tokens */
-  --recon-color-primary: #255DFF;
-  --recon-color-action: #B8FF00;
-  --recon-color-ink: #111827;
-  --recon-color-slate: #526078;
-  --recon-color-canvas: #F7F9FC;
-  --recon-color-surface: #FFFFFF;
-  --recon-color-border: #D6DDE8;
-  --recon-color-success: #16803A;
-  --recon-color-warning: #B76A00;
-  --recon-color-danger: #C93636;
-  --recon-color-info: #1769D2;
+  /* -----------------------------------------------------------------------
+   * Qadra Design System
+   * Source of truth: Figma / Moradito — 01 Primitives, 02 Semantic, 03 Layout
+   * The --mdt-* names mirror Figma code syntax. --recon-* remains a
+   * compatibility layer for the existing Angular application.
+   * --------------------------------------------------------------------- */
 
-  /* Spacing */
-  --recon-space-0: 0px;
-  --recon-space-0-5: 4px;
-  --recon-space-1: 8px;
-  --recon-space-1-5: 12px;
-  --recon-space-2: 16px;
-  --recon-space-2-5: 20px;
-  --recon-space-3: 24px;
-  --recon-space-4: 32px;
-  --recon-space-5: 40px;
-  --recon-space-6: 48px;
+  /* 01 Primitives — brand */
+  --mdt-brand-blue-700: #2962ff;
+  --mdt-brand-blue-800: #00328f;
+  --mdt-brand-blue-900: #00246b;
+  --mdt-brand-lime-500: #befa2f;
+  --mdt-brand-lime-600: #a9e91c;
+
+  /* 01 Primitives — neutrals */
+  --mdt-neutral-0: #ffffff;
+  --mdt-neutral-50: #f7f9fd;
+  --mdt-neutral-100: #eef3fa;
+  --mdt-neutral-200: #dce5f2;
+  --mdt-neutral-500: #7c8aa5;
+  --mdt-neutral-700: #45536e;
+  --mdt-neutral-950: #071632;
+
+  /* 01 Primitives — states */
+  --mdt-success-500: #16a34a;
+  --mdt-success-100: #dcfce7;
+  --mdt-warning-500: #f59e0b;
+  --mdt-warning-100: #fef3c7;
+  --mdt-danger-500: #e5484d;
+  --mdt-danger-100: #fde8e8;
+
+  /* 01 Primitives — payment brands */
+  --mdt-payment-yape: #6f1ab1;
+  --mdt-payment-plin: #00b8e6;
+  --mdt-payment-bcp: #003b80;
+  --mdt-payment-bbva: #072b61;
+  --mdt-payment-interbank: #00a650;
+
+  /* 02 Semantic */
+  --mdt-color-bg-default: var(--mdt-neutral-50);
+  --mdt-color-bg-brand: var(--mdt-brand-blue-700);
+  --mdt-color-surface-default: var(--mdt-neutral-0);
+  --mdt-color-surface-subtle: var(--mdt-neutral-100);
+  --mdt-color-surface-accent: var(--mdt-brand-lime-500);
+
+  --mdt-color-text-primary: var(--mdt-neutral-950);
+  --mdt-color-text-secondary: var(--mdt-neutral-700);
+  --mdt-color-text-muted: var(--mdt-neutral-500);
+  --mdt-color-text-inverse: var(--mdt-neutral-0);
+  --mdt-color-text-link: var(--mdt-brand-blue-700);
+
+  --mdt-color-border-default: var(--mdt-neutral-200);
+  --mdt-color-border-strong: var(--mdt-neutral-500);
+
+  --mdt-color-action-primary: var(--mdt-brand-lime-500);
+  --mdt-color-action-brand: var(--mdt-brand-blue-700);
+
+  --mdt-color-state-success: var(--mdt-success-500);
+  --mdt-color-state-success-bg: var(--mdt-success-100);
+  --mdt-color-state-warning: var(--mdt-warning-500);
+  --mdt-color-state-warning-bg: var(--mdt-warning-100);
+  --mdt-color-state-danger: var(--mdt-danger-500);
+  --mdt-color-state-danger-bg: var(--mdt-danger-100);
+
+  --mdt-color-icon-brand: var(--mdt-brand-blue-700);
+  --mdt-color-icon-on-accent: var(--mdt-neutral-950);
+  --mdt-color-icon-muted: var(--mdt-neutral-500);
+  --mdt-color-icon-inverse: var(--mdt-neutral-0);
+
+  /* 03 Layout */
+  --mdt-space-0: 0px;
+  --mdt-space-2: 2px;
+  --mdt-space-4: 4px;
+  --mdt-space-8: 8px;
+  --mdt-space-12: 12px;
+  --mdt-space-16: 16px;
+  --mdt-space-20: 20px;
+  --mdt-space-24: 24px;
+  --mdt-space-32: 32px;
+  --mdt-space-40: 40px;
+  --mdt-space-48: 48px;
+
+  --mdt-radius-8: 8px;
+  --mdt-radius-12: 12px;
+  --mdt-radius-16: 16px;
+  --mdt-radius-20: 20px;
+  --mdt-radius-24: 24px;
+
+  --mdt-size-touch-min: 44px;
+  --mdt-size-icon-sm: 16px;
+  --mdt-size-icon-md: 20px;
+  --mdt-size-icon-lg: 24px;
+
+  /* Qadra compatibility aliases */
+  --recon-color-primary: var(--mdt-brand-blue-700);
+  --recon-color-primary-hover: var(--mdt-brand-blue-800);
+  --recon-color-primary-active: var(--mdt-brand-blue-900);
+  --recon-color-primary-deep: var(--mdt-brand-blue-900);
+
+  --recon-color-action: var(--mdt-brand-lime-500);
+  --recon-color-action-hover: var(--mdt-brand-lime-600);
+  --recon-color-action-active: var(--mdt-brand-lime-600);
+  --recon-color-action-text: var(--mdt-neutral-950);
+
+  --recon-color-ink: var(--mdt-neutral-950);
+  --recon-color-ink-strong: var(--mdt-neutral-950);
+  --recon-color-slate: var(--mdt-neutral-700);
+  --recon-color-muted: var(--mdt-neutral-500);
+  --recon-color-canvas: var(--mdt-color-bg-default);
+  --recon-color-surface: var(--mdt-color-surface-default);
+  --recon-color-surface-subtle: var(--mdt-color-surface-subtle);
+  --recon-color-border: var(--mdt-color-border-default);
+  --recon-color-border-strong: var(--mdt-color-border-strong);
+
+  --recon-color-success: var(--mdt-color-state-success);
+  --recon-color-warning: var(--mdt-color-state-warning);
+  --recon-color-danger: var(--mdt-color-state-danger);
+  --recon-color-info: var(--mdt-brand-blue-700);
+
+  --recon-color-navigation: var(--mdt-color-bg-brand);
+  --recon-color-navigation-strong: var(--mdt-brand-blue-800);
+  --recon-color-navigation-text: var(--mdt-color-text-inverse);
+  --recon-color-navigation-muted: var(--mdt-neutral-200);
+  --recon-color-selection: var(--mdt-neutral-0);
+  --recon-color-selection-text: var(--mdt-brand-blue-700);
+  --recon-color-focus: var(--mdt-brand-blue-700);
+
+  --recon-payment-yape: var(--mdt-payment-yape);
+  --recon-payment-plin: var(--mdt-payment-plin);
+  --recon-payment-bcp: var(--mdt-payment-bcp);
+  --recon-payment-bbva: var(--mdt-payment-bbva);
+  --recon-payment-interbank: var(--mdt-payment-interbank);
+
+  /* Existing spacing aliases mapped one-to-one to the Figma scale */
+  --recon-space-0: var(--mdt-space-0);
+  --recon-space-0-5: var(--mdt-space-4);
+  --recon-space-1: var(--mdt-space-8);
+  --recon-space-1-5: var(--mdt-space-12);
+  --recon-space-2: var(--mdt-space-16);
+  --recon-space-2-5: var(--mdt-space-20);
+  --recon-space-3: var(--mdt-space-24);
+  --recon-space-4: var(--mdt-space-32);
+  --recon-space-5: var(--mdt-space-40);
+  --recon-space-6: var(--mdt-space-48);
   --recon-space-8: 64px;
 
-  /* Touch targets */
-  --recon-touch-target-min: 44px;
+  --recon-content-max: 1440px;
+  --recon-sidebar-width: 236px;
+  --recon-header-height: 68px;
+  --recon-touch-target-min: var(--mdt-size-touch-min);
 
-  /* Restrained radiuses */
   --recon-radius-none: 0px;
-  --recon-radius-sm: 4px;
-  --recon-radius-md: 6px;
-  --recon-radius-lg: 8px;
+  --recon-radius-sm: var(--mdt-radius-8);
+  --recon-radius-md: var(--mdt-radius-12);
+  --recon-radius-lg: var(--mdt-radius-16);
+  --recon-radius-xl: var(--mdt-radius-20);
+  --recon-radius-2xl: var(--mdt-radius-24);
 
-  /* Strict shadow policy: default NO shadow */
+  /* Elevation remains deliberately restrained and is not used as decoration. */
   --recon-shadow-none: none;
-  --recon-shadow-sm: none;
-  --recon-shadow-md: none;
-  --recon-shadow-lg: none;
-  --recon-shadow-elevation: 0 4px 12px rgba(17, 24, 39, 0.12); /* allowed-elevation: modals and floating overlays only */
+  --recon-shadow-raised: 0 8px 28px rgba(7, 22, 50, 0.09);
+  --recon-shadow-floating: 0 12px 36px rgba(7, 22, 50, 0.14);
 
   /* Typography */
-  --recon-font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
-  --recon-font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
+  --recon-font-sans: Inter, "Segoe UI Variable", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --recon-font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+  --recon-font-size-xs: 11px;
+  --recon-font-size-sm: 12px;
+  --recon-font-size-md: 14px;
+  --recon-font-size-base: 16px;
+  --recon-font-size-lg: 18px;
+  --recon-font-size-xl: 24px;
+  --recon-font-size-2xl: 32px;
+  --recon-font-weight-medium: 550;
+  --recon-font-weight-semibold: 650;
+  --recon-font-weight-bold: 750;
 
-  /* NG-ZORRO theme variable overrides */
+  --recon-motion-fast: 120ms;
+  --recon-motion-base: 180ms;
+  --recon-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* NG-ZORRO bridge */
   --ant-primary-color: var(--recon-color-primary);
-  --ant-primary-color-hover: #4d7dff;
-  --ant-primary-color-active: #1a4cd4;
+  --ant-primary-color-hover: var(--recon-color-primary-hover);
+  --ant-primary-color-active: var(--recon-color-primary-active);
   --ant-info-color: var(--recon-color-info);
   --ant-success-color: var(--recon-color-success);
   --ant-warning-color: var(--recon-color-warning);

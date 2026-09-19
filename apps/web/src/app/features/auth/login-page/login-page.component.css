@@ -5,14 +5,14 @@
  * not touch packages/design-tokens or any other feature.
  */
 .auth-shell {
-  --auth-brand: #003aa9;
-  --auth-brand-deep: #003ba8;
-  --auth-lime: #befa2f;
-  --auth-ink: #071632;
-  --auth-muted: #45536e;
-  --auth-border: #dce5f2;
-  --auth-placeholder: #7c8aa5;
-  --auth-bg: #f7f9fd;
+  --auth-brand: var(--recon-color-primary);
+  --auth-brand-deep: var(--recon-color-primary-deep);
+  --auth-lime: var(--recon-color-action);
+  --auth-ink: var(--recon-color-ink-strong);
+  --auth-muted: var(--recon-color-slate);
+  --auth-border: var(--recon-color-border);
+  --auth-placeholder: var(--recon-color-muted);
+  --auth-bg: var(--recon-color-canvas);
   --auth-font: 'Inter', var(--recon-font-sans);
 
   font-family: var(--auth-font);
