@@ -30,6 +30,13 @@ from recon_api.modules.payments.infrastructure.duplicate_models import (
 )
 from recon_api.modules.payments.infrastructure.models import PaymentAllocationRecord, PaymentRecord
 from recon_api.modules.payments.infrastructure.review_models import PaymentEvidenceReviewRecord
+from recon_api.modules.pos_integrations.infrastructure.models import (
+    ExternalSaleItemRecord,
+    ExternalSalePaymentMatchRecord,
+    ExternalSaleRecord,
+    PosIntegrationRecord,
+    PosLocationMappingRecord,
+)
 from recon_api.modules.reconciliation.infrastructure.models import (
     ReconciliationAnomalyRecord,
     ReconciliationAnomalyResolutionRecord,
@@ -70,6 +77,11 @@ _MAPPED_MODELS = (
     PaymentEvidenceExtractionRecord,
     PaymentEvidenceReviewRecord,
     PaymentDuplicateCandidateRecord,
+    PosIntegrationRecord,
+    PosLocationMappingRecord,
+    ExternalSaleRecord,
+    ExternalSaleItemRecord,
+    ExternalSalePaymentMatchRecord,
     ReconciliationRunRecord,
     ReconciliationAnomalyRecord,
     ReconciliationAnomalyResolutionRecord,

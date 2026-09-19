@@ -23,6 +23,10 @@ class Permission(StrEnum):
     MANAGE_BUSINESS_SETTINGS = "manage_business_settings"
     MANAGE_BRANCH = "manage_branch"
     MANAGE_REGISTER = "manage_register"
+    MANAGE_POS_INTEGRATION = "manage_pos_integration"
+    VIEW_EXTERNAL_SALE = "view_external_sale"
+    IMPORT_EXTERNAL_SALE = "import_external_sale"
+    MATCH_EXTERNAL_PAYMENT = "match_external_payment"
     VIEW_SUBSCRIPTION = "view_subscription"
     MANAGE_SUBSCRIPTION = "manage_subscription"
 
@@ -66,6 +70,10 @@ ROLE_PERMISSIONS: Final[dict[BusinessRole, frozenset[Permission]]] = {
             Permission.MANAGE_BUSINESS_SETTINGS,
             Permission.MANAGE_BRANCH,
             Permission.MANAGE_REGISTER,
+            Permission.MANAGE_POS_INTEGRATION,
+            Permission.VIEW_EXTERNAL_SALE,
+            Permission.IMPORT_EXTERNAL_SALE,
+            Permission.MATCH_EXTERNAL_PAYMENT,
             Permission.VIEW_SUBSCRIPTION,
             Permission.MANAGE_SUBSCRIPTION,
             Permission.CREATE_SALE,
@@ -94,6 +102,10 @@ ROLE_PERMISSIONS: Final[dict[BusinessRole, frozenset[Permission]]] = {
             Permission.MANAGE_BUSINESS_SETTINGS,
             Permission.MANAGE_BRANCH,
             Permission.MANAGE_REGISTER,
+            Permission.MANAGE_POS_INTEGRATION,
+            Permission.VIEW_EXTERNAL_SALE,
+            Permission.IMPORT_EXTERNAL_SALE,
+            Permission.MATCH_EXTERNAL_PAYMENT,
             Permission.VIEW_SUBSCRIPTION,
             Permission.CREATE_SALE,
             Permission.CREATE_CASH_PAYMENT,
@@ -116,6 +128,8 @@ ROLE_PERMISSIONS: Final[dict[BusinessRole, frozenset[Permission]]] = {
             Permission.VIEW_SHIFT,
             Permission.VIEW_SALE,
             Permission.VIEW_PAYMENT,
+            Permission.VIEW_EXTERNAL_SALE,
+            Permission.MATCH_EXTERNAL_PAYMENT,
             Permission.CREATE_SALE,
             Permission.CREATE_CASH_PAYMENT,
             Permission.CREATE_DIGITAL_PAYMENT,
@@ -143,6 +157,10 @@ WORKFLOW_PERMISSIONS: Final[dict[BusinessWorkflowMode, frozenset[Permission]]] =
             Permission.MANAGE_BUSINESS,
             Permission.MANAGE_BUSINESS_SETTINGS,
             Permission.MANAGE_BRANCH,
+            Permission.MANAGE_POS_INTEGRATION,
+            Permission.VIEW_EXTERNAL_SALE,
+            Permission.IMPORT_EXTERNAL_SALE,
+            Permission.MATCH_EXTERNAL_PAYMENT,
             Permission.VIEW_SUBSCRIPTION,
             Permission.MANAGE_SUBSCRIPTION,
             Permission.CREATE_DIGITAL_PAYMENT,

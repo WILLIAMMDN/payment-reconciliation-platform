@@ -132,6 +132,8 @@ def test_digital_only_removes_sale_and_physical_cash_capabilities(
     "permission",
     [
         Permission.VIEW_PAYMENT,
+        Permission.VIEW_EXTERNAL_SALE,
+        Permission.MATCH_EXTERNAL_PAYMENT,
         Permission.CREATE_DIGITAL_PAYMENT,
         Permission.CREATE_PAYMENT_EVIDENCE,
         Permission.REVIEW_PAYMENT_EVIDENCE,
@@ -151,6 +153,8 @@ def test_digital_only_worker_receives_only_role_valid_workflow_capabilities() ->
     ) == (
         Permission.VIEW_BRANCH,
         Permission.VIEW_PAYMENT,
+        Permission.VIEW_EXTERNAL_SALE,
+        Permission.MATCH_EXTERNAL_PAYMENT,
         Permission.CREATE_DIGITAL_PAYMENT,
         Permission.CREATE_PAYMENT_EVIDENCE,
         Permission.REVIEW_PAYMENT_EVIDENCE,
