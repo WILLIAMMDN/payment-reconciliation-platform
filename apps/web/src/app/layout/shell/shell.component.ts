@@ -178,6 +178,10 @@ export class ShellComponent {
       if (this.canViewPayments()) items.push({ label: 'Cobros digitales', path: '/payments', icon: 'credit-card' });
     }
 
+    if (this.canViewPayments()) {
+      items.push({ label: 'Ventas POS', path: '/integrations', icon: 'appstore' });
+    }
+
     if (this.canViewReports()) {
       items.push({ label: 'Reportes', path: '/reports', icon: 'bar-chart' });
     }

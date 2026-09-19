@@ -1,0 +1,319 @@
+<section class="integrations-page">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">Integraciones</span>
+      <h1>Sistema de caja externo</h1>
+      <p>
+        Qadra recibe las ventas del POS, conserva los artículos y vincula Yape, Plin o transferencias
+        sin obligar al negocio a reemplazar su caja.
+      </p>
+    </div>
+    <div class="header-status">
+      <span nz-icon nzType="sync" aria-hidden="true"></span>
+      <span>{{ systems().length ? 'POS conectado' : 'Sin POS configurado' }}</span>
+    </div>
+  </header>
+
+  @if (isLoading()) {
+    <div class="state-card">
+      <span nz-icon nzType="sync" [nzSpin]="true" aria-hidden="true"></span>
+      <span>Cargando integraciones…</span>
+    </div>
+  } @else if (errorMessage()) {
+    <div class="state-card error">{{ errorMessage() }}</div>
+  } @else {
+    <div class="summary-grid">
+      <article class="summary-card">
+        <span class="summary-label">Sistemas POS</span>
+        <strong>{{ systems().length }}</strong>
+        <span>conectados a este negocio</span>
+      </article>
+      <article class="summary-card">
+        <span class="summary-label">Ventas importadas</span>
+        <strong>{{ sales().length }}</strong>
+        <span>con detalle de artículos</span>
+      </article>
+      <article class="summary-card">
+        <span class="summary-label">Monto importado</span>
+        <strong>S/ {{ totalImportedAmount() | number: '1.2-2' }}</strong>
+        <span>en las ventas cargadas</span>
+      </article>
+    </div>
+
+    <div class="content-grid">
+      <div class="primary-column">
+        @if (canManageIntegrations()) {
+          <article class="panel">
+            <div class="panel-heading">
+              <div>
+                <span class="panel-kicker">1. Conexión</span>
+                <h2>Configurar sistema de caja</h2>
+              </div>
+            </div>
+
+            @if (systems().length) {
+              <label class="field">
+                <span>Sistema activo</span>
+                <select
+                  [ngModel]="selectedSystemId()"
+                  (ngModelChange)="selectSystem($event)"
+                >
+                  @for (system of systems(); track system.id) {
+                    <option [value]="system.id">{{ system.name }}</option>
+                  }
+                </select>
+              </label>
+            } @else {
+              <div class="inline-form">
+                <label class="field grow">
+                  <span>Nombre del sistema</span>
+                  <input
+                    type="text"
+                    [ngModel]="systemName()"
+                    (ngModelChange)="systemName.set($event)"
+                    placeholder="PLAZITA POS"
+                  />
+                </label>
+                <button class="primary-button" type="button" (click)="createSystem()" [disabled]="isCreatingSystem()">
+                  {{ isCreatingSystem() ? 'Conectando…' : 'Conectar POS' }}
+                </button>
+              </div>
+            }
+          </article>
+
+          @if (selectedSystem()) {
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <span class="panel-kicker">2. Mapeo</span>
+                  <h2>Relacionar sucursales y cajas</h2>
+                  <p>Ejemplo: URIPA / CAJA-01 → Sucursal Uripa / Caja 01.</p>
+                </div>
+              </div>
+
+              <div class="mapping-form">
+                <label class="field">
+                  <span>Referencia sucursal POS</span>
+                  <input
+                    type="text"
+                    [ngModel]="externalBranchRef()"
+                    (ngModelChange)="externalBranchRef.set($event)"
+                    placeholder="URIPA"
+                  />
+                </label>
+                <label class="field">
+                  <span>Referencia caja POS</span>
+                  <input
+                    type="text"
+                    [ngModel]="externalRegisterRef()"
+                    (ngModelChange)="externalRegisterRef.set($event)"
+                    placeholder="CAJA-01"
+                  />
+                </label>
+                <label class="field">
+                  <span>Sucursal Qadra</span>
+                  <select [ngModel]="branchId()" (ngModelChange)="onBranchSelected($event)">
+                    <option value="">Seleccionar</option>
+                    @for (branch of activeBranches(); track branch.id) {
+                      <option [value]="branch.id">{{ branch.name }}</option>
+                    }
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Caja Qadra</span>
+                  <select [ngModel]="registerId()" (ngModelChange)="registerId.set($event)">
+                    <option value="">Sin caja específica</option>
+                    @for (register of availableRegisters(); track register.id) {
+                      <option [value]="register.id">{{ register.name }}</option>
+                    }
+                  </select>
+                </label>
+              </div>
+              <button class="secondary-button" type="button" (click)="saveMapping()" [disabled]="isSavingMapping()">
+                {{ isSavingMapping() ? 'Guardando…' : 'Guardar mapeo' }}
+              </button>
+
+              @if (mappings().length) {
+                <div class="mapping-list">
+                  @for (mapping of mappings(); track mapping.id) {
+                    <div class="mapping-row">
+                      <div>
+                        <strong>{{ mapping.external_branch_ref }}</strong>
+                        <span>{{ mapping.external_register_ref }}</span>
+                      </div>
+                      <span class="arrow">→</span>
+                      <div>
+                        <strong>{{ branchName(mapping.branch_id) }}</strong>
+                        <span>{{ registerName(mapping.register_id) }}</span>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </article>
+
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <span class="panel-kicker">3. Importación</span>
+                  <h2>Importar ventas por CSV</h2>
+                  <p>Útil cuando el sistema de caja todavía no tiene API o webhook.</p>
+                </div>
+              </div>
+
+              <label class="file-drop">
+                <input type="file" accept=".csv,text/csv" (change)="onCsvSelected($event)" />
+                <span nz-icon nzType="upload" aria-hidden="true"></span>
+                <strong>{{ csvFileName() || 'Seleccionar archivo CSV' }}</strong>
+                <span>Una fila por artículo. Qadra agrupa las filas por venta.</span>
+              </label>
+
+              <details class="csv-help">
+                <summary>Formato de columnas esperado</summary>
+                <code>
+                  external_sale_id,sale_number,external_branch_ref,external_register_ref,occurred_at,total_amount,currency,line_number,external_product_id,sku,description,quantity,unit_price,subtotal
+                </code>
+              </details>
+
+              @if (csvError()) {
+                <div class="inline-error">{{ csvError() }}</div>
+              }
+
+              @if (csvSales().length) {
+                <div class="import-preview">
+                  <div>
+                    <strong>{{ csvSales().length }} venta(s)</strong>
+                    <span>{{ csvRowCount() }} línea(s) de productos</span>
+                  </div>
+                  <button class="primary-button" type="button" (click)="importCsv()" [disabled]="isImporting()">
+                    @if (isImporting()) {
+                      Importando {{ importedCount() }}/{{ csvSales().length }}
+                    } @else {
+                      Importar a Qadra
+                    }
+                  </button>
+                </div>
+              }
+            </article>
+          }
+        }
+
+        <article class="panel">
+          <div class="panel-heading">
+            <div>
+              <span class="panel-kicker">Operación</span>
+              <h2>Ventas recibidas del POS</h2>
+              <p>Los artículos vienen del sistema de caja, no de OCR de boletas.</p>
+            </div>
+          </div>
+
+          @if (!sales().length) {
+            <div class="empty-state">
+              <span nz-icon nzType="inbox" aria-hidden="true"></span>
+              <strong>Todavía no hay ventas externas.</strong>
+              <span>Configura el POS e importa el primer archivo o conecta su API.</span>
+            </div>
+          } @else {
+            <div class="sales-list">
+              @for (sale of sales(); track sale.id) {
+                <article class="sale-card">
+                  <div class="sale-main">
+                    <div>
+                      <span class="sale-number">{{ sale.sale_number || sale.external_sale_id }}</span>
+                      <strong>{{ branchName(sale.branch_id) }} · {{ registerName(sale.register_id) }}</strong>
+                      <span>{{ sale.occurred_at | date: 'dd/MM/yyyy HH:mm' }}</span>
+                    </div>
+                    <div class="sale-total">
+                      <span>Total</span>
+                      <strong>S/ {{ sale.total_amount }}</strong>
+                    </div>
+                  </div>
+
+                  <div class="items">
+                    @for (item of sale.items; track item.id) {
+                      <div class="item-row">
+                        <span>{{ item.quantity }} × {{ item.description }}</span>
+                        <strong>S/ {{ item.subtotal }}</strong>
+                      </div>
+                    }
+                  </div>
+
+                  @if (canRecordPayment()) {
+                    <button class="payment-button" type="button" (click)="openPayment(sale)">
+                      <span nz-icon nzType="credit-card" aria-hidden="true"></span>
+                      Registrar pago digital
+                    </button>
+                  }
+                </article>
+              }
+            </div>
+          }
+        </article>
+      </div>
+
+      <aside class="guide-card">
+        <span class="guide-label">Flujo recomendado</span>
+        <ol>
+          <li><strong>PLAZITA vende</strong><span>La venta se registra en su sistema habitual.</span></li>
+          <li><strong>Qadra recibe la venta</strong><span>Con productos, sucursal, caja y total.</span></li>
+          <li><strong>Se adjunta el pago</strong><span>Yape, Plin o transferencia con evidencia.</span></li>
+          <li><strong>Qadra concilia</strong><span>La evidencia entra al OCR y revisión existente.</span></li>
+        </ol>
+      </aside>
+    </div>
+  }
+</section>
+
+@if (paymentSale()) {
+  <div class="modal-backdrop">
+    <section class="payment-modal" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <div>
+          <span class="panel-kicker">Pago digital</span>
+          <h2>{{ paymentSale()!.sale_number || paymentSale()!.external_sale_id }}</h2>
+        </div>
+        <button class="icon-button" type="button" (click)="closePayment()" aria-label="Cerrar">×</button>
+      </div>
+
+      <div class="payment-amount">
+        <span>Monto de la venta</span>
+        <strong>S/ {{ paymentSale()!.total_amount }}</strong>
+      </div>
+
+      <label class="field">
+        <span>Método</span>
+        <select [ngModel]="paymentMethod()" (ngModelChange)="paymentMethod.set($event)">
+          <option value="YAPE">Yape</option>
+          <option value="PLIN">Plin</option>
+          <option value="BANK_TRANSFER">Transferencia bancaria</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span>Comprobante del pago</span>
+        <input type="file" accept="image/*" (change)="onEvidenceSelected($event)" />
+      </label>
+
+      @if (paymentEvidence()) {
+        <div class="selected-file">{{ paymentEvidence()!.name }}</div>
+      }
+
+      @if (lastPaymentId()) {
+        <div class="success-box">
+          <strong>Pago y evidencia registrados.</strong>
+          <span>El OCR del comprobante continuará con el pipeline normal de Qadra.</span>
+        </div>
+        <button class="primary-button full" type="button" (click)="viewPayment()">Ver pago</button>
+      } @else {
+        <button
+          class="primary-button full"
+          type="button"
+          (click)="recordPaymentWithEvidence()"
+          [disabled]="isRecordingPayment() || !paymentEvidence()"
+        >
+          {{ isRecordingPayment() ? 'Registrando…' : 'Registrar pago y evidencia' }}
+        </button>
+      }
+    </section>
+  </div>
+}

@@ -18,6 +18,12 @@ from recon_api.modules.businesses.infrastructure.models import (
 )
 from recon_api.modules.cash_movements.infrastructure.models import CashMovementRecord
 from recon_api.modules.closing.infrastructure.models import CashCloseRecord
+from recon_api.modules.external_sales.infrastructure.models import (
+    ExternalLocationMappingRecord,
+    ExternalSaleItemRecord,
+    ExternalSaleRecord,
+    ExternalSystemRecord,
+)
 from recon_api.modules.extraction.infrastructure.models import PaymentEvidenceExtractionRecord
 from recon_api.modules.financial_controls.infrastructure.models import (
     AuditEventRecord,
@@ -64,6 +70,10 @@ _MAPPED_MODELS = (
     PaymentAllocationRecord,
     CashMovementRecord,
     CashCloseRecord,
+    ExternalSystemRecord,
+    ExternalLocationMappingRecord,
+    ExternalSaleRecord,
+    ExternalSaleItemRecord,
     IdempotencyKeyRecord,
     AuditEventRecord,
     OutboxEventRecord,

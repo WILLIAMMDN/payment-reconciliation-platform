@@ -1,0 +1,1 @@
+"""External sales application services."""

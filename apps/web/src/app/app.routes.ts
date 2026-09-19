@@ -70,6 +70,14 @@ export const routes: Routes = [
           import('./features/reports/reports.routes').then((m) => m.REPORTS_ROUTES),
       },
       {
+        path: 'integrations',
+        canActivate: [permissionGuard('view_payment')],
+        loadChildren: () =>
+          import('./features/integrations/integrations.routes').then(
+            (m) => m.INTEGRATIONS_ROUTES,
+          ),
+      },
+      {
         path: 'team',
         canActivate: [permissionGuard('manage_members')],
         loadChildren: () => import('./features/team/team.routes').then((m) => m.TEAM_ROUTES),

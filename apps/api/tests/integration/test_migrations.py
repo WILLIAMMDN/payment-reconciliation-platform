@@ -16,7 +16,7 @@ from sqlalchemy.pool import NullPool
 pytestmark = pytest.mark.integration
 
 _API_ROOT = Path(__file__).parents[2]
-_HEAD_REVISION = "0021_production_index_hardening"
+_HEAD_REVISION = "0022_external_pos_sales"
 
 
 async def _create_database(database_url: str, database_name: str) -> None:

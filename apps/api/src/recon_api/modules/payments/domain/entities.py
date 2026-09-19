@@ -43,6 +43,7 @@ class Payment:
     duplicate_status: DuplicateStatus = DuplicateStatus.NONE
     source: PaymentSource = PaymentSource.QADRA_SALE
     client_capture_id: UUID | None = None
+    external_sale_id: UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)
