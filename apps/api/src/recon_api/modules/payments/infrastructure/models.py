@@ -20,6 +20,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from recon_api.core.database.base import Base
 from recon_api.modules.businesses.infrastructure.models import BusinessRecord  # noqa: F401
+from recon_api.modules.external_sales.infrastructure.models import ExternalSaleRecord  # noqa: F401
 from recon_api.modules.identity_access.infrastructure.models import UserRecord  # noqa: F401
 from recon_api.modules.payments.domain.entities import Payment, PaymentAllocation, PaymentEvidence
 from recon_api.modules.payments.domain.enums import (
@@ -59,10 +60,12 @@ class PaymentRecord(Base):
         ),
         CheckConstraint(
             "(source = 'QADRA_SALE' AND shift_id IS NOT NULL "
-            "AND client_capture_id IS NULL) OR "
+            "AND client_capture_id IS NULL AND external_sale_id IS NULL) OR "
             "(source = 'QUICK_CAPTURE' AND shift_id IS NULL "
-            "AND method <> 'CASH' AND client_capture_id IS NOT NULL) OR "
-            "(source = 'EXTERNAL_SYSTEM' AND method <> 'CASH')",
+            "AND method <> 'CASH' AND client_capture_id IS NOT NULL "
+            "AND external_sale_id IS NULL) OR "
+            "(source = 'EXTERNAL_SYSTEM' AND shift_id IS NULL AND method <> 'CASH' "
+            "AND client_capture_id IS NOT NULL AND external_sale_id IS NOT NULL)",
             name="ck_payments_source_context",
         ),
         UniqueConstraint("id", "business_id", name="uq_payments_id_business_id"),
@@ -73,6 +76,11 @@ class PaymentRecord(Base):
             ["shift_id", "business_id"],
             ["shifts.id", "shifts.business_id"],
             name="fk_payments_shift_business",
+        ),
+        ForeignKeyConstraint(
+            ["external_sale_id", "business_id"],
+            ["external_sales.id", "external_sales.business_id"],
+            name="fk_payments_external_sale_business",
         ),
         Index("ix_payments_business_id_shift_id", "business_id", "shift_id"),
         Index(
@@ -102,6 +110,9 @@ class PaymentRecord(Base):
     client_capture_id: Mapped[UUID | None] = mapped_column(
         PostgreSQLUUID(as_uuid=True), nullable=True
     )
+    external_sale_id: Mapped[UUID | None] = mapped_column(
+        PostgreSQLUUID(as_uuid=True), nullable=True
+    )
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
@@ -120,6 +131,7 @@ class PaymentRecord(Base):
             duplicate_status=DuplicateStatus(self.duplicate_status),
             source=PaymentSource(self.source),
             client_capture_id=self.client_capture_id,
+            external_sale_id=self.external_sale_id,
         )
 
 

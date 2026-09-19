@@ -77,6 +77,7 @@ class PaymentRead(BaseModel):
     duplicate_status: DuplicateStatus = DuplicateStatus.NONE
     source: PaymentSource = PaymentSource.QADRA_SALE
     client_capture_id: UUID | None = None
+    external_sale_id: UUID | None = None
     occurred_at: datetime
     created_at: datetime
     allocation: PaymentAllocationRead | None

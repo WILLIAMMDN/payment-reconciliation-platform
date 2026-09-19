@@ -64,6 +64,7 @@ class SqlAlchemyPaymentRepository:
             duplicate_status=payment.duplicate_status.value,
             source=payment.source.value,
             client_capture_id=payment.client_capture_id,
+            external_sale_id=payment.external_sale_id,
             occurred_at=payment.occurred_at,
             created_at=payment.created_at,
         )

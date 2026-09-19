@@ -81,6 +81,9 @@ def payment_response(
         "client_capture_id": (
             str(payment.client_capture_id) if payment.client_capture_id is not None else None
         ),
+        "external_sale_id": (
+            str(payment.external_sale_id) if payment.external_sale_id is not None else None
+        ),
         "occurred_at": payment.occurred_at.isoformat().replace("+00:00", "Z"),
         "created_at": payment.created_at.isoformat().replace("+00:00", "Z"),
         "allocation": (

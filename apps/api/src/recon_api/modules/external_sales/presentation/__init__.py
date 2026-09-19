@@ -1,0 +1,1 @@
+"""External sales HTTP presentation."""
