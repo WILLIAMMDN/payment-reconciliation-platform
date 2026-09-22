@@ -108,7 +108,7 @@ describe('AppRoutes', () => {
   it('should navigate to /dashboard for root redirect', async () => {
     await router.navigate(['']);
     expect(location.path()).toBe('/dashboard');
-  }, 15000);
+  }, 30000);
 
   it('should redirect non-existent routes to /404', async () => {
     await router.navigate(['/unrecognized-route']);

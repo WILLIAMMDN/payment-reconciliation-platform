@@ -81,6 +81,6 @@ describe('VS03-002 Visual Compliance Regression', () => {
     const cardBody = cardMatch ? cardMatch[1] : '';
 
     expect(cardBody.includes('box-shadow')).toBe(false);
-    expect(cardBody).toContain('border-left: 4px solid #255dff');
+    expect(cardBody).toContain('border-left: 4px solid var(--recon-color-primary)');
   });
 });
