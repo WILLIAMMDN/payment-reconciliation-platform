@@ -19,11 +19,12 @@ import {
   RegisterRead,
 } from '../../../../core/registers/registers-http.models';
 import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
+import { StatusTagComponent } from '../../../../shared/ui/status-tag/status-tag.component';
 
 @Component({
   selector: 'app-registers-list-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzIconDirective],
+  imports: [CommonModule, FormsModule, NzIconDirective, StatusTagComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './registers-list-page.component.html',
   styleUrl: './registers-list-page.component.css',

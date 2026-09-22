@@ -42,6 +42,21 @@ const PROHIBITED_TOKENS = [
     message: 'Prohibited "pill" or "chip" selector in CSS.',
     fileFilter: (f) => f.endsWith('.css'),
   },
+  {
+    regex: /class=["'][^"']*\b(?:status-dot|badge-dot|network-dot|dot-active|dot-inactive|dot-closed)\b[^"']*["']/i,
+    message: 'Prohibited decorative status dot in markup. Use the shared StatusTag component or meaningful text/icon state.',
+    fileFilter: (f) => f.endsWith('.html') || f.endsWith('.ts'),
+  },
+  {
+    regex: /\.(?:status-dot|badge-dot|network-dot|dot-active|dot-inactive|dot-closed)\b/i,
+    message: 'Prohibited decorative status-dot selector in CSS.',
+    fileFilter: (f) => f.endsWith('.css'),
+  },
+  {
+    regex: /#(?:255dff|2962ff|b8ff00|befa2f)\b/i,
+    message: 'Raw Qadra brand color found in CSS. Use the design-token variables instead.',
+    fileFilter: (f) => f.endsWith('.css'),
+  },
 ];
 
 const ELEVATION_EXEMPTION = /allowed-elevation:/i;

@@ -320,8 +320,8 @@ a.btn-switch-business-desktop {
 
 .header-primary-action {
   color: #ffffff;
-  background-color: var(--recon-color-primary, #255dff);
-  border: 1px solid var(--recon-color-primary, #255dff);
+  background-color: var(--recon-color-primary);
+  border: 1px solid var(--recon-color-primary);
 }
 
 .header-primary-action:hover {
@@ -340,8 +340,8 @@ a.btn-switch-business-desktop {
 
 .header-capture-action.primary-accent {
   color: #ffffff;
-  background-color: var(--recon-color-primary, #255dff);
-  border: 1px solid var(--recon-color-primary, #255dff);
+  background-color: var(--recon-color-primary);
+  border: 1px solid var(--recon-color-primary);
 }
 
 .header-capture-action.primary-accent:hover {
@@ -349,7 +349,7 @@ a.btn-switch-business-desktop {
 }
 
 .thumb-cta-button.scanner-cta {
-  background-color: var(--recon-color-primary, #255dff);
+  background-color: var(--recon-color-primary);
 }
 
 .btn-switch-header {

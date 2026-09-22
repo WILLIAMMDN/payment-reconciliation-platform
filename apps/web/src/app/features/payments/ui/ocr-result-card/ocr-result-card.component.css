@@ -42,7 +42,7 @@
 
 .ocr-status-indicator.status-processing {
   background-color: #EFF6FF;
-  color: #255DFF;
+  color: var(--recon-color-primary);
   border-color: #93C5FD;
 }
 
@@ -181,7 +181,7 @@
 }
 
 .text-primary {
-  color: #255DFF;
+  color: var(--recon-color-primary);
 }
 
 .text-danger {
@@ -231,14 +231,14 @@
   margin-top: 6px;
   font-size: 12px;
   font-weight: 500;
-  color: #255DFF;
+  color: var(--recon-color-primary);
 }
 
 .pulse-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background-color: #255DFF;
+  background-color: var(--recon-color-primary);
 }
 
 /* Extracted Results */
@@ -361,7 +361,7 @@
 }
 
 .field-value.highlight {
-  color: #255DFF;
+  color: var(--recon-color-primary);
   font-size: 17px;
   font-weight: 700;
 }
@@ -389,7 +389,7 @@
 
 .disclaimer-icon {
   font-size: 14px;
-  color: #255DFF;
+  color: var(--recon-color-primary);
   margin-top: 2px;
 }
 
@@ -410,7 +410,7 @@
   font-size: 13px;
   font-weight: 600;
   color: #FFFFFF;
-  background-color: #255DFF;
+  background-color: var(--recon-color-primary);
   border: none;
   border-radius: 6px;
   padding: 10px 18px;
@@ -457,9 +457,9 @@
 }
 
 .btn-start-review {
-  background-color: #255DFF;
+  background-color: var(--recon-color-primary);
   color: #FFFFFF;
-  border: 1px solid #255DFF;
+  border: 1px solid var(--recon-color-primary);
 }
 
 .btn-start-review:hover {
@@ -469,8 +469,8 @@
 
 .btn-view-review {
   background-color: #FFFFFF;
-  color: #255DFF;
-  border: 1.5px solid #255DFF;
+  color: var(--recon-color-primary);
+  border: 1.5px solid var(--recon-color-primary);
 }
 
 .btn-view-review:hover {

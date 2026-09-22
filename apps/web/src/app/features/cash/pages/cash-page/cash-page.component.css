@@ -354,7 +354,7 @@
 
 .movement-label.type-opening{border-left:3px solid var(--recon-color-info,#1769d2);}
 .movement-label.type-sale{border-left:3px solid var(--recon-color-success,#16803a);}
-.movement-label.type-inflow{border-left:3px solid var(--recon-color-primary,#255dff);}
+.movement-label.type-inflow{border-left:3px solid var(--recon-color-primary);}
 .movement-label.type-outflow{border-left:3px solid var(--recon-color-warning,#b76a00);}
 .movement-label.type-drop{border-left:3px solid var(--recon-color-slate,#526078);}
 .movement-label.type-reversal{border-left:3px solid var(--recon-color-danger,#c93636);}

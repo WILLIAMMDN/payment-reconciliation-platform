@@ -770,3 +770,102 @@
     padding: var(--recon-space-1-5) var(--recon-space-1);
   }
 }
+
+/* Qadra Visual System v2.1 */
+.team-page-container {
+  gap: 20px;
+  width: 100%;
+  max-width: var(--recon-content-max);
+  margin: 0 auto;
+  padding: var(--recon-page-padding-y) var(--recon-page-padding-x) 40px;
+}
+
+.btn-primary {
+  color: var(--recon-color-action-text);
+  background: var(--recon-color-action);
+  border-color: var(--recon-color-action);
+}
+
+.btn-primary:hover:not(:disabled) {
+  color: var(--recon-color-action-text);
+  background: var(--recon-color-action-hover);
+  border-color: var(--recon-color-action-hover);
+}
+
+.btn-secondary {
+  color: var(--recon-color-primary);
+  background: #fff;
+  border-color: var(--recon-color-primary);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  color: #fff;
+  background: var(--recon-color-primary);
+  border-color: var(--recon-color-primary);
+}
+
+.btn-danger-outline:hover:not(:disabled) {
+  color: #fff;
+  background: var(--recon-color-danger);
+}
+
+.btn-success-outline {
+  color: var(--recon-color-action-text);
+  background: #fff;
+  border-color: var(--recon-color-action-border);
+}
+
+.btn-success-outline:hover:not(:disabled) {
+  color: var(--recon-color-action-text);
+  background: var(--recon-color-action);
+  border-color: var(--recon-color-action);
+}
+
+.alert-error {
+  color: #fff;
+  background: var(--recon-color-danger);
+  border-color: var(--recon-color-danger);
+}
+
+.team-tabs {
+  border-bottom-width: 1px;
+}
+
+.tab-button {
+  min-height: 42px;
+  padding: 0 14px;
+  font-size: 12px;
+  font-weight: var(--recon-font-weight-bold);
+}
+
+.pending-counter {
+  min-width: 20px;
+  width: auto;
+  height: 20px;
+  padding: 0 6px;
+}
+
+.table-card {
+  border-radius: var(--recon-radius-lg);
+}
+
+.data-table th {
+  color: var(--recon-color-slate);
+  font-size: 10px;
+  font-weight: var(--recon-font-weight-bold);
+  background: var(--recon-color-surface-subtle);
+}
+
+@media (max-width: 768px) {
+  .team-tabs {
+    overflow-x: auto;
+  }
+
+  .table-card {
+    margin-right: -16px;
+    margin-left: -16px;
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+  }
+}

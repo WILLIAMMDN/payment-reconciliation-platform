@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 
 import { EmptyStateComponent } from '../../../../shared/ui/empty-state/empty-state.component';
 import { NoticeBannerComponent } from '../../../../shared/ui/notice-banner/notice-banner.component';
+import { StatusTagComponent } from '../../../../shared/ui/status-tag/status-tag.component';
 import { SubscriptionStore } from '../../data-access/subscription.store';
 
 @Component({
   selector: 'app-my-plan-page',
   standalone: true,
-  imports: [EmptyStateComponent, NoticeBannerComponent],
+  imports: [EmptyStateComponent, NoticeBannerComponent, StatusTagComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './my-plan-page.component.html',
   styleUrl: './my-plan-page.component.css',

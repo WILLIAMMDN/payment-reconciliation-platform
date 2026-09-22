@@ -115,7 +115,7 @@
 
 .review-banner-icon {
   font-size: 16px;
-  color: #255dff;
+  color: var(--recon-color-primary);
 }
 
 .review-banner-content {
@@ -126,7 +126,7 @@
 .btn-resume-review {
   display: inline-flex;
   align-items: center;
-  background: #255dff;
+  background: var(--recon-color-primary);
   color: #ffffff;
   border: none;
   border-radius: 6px;

@@ -440,17 +440,17 @@ a {
 }
 
 .q-page :is(.primary-button, .btn-primary, .btn-submit, .submit-button) {
-  color: #fff;
-  background: var(--recon-color-primary);
-  border-color: var(--recon-color-primary);
+  color: var(--recon-color-action-text);
+  background: var(--recon-color-action);
+  border-color: var(--recon-color-action);
   border-radius: var(--recon-radius-md);
   box-shadow: none;
 }
 
 .q-page :is(.primary-button, .btn-primary, .btn-submit, .submit-button):hover {
-  color: #fff;
-  background: var(--recon-color-primary-hover);
-  border-color: var(--recon-color-primary-hover);
+  color: var(--recon-color-action-text);
+  background: var(--recon-color-action-hover);
+  border-color: var(--recon-color-action-hover);
 }
 
 .q-page :is(.secondary-button, .btn-secondary) {
@@ -477,5 +477,183 @@ a {
 
   .q-page :is(.page-title, .form-title) {
     font-size: 21px;
+  }
+}
+
+
+/* --------------------------------------------------------------------------
+ * Qadra Visual System v2.1 — shared operational primitives
+ * Consolidates recurring table/modal/action patterns across admin screens.
+ * -------------------------------------------------------------------------- */
+.q-page :is(.table-card, .table-container) {
+  overflow: hidden;
+  background: var(--recon-color-surface);
+  border: 1px solid var(--recon-color-border);
+  border-radius: var(--recon-radius-lg);
+  box-shadow: none;
+}
+
+.q-page :is(.data-table, .recon-table) {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.q-page :is(.data-table, .recon-table) thead th {
+  min-height: 42px;
+  padding: 11px 14px;
+  color: var(--recon-color-slate);
+  font-size: 10px;
+  font-weight: var(--recon-font-weight-bold);
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  background: var(--recon-color-surface-subtle);
+  border-bottom: 1px solid var(--recon-color-border);
+}
+
+.q-page :is(.data-table, .recon-table) tbody td {
+  padding: 13px 14px;
+  color: var(--recon-color-ink);
+  border-bottom: 1px solid var(--recon-color-border);
+}
+
+.q-page :is(.data-table, .recon-table) tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.q-page :is(.alert-error, .form-alert-error, .state-card.error) {
+  color: #fff;
+  background: var(--recon-color-danger);
+  border-color: var(--recon-color-danger);
+}
+
+.q-page :is(.alert-error, .form-alert-error, .state-card.error) :is(a, button) {
+  color: #fff;
+}
+
+.q-page :is(.state-container, .state-card) {
+  background: var(--recon-color-surface);
+  border: 1px solid var(--recon-color-border);
+  border-radius: var(--recon-radius-lg);
+  box-shadow: none;
+}
+
+.q-page .modal-backdrop {
+  background: var(--recon-color-ink-strong);
+}
+
+.q-page .modal-dialog {
+  overflow: hidden;
+  background: var(--recon-color-surface);
+  border: 1px solid var(--recon-color-border);
+  border-radius: var(--recon-radius-lg);
+  box-shadow: var(--recon-shadow-floating);
+}
+
+.q-page .modal-header {
+  min-height: 60px;
+  padding: 14px 18px;
+  background: var(--recon-color-surface);
+  border-bottom: 1px solid var(--recon-color-border);
+}
+
+.q-page .modal-title {
+  color: var(--recon-color-ink-strong);
+  font-size: 16px;
+  font-weight: var(--recon-font-weight-bold);
+}
+
+.q-page .modal-footer {
+  padding: 14px 18px;
+  background: var(--recon-color-surface-subtle);
+  border-top: 1px solid var(--recon-color-border);
+}
+
+.q-page :is(.form-field, .field) > :is(label, span):first-child,
+.q-page .field-label {
+  color: var(--recon-color-slate);
+  font-size: 10px;
+  font-weight: var(--recon-font-weight-bold);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.q-page :is(.field-input, .field-select, .field-textarea) {
+  min-height: 40px;
+  color: var(--recon-color-ink);
+  background: var(--recon-color-surface);
+  border: 1px solid var(--recon-color-border-strong);
+  border-radius: var(--recon-radius-md);
+  box-shadow: none;
+}
+
+.q-page :is(.field-input, .field-select, .field-textarea):focus {
+  border-color: var(--recon-color-primary);
+  outline: 2px solid var(--recon-color-primary-soft);
+  outline-offset: 0;
+}
+
+.q-page .action-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.q-page :is(.btn-action-edit, .btn-action-activate, .btn-action-deactivate) {
+  min-height: 32px;
+  padding: 0 9px;
+  font-size: 11px;
+  font-weight: var(--recon-font-weight-bold);
+  border-radius: var(--recon-radius-sm);
+  box-shadow: none;
+}
+
+.q-page .btn-action-edit {
+  color: var(--recon-color-primary);
+  background: #fff;
+  border: 1px solid var(--recon-color-primary);
+}
+
+.q-page .btn-action-edit:hover {
+  color: #fff;
+  background: var(--recon-color-primary);
+  border-color: var(--recon-color-primary);
+}
+
+.q-page .btn-action-activate {
+  color: var(--recon-color-action-text);
+  background: var(--recon-color-action);
+  border: 1px solid var(--recon-color-action);
+}
+
+.q-page .btn-action-activate:hover {
+  color: var(--recon-color-action-text);
+  background: var(--recon-color-action-hover);
+  border-color: var(--recon-color-action-hover);
+}
+
+.q-page .btn-action-deactivate {
+  color: var(--recon-color-danger);
+  background: #fff;
+  border: 1px solid var(--recon-color-danger);
+}
+
+.q-page .btn-action-deactivate:hover {
+  color: #fff;
+  background: var(--recon-color-danger);
+  border-color: var(--recon-color-danger);
+}
+
+@media (max-width: 768px) {
+  .q-page :is(.table-card, .table-container) {
+    margin-right: -16px;
+    margin-left: -16px;
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+  }
+
+  .q-page .action-buttons {
+    flex-wrap: wrap;
   }
 }

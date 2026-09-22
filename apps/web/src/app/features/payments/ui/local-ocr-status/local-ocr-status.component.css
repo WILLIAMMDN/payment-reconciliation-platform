@@ -17,7 +17,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #255DFF;
+  color: var(--recon-color-primary);
   font-size: 13px;
 }
 

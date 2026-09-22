@@ -121,15 +121,9 @@
                   </td>
                   <td class="col-status">
                     @if (register.status === 'ACTIVE') {
-                      <span class="status-badge badge-active" data-testid="badge-active">
-                        <span class="badge-dot" aria-hidden="true"></span>
-                        Activa
-                      </span>
+                      <app-status-tag label="Activa" tone="success" data-testid="badge-active"></app-status-tag>
                     } @else {
-                      <span class="status-badge badge-inactive" data-testid="badge-inactive">
-                        <span class="badge-dot" aria-hidden="true"></span>
-                        Inactiva
-                      </span>
+                      <app-status-tag label="Inactiva" tone="neutral" data-testid="badge-inactive"></app-status-tag>
                     }
                   </td>
                   <td class="col-actions text-right">

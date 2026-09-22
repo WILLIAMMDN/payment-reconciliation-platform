@@ -45,8 +45,8 @@
 }
 
 .state-synced { background: #f0fdf4; color: #16a34a; border: 1px solid #bbf7d0; }
-.state-syncing { background: #eff6ff; color: #255dff; border: 1px solid #bfdbfe; }
-.state-analyzing { background: #eff6ff; color: #255dff; border: 1px solid #bfdbfe; }
+.state-syncing { background: #eff6ff; color: var(--recon-color-primary); border: 1px solid #bfdbfe; }
+.state-analyzing { background: #eff6ff; color: var(--recon-color-primary); border: 1px solid #bfdbfe; }
 .state-offline, .state-review { background: #fffbeb; color: #d97706; border: 1px solid #fde68a; }
 .state-error { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
 
@@ -96,7 +96,7 @@
 .extracted-details-card, .edit-fields-card { padding: 16px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
 .detail-header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .detail-label-lead { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; }
-.btn-edit-link { display: inline-flex; align-items: center; gap: 4px; background: transparent; border: none; color: #255dff; font-size: 13px; font-weight: 500; cursor: pointer; padding: 0; }
+.btn-edit-link { display: inline-flex; align-items: center; gap: 4px; background: transparent; border: none; color: var(--recon-color-primary); font-size: 13px; font-weight: 500; cursor: pointer; padding: 0; }
 .amount-hero-row { display: flex; flex-direction: column; padding: 12px 14px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; margin-bottom: 12px; }
 .amount-hero-label { font-size: 11px; font-weight: 600; text-transform: uppercase; color: #64748b; }
 .amount-hero-val { font-size: 26px; font-weight: 700; color: #0f172a; }
@@ -112,14 +112,14 @@
 .field-group { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
 .field-label { font-size: 12px; font-weight: 500; color: #475569; }
 .input-control, .select-control { padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; background: #ffffff; color: #0f172a; }
-.input-control:focus, .select-control:focus { border-color: #255dff; outline: none; }
+.input-control:focus, .select-control:focus { border-color: var(--recon-color-primary); outline: none; }
 .edit-actions-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .btn-action-subtle { padding: 8px 16px; background: transparent; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; cursor: pointer; }
-.btn-action-primary { padding: 8px 16px; background: #255dff; color: #ffffff; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.btn-action-primary { padding: 8px 16px; background: var(--recon-color-primary); color: #ffffff; border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
 .actions-footer { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
-.btn-capture-another { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px; background: #ffffff; border: 2px solid #255dff; border-radius: 8px; color: #255dff; font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.15s ease; }
+.btn-capture-another { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px; background: #ffffff; border: 2px solid var(--recon-color-primary); border-radius: 8px; color: var(--recon-color-primary); font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.15s ease; }
 .btn-capture-another:hover { background: #eff6ff; }
-.btn-finish-flow { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px; background: #255dff; border: none; border-radius: 8px; color: #ffffff; font-size: 15px; font-weight: 600; cursor: pointer; }
+.btn-finish-flow { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 14px; background: var(--recon-color-primary); border: none; border-radius: 8px; color: #ffffff; font-size: 15px; font-weight: 600; cursor: pointer; }
 .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
 
 .confirm-action-box {
@@ -136,7 +136,7 @@
   gap: 8px;
   width: 100%;
   padding: 12px;
-  background: #255dff;
+  background: var(--recon-color-primary);
   color: #ffffff;
   border: none;
   border-radius: 8px;

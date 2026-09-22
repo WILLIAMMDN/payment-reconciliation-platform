@@ -52,7 +52,7 @@
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #255dff;
+  color: var(--recon-color-primary);
 }
 
 .header-status {
@@ -63,7 +63,7 @@
   padding: 10px 14px;
   border: 1px solid #d9e2ff;
   border-radius: 10px;
-  color: #255dff;
+  color: var(--recon-color-primary);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -130,7 +130,7 @@
 
 .field input:focus,
 .field select:focus {
-  border-color: #255dff;
+  border-color: var(--recon-color-primary);
 }
 
 .inline-form {
@@ -161,8 +161,8 @@
 }
 
 .primary-button {
-  border: 1px solid #255dff;
-  background: #255dff;
+  border: 1px solid var(--recon-color-primary);
+  background: var(--recon-color-primary);
   color: #fff;
 }
 
@@ -206,7 +206,7 @@
 }
 
 .arrow {
-  color: #255dff !important;
+  color: var(--recon-color-primary) !important;
   font-size: 20px !important;
 }
 
@@ -227,7 +227,7 @@
 
 .file-drop > span:first-of-type {
   font-size: 24px;
-  color: #255dff;
+  color: var(--recon-color-primary);
 }
 
 .file-drop > span:last-child {
@@ -306,7 +306,7 @@
 }
 
 .sale-number {
-  color: #255dff !important;
+  color: var(--recon-color-primary) !important;
   font-weight: 800;
 }
 
@@ -337,8 +337,8 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  border: 1px solid #b8ff00;
-  background: #b8ff00;
+  border: 1px solid var(--recon-color-action);
+  background: var(--recon-color-action);
   color: #17210a;
 }
 
@@ -374,7 +374,7 @@
 }
 
 .guide-card li::marker {
-  color: #255dff;
+  color: var(--recon-color-primary);
   font-weight: 900;
 }
 

@@ -383,3 +383,85 @@
     width: 100%;
   }
 }
+
+/* Qadra Visual System v2.1 */
+.identity-page-container {
+  gap: 20px;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--recon-page-padding-y) var(--recon-page-padding-x) 40px;
+}
+
+.form-card {
+  gap: 18px;
+  padding: 22px;
+  border-radius: var(--recon-radius-lg);
+  box-shadow: none;
+}
+
+.section-title {
+  color: var(--recon-color-ink-strong);
+  font-size: 15px;
+  font-weight: var(--recon-font-weight-bold);
+}
+
+.logo-preview {
+  background: var(--recon-color-surface-subtle);
+  border-color: var(--recon-color-border-strong);
+  border-radius: var(--recon-radius-lg);
+}
+
+.btn-primary {
+  color: var(--recon-color-action-text);
+  background: var(--recon-color-action);
+  border-color: var(--recon-color-action);
+}
+
+.btn-primary:hover:not(:disabled) {
+  color: var(--recon-color-action-text);
+  background: var(--recon-color-action-hover);
+  border-color: var(--recon-color-action-hover);
+}
+
+.btn-secondary {
+  color: var(--recon-color-primary);
+  background: #fff;
+  border-color: var(--recon-color-primary);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  color: #fff;
+  background: var(--recon-color-primary);
+  border-color: var(--recon-color-primary);
+}
+
+.form-label {
+  color: var(--recon-color-slate);
+  font-size: 10px;
+  font-weight: var(--recon-font-weight-bold);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.form-input {
+  min-height: 40px;
+  border-color: var(--recon-color-border-strong);
+}
+
+.form-input:focus {
+  border-color: var(--recon-color-primary);
+  outline: 2px solid var(--recon-color-primary-soft);
+  outline-offset: 0;
+}
+
+.identity-preview {
+  background: #fff;
+  border: 1px solid var(--recon-color-primary);
+  border-radius: var(--recon-radius-lg);
+}
+
+.color-swatch-input {
+  border-color: var(--recon-color-border-strong);
+  border-radius: var(--recon-radius-md);
+}

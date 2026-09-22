@@ -256,3 +256,91 @@
 .text-sm {
   font-size: 12px;
 }
+
+/* Qadra Visual System v2.1 */
+.settings-page-container {
+  gap: 20px;
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: var(--recon-page-padding-y) var(--recon-page-padding-x) 40px;
+}
+
+.alert-error {
+  color: #fff;
+  background: var(--recon-color-danger);
+  border-color: var(--recon-color-danger);
+}
+
+.settings-card {
+  padding: 22px;
+  border-radius: var(--recon-radius-lg);
+  box-shadow: none;
+}
+
+.section-title {
+  color: var(--recon-color-ink-strong);
+  font-size: 15px;
+  font-weight: var(--recon-font-weight-bold);
+}
+
+.field-label {
+  color: var(--recon-color-slate);
+  font-size: 10px;
+  font-weight: var(--recon-font-weight-bold);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.required-mark {
+  color: var(--recon-color-danger);
+}
+
+.field-input,
+.field-select {
+  min-height: 40px;
+  color: var(--recon-color-ink);
+  background: #fff;
+  border-color: var(--recon-color-border-strong);
+  box-shadow: none;
+}
+
+.field-input:focus,
+.field-select:focus {
+  border-color: var(--recon-color-primary);
+  outline: 2px solid var(--recon-color-primary-soft);
+  outline-offset: 0;
+}
+
+.immutable-currency-box {
+  background: #fff;
+  border-color: var(--recon-color-border-strong);
+}
+
+.currency-badge {
+  color: #fff;
+  background: var(--recon-color-primary);
+  border-radius: var(--recon-radius-sm);
+}
+
+.radio-card:hover:not(.radio-disabled) {
+  background: #fff;
+  border-color: var(--recon-color-primary);
+}
+
+.radio-card.radio-selected {
+  background: #fff;
+  border: 2px solid var(--recon-color-primary);
+}
+
+.btn-primary {
+  color: var(--recon-color-action-text);
+  background: var(--recon-color-action);
+  border-color: var(--recon-color-action);
+}
+
+.btn-primary:hover:not(:disabled) {
+  color: var(--recon-color-action-text);
+  background: var(--recon-color-action-hover);
+  border-color: var(--recon-color-action-hover);
+}

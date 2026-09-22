@@ -27,7 +27,7 @@
   justify-content: center;
   width: 40px;
   height: 40px;
-  background-color: var(--recon-color-primary, #255dff);
+  background-color: var(--recon-color-primary);
   color: #ffffff;
   font-weight: 700;
   font-size: 15px;
@@ -124,7 +124,7 @@
 }
 
 .business-item.active-item {
-  border-color: var(--recon-color-primary, #255dff);
+  border-color: var(--recon-color-primary);
   background-color: #f0f4ff;
 }
 
@@ -193,7 +193,7 @@
   padding: 8px 14px;
   font-size: 14px;
   font-weight: 600;
-  background-color: var(--recon-color-primary, #255dff);
+  background-color: var(--recon-color-primary);
   color: #ffffff;
   border: 1px solid transparent;
   border-radius: var(--recon-radius-sm, 4px);
@@ -239,8 +239,8 @@
   min-height: 48px;
   padding: 10px 16px;
   background-color: transparent;
-  border: 1.5px dashed var(--recon-color-primary, #255dff);
-  color: var(--recon-color-primary, #255dff);
+  border: 1.5px dashed var(--recon-color-primary);
+  color: var(--recon-color-primary);
   border-radius: var(--recon-radius-sm, 4px);
   font-size: 14px;
   font-weight: 600;

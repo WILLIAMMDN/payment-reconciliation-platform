@@ -74,7 +74,7 @@
 
 .status-spin-icon {
   font-size: 20px;
-  color: #255DFF;
+  color: var(--recon-color-primary);
   margin-top: 2px;
 }
 
@@ -126,7 +126,7 @@
 .confidence-tag {
   font-size: 12px;
   font-weight: 600;
-  color: #255DFF;
+  color: var(--recon-color-primary);
   background-color: #F0F5FF;
   padding: 2px 8px;
   border-radius: 4px;
@@ -178,7 +178,7 @@
 .amount-highlight {
   font-size: 16px;
   font-weight: 700;
-  color: #255DFF;
+  color: var(--recon-color-primary);
 }
 
 .font-mono {
@@ -194,7 +194,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background-color: #255DFF;
+  background-color: var(--recon-color-primary);
   color: #FFFFFF;
   border: none;
   border-radius: 6px;

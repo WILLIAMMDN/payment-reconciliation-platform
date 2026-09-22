@@ -234,7 +234,7 @@
   gap: 6px;
   font-size: 13px;
   font-weight: 600;
-  color: #255dff;
+  color: var(--recon-color-primary);
   text-decoration: none;
   min-height: 44px;
   touch-action: manipulation;

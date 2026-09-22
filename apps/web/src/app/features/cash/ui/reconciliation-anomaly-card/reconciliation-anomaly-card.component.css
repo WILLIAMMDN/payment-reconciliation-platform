@@ -128,7 +128,7 @@
 }
 
 .amount-observed {
-  color: #255dff;
+  color: var(--recon-color-primary);
 }
 
 .method-comparison-row {
@@ -221,9 +221,9 @@
 }
 
 .btn-action-primary {
-  background: #255dff;
+  background: var(--recon-color-primary);
   color: #ffffff;
-  border: 1px solid #255dff;
+  border: 1px solid var(--recon-color-primary);
 }
 
 .btn-action-primary:active {
@@ -346,7 +346,7 @@
 
 .reason-textarea:focus {
   outline: none;
-  border-color: #255dff;
+  border-color: var(--recon-color-primary);
 }
 
 .panel-footer {
@@ -385,8 +385,8 @@
   font-size: 12px;
   font-weight: 600;
   color: #ffffff;
-  background: #255dff;
-  border: 1px solid #255dff;
+  background: var(--recon-color-primary);
+  border: 1px solid var(--recon-color-primary);
   border-radius: 4px;
   cursor: pointer;
 }
@@ -413,8 +413,8 @@
   touch-action: manipulation;
   cursor: pointer;
   background: #ffffff;
-  color: #255dff;
-  border: 1px solid #255dff;
+  color: var(--recon-color-primary);
+  border: 1px solid var(--recon-color-primary);
 }
 
 .btn-action-resolve:hover {

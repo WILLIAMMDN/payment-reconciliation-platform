@@ -98,22 +98,6 @@ h1 {
   margin: var(--recon-space-1) 0 0;
 }
 
-.status-label {
-  padding: 6px 10px;
-  border: 1px solid var(--recon-color-success);
-  border-radius: var(--recon-radius-sm);
-  background: var(--recon-color-success-soft);
-  color: var(--recon-color-success);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.status-inactive {
-  border-color: var(--recon-color-border);
-  background: var(--recon-color-canvas);
-  color: var(--recon-color-slate);
-}
-
 .section-heading {
   align-items: end;
   justify-content: space-between;
@@ -201,4 +185,45 @@ h1 {
     align-items: flex-start;
     text-align: left;
   }
+}
+
+/* Qadra Visual System v2.1 */
+.plan-page {
+  max-width: 1120px;
+  padding: var(--recon-page-padding-y) var(--recon-page-padding-x) 40px;
+}
+
+.plan-summary,
+.capability-list {
+  border-radius: var(--recon-radius-lg);
+  box-shadow: none;
+}
+
+.plan-summary {
+  padding: 22px;
+}
+
+.capability-row {
+  min-height: 72px;
+}
+
+.capability-copy h3 {
+  color: var(--recon-color-ink-strong);
+}
+
+.technical-key {
+  padding: 2px 6px;
+  color: var(--recon-color-primary);
+  background: #fff;
+  border: 1px solid var(--recon-color-primary);
+  border-radius: var(--recon-radius-sm);
+}
+
+.capability-value {
+  color: var(--recon-color-success);
+  font-weight: var(--recon-font-weight-bold);
+}
+
+.value-disabled {
+  color: var(--recon-color-muted);
 }

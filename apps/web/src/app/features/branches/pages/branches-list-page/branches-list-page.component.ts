@@ -15,11 +15,12 @@ import { BusinessContextService } from '../../../../core/business/business-conte
 import { RegistersApiService } from '../../../../core/registers/registers-api.service';
 import { BranchRead } from '../../../../core/registers/registers-http.models';
 import { getApiErrorMessage } from '../../../../core/errors/api-error-mapper';
+import { StatusTagComponent } from '../../../../shared/ui/status-tag/status-tag.component';
 
 @Component({
   selector: 'app-branches-list-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, NzIconDirective],
+  imports: [CommonModule, FormsModule, NzIconDirective, StatusTagComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './branches-list-page.component.html',
   styleUrl: './branches-list-page.component.css',

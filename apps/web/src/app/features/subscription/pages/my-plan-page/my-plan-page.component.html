@@ -41,13 +41,12 @@
             <p class="plan-description">{{ current.plan.description }}</p>
           }
         </div>
-        <span
-          class="status-label"
-          [class.status-inactive]="statusLabel() === 'Inactivo'"
+        <app-status-tag
+          [label]="statusLabel()"
+          [tone]="statusLabel() === 'Inactivo' ? 'neutral' : 'success'"
+          size="md"
           data-testid="subscription-status"
-        >
-          {{ statusLabel() }}
-        </span>
+        ></app-status-tag>
       </div>
 
       <app-notice-banner
