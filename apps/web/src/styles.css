@@ -546,6 +546,7 @@ a {
   background: var(--recon-color-surface);
   border: 1px solid var(--recon-color-border);
   border-radius: var(--recon-radius-lg);
+  /* allowed-elevation: modal dialog must remain visually separated from its blocking backdrop */
   box-shadow: var(--recon-shadow-floating);
 }
 

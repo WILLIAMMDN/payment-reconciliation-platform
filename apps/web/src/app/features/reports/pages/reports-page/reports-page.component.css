@@ -254,11 +254,12 @@
 
 .quick-link-box {
   background: #fff;
+  border-bottom: 3px solid transparent;
 }
 
 .quick-link-box:hover {
   background: #fff;
-  box-shadow: inset 0 -3px 0 var(--recon-color-primary);
+  border-bottom-color: var(--recon-color-primary);
 }
 
 .roadmap-grid {
