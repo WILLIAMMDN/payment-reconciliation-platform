@@ -19,7 +19,7 @@ Operational topology for the Qadra Beta Release Candidate.
 
 3. **Database, Auth & Storage**:
    - **Platform**: Supabase Cloud (`okkbcwlxpqlkbqrzzeak`).
-   - **PostgreSQL**: Multi-tenant relational schema (target Alembic HEAD `0019_review_extraction_binding`).
+   - **PostgreSQL**: Multi-tenant relational schema (target Alembic HEAD `0023_external_pos_fk_indexes`).
    - **Auth**: Supabase Auth with asymmetric RS256 JWKS validation.
    - **Storage Buckets**: Strictly private `payment-evidence` (10 MiB, image only) and `avatars` (5 MiB, user folder isolation `auth.uid()`).
 
@@ -35,6 +35,6 @@ Operational topology for the Qadra Beta Release Candidate.
 ## Operational Source of Truth & Live Drift Status
 
 - **Authoritative Source Branch**: `main`.
-- **Verified Runtime Alignment (2026-09-18)**: Render is LIVE on Qadra Beta RC commit `245187d`; Supabase remains at Alembic `0019_review_extraction_binding`; Firebase Hosting successfully deployed the same `main@245187d` release. Post-deploy smoke verification passed 10/10.
-- **Remaining Configuration Drift**: Render still nominally tracks `feat/beta-market-deploy`, which has been fast-forwarded without force to finalized runtime payload `245187d`. There is no runtime-code drift; only the permanent Render branch setting still needs to be changed to `main` before the temporary beta branch can be removed.
-- **Remediation**: Refer to [DEPLOY-RELEASE-AUDIT.md](file:///docs/engineering/DEPLOY-RELEASE-AUDIT.md) for the permanent branch-convergence runbook and Release Candidate checklist.
+- **Verified Runtime Alignment (2026-09-25)**: Render tracks `main` and is LIVE on Qadra release-candidate commit `41168bb`; Supabase is at Alembic `0023_external_pos_fk_indexes`; Firebase Hosting serves an artifact byte-identical to the production build of `main@41168bb`. Post-deploy smoke verification passed 10/10.
+- **Configuration Drift**: None observed for the tracked branch, backend revision, database head, or deployed frontend artifact during Issue #64 verification.
+- **Verification Record**: Refer to [DEPLOY-RELEASE-AUDIT.md](file:///docs/engineering/DEPLOY-RELEASE-AUDIT.md) for the Release Candidate evidence and checklist.
