@@ -16,7 +16,7 @@ concurrency:
 jobs:
   api-ci:
     name: API Quality Gates
-    runs-on: [self-hosted, Linux, X64, qadra]
+    runs-on: ubuntu-latest
     services:
       postgres:
         image: postgres:18-alpine
