@@ -32,6 +32,15 @@ describe('normalizeOccurredAtForApi', () => {
     ).toBe('2026-09-14T20:30:00.000Z');
   });
 
+  it('uses the durable capture instant for date-only OCR instead of inventing midnight', () => {
+    expect(
+      normalizeOccurredAtForApi(
+        '2026-09-14',
+        '2026-09-14T16:47:00.000Z'
+      )
+    ).toBe('2026-09-14T16:47:00.000Z');
+  });
+
   it('uses the supplied fallback when OCR returns an invalid timestamp', () => {
     expect(
       normalizeOccurredAtForApi(
