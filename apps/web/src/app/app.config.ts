@@ -65,6 +65,9 @@ import {
   StopOutline,
   UsergroupDeleteOutline,
   ScanOutline,
+  ShopOutline,
+  AppstoreOutline,
+  SettingOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { routes } from './app.routes';
@@ -140,6 +143,9 @@ const icons = [
   StopOutline,
   UsergroupDeleteOutline,
   ScanOutline,
+  ShopOutline,
+  AppstoreOutline,
+  SettingOutline,
 ];
 
 export const appConfig: ApplicationConfig = {

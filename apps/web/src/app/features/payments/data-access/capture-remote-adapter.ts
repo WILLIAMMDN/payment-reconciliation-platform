@@ -19,6 +19,72 @@ export interface StandaloneCaptureCreateRequest {
   readonly amount: string; // Exact decimal string
   readonly currency: string;
   readonly occurred_at?: string | null;
+  readonly captured_at?: string;
+}
+
+export function normalizeOccurredAtForApi(
+  value?: string | null,
+  fallbackIso: string = new Date().toISOString()
+): string {
+  const trimmed = value?.trim();
+  if (!trimmed) {
+    return fallbackIso;
+  }
+
+  // Already timezone-aware: normalize to one canonical ISO representation.
+  if (/(?:Z|[+-]\d{2}:\d{2})$/i.test(trimmed)) {
+    const aware = new Date(trimmed);
+    if (!Number.isNaN(aware.getTime())) {
+      return aware.toISOString();
+    }
+  }
+
+  // A date without a time is insufficient to invent an exact financial
+  // timestamp. Preserve the durable capture instant instead.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return fallbackIso;
+  }
+
+  // Receipt OCR returns human/local timestamps such as
+  // "2026-09-14 15:30" or "2026-09-14 11:42 am". The API requires an
+  // aware datetime, so interpret these as device-local time before sync.
+  const localMatch =
+    /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?)?$/i.exec(
+      trimmed
+    );
+
+  if (localMatch) {
+    const year = Number(localMatch[1]);
+    const month = Number(localMatch[2]);
+    const day = Number(localMatch[3]);
+    let hour = Number(localMatch[4] ?? 0);
+    const minute = Number(localMatch[5] ?? 0);
+    const second = Number(localMatch[6] ?? 0);
+    const meridiem = (localMatch[7] ?? '').toLowerCase().replace(/\./g, '');
+
+    if (meridiem === 'pm' && hour < 12) hour += 12;
+    if (meridiem === 'am' && hour === 12) hour = 0;
+
+    const local = new Date(year, month - 1, day, hour, minute, second, 0);
+    const isExactLocalDate =
+      local.getFullYear() === year &&
+      local.getMonth() === month - 1 &&
+      local.getDate() === day &&
+      local.getHours() === hour &&
+      local.getMinutes() === minute &&
+      local.getSeconds() === second;
+
+    if (isExactLocalDate) {
+      return local.toISOString();
+    }
+  }
+
+  const parsed = new Date(trimmed);
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.toISOString();
+  }
+
+  return fallbackIso;
 }
 
 export abstract class CaptureRemoteAdapter {
@@ -74,7 +140,10 @@ export class HttpCaptureRemoteAdapter extends CaptureRemoteAdapter {
           method: payload.method,
           amount: payload.amount,
           currency: payload.currency,
-          occurred_at: payload.occurred_at || new Date().toISOString(),
+          occurred_at: normalizeOccurredAtForApi(
+            payload.occurred_at,
+            payload.captured_at || new Date().toISOString()
+          ),
         },
         { headers }
       )
