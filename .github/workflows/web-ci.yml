@@ -16,7 +16,7 @@ concurrency:
 jobs:
   web-ci:
     name: Web Quality Gates
-    runs-on: [self-hosted, Linux, X64, qadra]
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
