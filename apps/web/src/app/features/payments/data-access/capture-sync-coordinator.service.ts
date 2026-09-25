@@ -161,7 +161,8 @@ export class CaptureSyncCoordinatorService {
             method: current.method!,
             amount: current.amount!,
             currency: current.currency || 'PEN',
-            occurred_at: current.occurredAt || current.capturedAt,
+            occurred_at: current.occurredAt,
+            captured_at: current.capturedAt,
           },
           current.idempotencyKeys.paymentKey
         );
