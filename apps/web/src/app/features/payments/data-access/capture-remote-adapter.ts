@@ -19,6 +19,7 @@ export interface StandaloneCaptureCreateRequest {
   readonly amount: string; // Exact decimal string
   readonly currency: string;
   readonly occurred_at?: string | null;
+  readonly captured_at?: string;
 }
 
 export function normalizeOccurredAtForApi(
@@ -36,6 +37,12 @@ export function normalizeOccurredAtForApi(
     if (!Number.isNaN(aware.getTime())) {
       return aware.toISOString();
     }
+  }
+
+  // A date without a time is insufficient to invent an exact financial
+  // timestamp. Preserve the durable capture instant instead.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return fallbackIso;
   }
 
   // Receipt OCR returns human/local timestamps such as
@@ -133,7 +140,10 @@ export class HttpCaptureRemoteAdapter extends CaptureRemoteAdapter {
           method: payload.method,
           amount: payload.amount,
           currency: payload.currency,
-          occurred_at: normalizeOccurredAtForApi(payload.occurred_at),
+          occurred_at: normalizeOccurredAtForApi(
+            payload.occurred_at,
+            payload.captured_at || new Date().toISOString()
+          ),
         },
         { headers }
       )
