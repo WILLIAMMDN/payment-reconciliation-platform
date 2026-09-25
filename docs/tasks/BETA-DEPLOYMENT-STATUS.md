@@ -9,8 +9,9 @@ The observations below describe an earlier verified deployment and are not curre
 - Firebase project: `payment-reconciliation-beta-pe`.
 
 Current repository state supersedes that runtime shape: Alembic has one head at
-`0019_review_extraction_binding`; the container runs migrations before API/dispatcher startup;
-OCR uses the Supabase `receipt-ocr` Edge Function and OCR.space; and
+`0023_external_pos_fk_indexes`; the container runs migrations before API/dispatcher startup; OCR
+uses the Supabase `receipt-ocr` Edge Function and OCR.space; and
 `.github/workflows/firebase-hosting-merge.yml` automates Firebase Hosting deployment after a push
-to `main`. None of those repository facts proves that the corresponding live rollout or GitHub
-secret has been verified.
+to `main`. Issue #64 verified production on 2026-09-25: Render tracks `main` and serves backend
+commit `41168bb`, Supabase is at `0023_external_pos_fk_indexes`, Firebase serves the current
+`main@41168bb` build, and the non-destructive production smoke passed 10/10.

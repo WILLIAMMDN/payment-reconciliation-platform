@@ -1,6 +1,6 @@
 # Qadra — Estado de gestión del negocio
 
-Fecha de revisión: 2026-09-15.
+Fecha de revisión: 2026-09-25.
 
 Este documento describe únicamente capacidades implementadas en el código integrado. No define precios, proveedor de cobro ni políticas comerciales futuras.
 
@@ -54,9 +54,9 @@ Este documento describe únicamente capacidades implementadas en el código inte
 
 La cadena vigente es lineal:
 
-`0014_guard_search_path -> 0015_business_branding -> 0016_plan_subscriptions -> 0017_capture_v2_payment_workflow -> 0018_reconciliation_anomaly_resolutions -> 0019_review_extraction_binding`
+`0014_guard_search_path -> 0015_business_branding -> 0016_plan_subscriptions -> 0017_capture_v2_payment_workflow -> 0018_reconciliation_anomaly_resolutions -> 0019_review_extraction_binding -> 0020_harden_resolution_trigger_search_path -> 0021_production_index_hardening -> 0022_external_pos_sales -> 0023_external_pos_fk_indexes`
 
-`alembic heads` devuelve únicamente `0019_review_extraction_binding`.
+`alembic heads` devuelve únicamente `0023_external_pos_fk_indexes`.
 
 ## Decisiones comerciales aún pendientes
 
