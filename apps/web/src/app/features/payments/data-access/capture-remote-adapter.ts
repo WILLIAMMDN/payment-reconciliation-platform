@@ -21,7 +21,66 @@ export interface StandaloneCaptureCreateRequest {
   readonly occurred_at?: string | null;
 }
 
-export function normalizeOccurredAtForApi(\n  value?: string | null,\n  fallbackIso: string = new Date().toISOString()\n): string {\n  const trimmed = value?.trim();\n  if (!trimmed) {\n    return fallbackIso;\n  }\n\n  // Already timezone-aware: normalize to one canonical ISO representation.\n  if (/(?:Z|[+-]\\d{2}:\\d{2})$/i.test(trimmed)) {\n    const aware = new Date(trimmed);\n    if (!Number.isNaN(aware.getTime())) {\n      return aware.toISOString();\n    }\n  }\n\n  // OCR deliberately returns human/local timestamps such as\n  // \"2026-09-14 15:30\" or \"2026-09-14 11:42 am\". The API contract\n  // requires an aware datetime, so interpret these as device-local time before\n  // crossing the HTTP boundary.\n  const localMatch = /^(\\d{4})-(\\d{2})-(\\d{2})(?:[ T](\\d{1,2}):(\\d{2})(?::(\\d{2}))?\\s*(a\\.?m\\.?|p\\.?m\\.?)?)?$/i.exec(trimmed);\n  if (localMatch) {\n    const year = Number(localMatch[1]);\n    const month = Number(localMatch[2]);\n    const day = Number(localMatch[3]);\n    let hour = Number(localMatch[4] ?? 0);\n    const minute = Number(localMatch[5] ?? 0);\n    const second = Number(localMatch[6] ?? 0);\n    const meridiem = (localMatch[7] ?? '').toLowerCase().replace(/\\./g, '');\n\n    if (meridiem === 'pm' && hour < 12) hour += 12;\n    if (meridiem === 'am' && hour === 12) hour = 0;\n\n    const local = new Date(year, month - 1, day, hour, minute, second, 0);\n    const isExactLocalDate =\n      local.getFullYear() === year &&\n      local.getMonth() === month - 1 &&\n      local.getDate() === day &&\n      local.getHours() === hour &&\n      local.getMinutes() === minute &&\n      local.getSeconds() === second;\n\n    if (isExactLocalDate) {\n      return local.toISOString();\n    }\n  }\n\n  const parsed = new Date(trimmed);\n  if (!Number.isNaN(parsed.getTime())) {\n    return parsed.toISOString();\n  }\n\n  return fallbackIso;\n}\n\nexport abstract class CaptureRemoteAdapter {
+export function normalizeOccurredAtForApi(
+  value?: string | null,
+  fallbackIso: string = new Date().toISOString()
+): string {
+  const trimmed = value?.trim();
+  if (!trimmed) {
+    return fallbackIso;
+  }
+
+  // Already timezone-aware: normalize to one canonical ISO representation.
+  if (/(?:Z|[+-]\d{2}:\d{2})$/i.test(trimmed)) {
+    const aware = new Date(trimmed);
+    if (!Number.isNaN(aware.getTime())) {
+      return aware.toISOString();
+    }
+  }
+
+  // Receipt OCR returns human/local timestamps such as
+  // "2026-09-14 15:30" or "2026-09-14 11:42 am". The API requires an
+  // aware datetime, so interpret these as device-local time before sync.
+  const localMatch =
+    /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)?)?$/i.exec(
+      trimmed
+    );
+
+  if (localMatch) {
+    const year = Number(localMatch[1]);
+    const month = Number(localMatch[2]);
+    const day = Number(localMatch[3]);
+    let hour = Number(localMatch[4] ?? 0);
+    const minute = Number(localMatch[5] ?? 0);
+    const second = Number(localMatch[6] ?? 0);
+    const meridiem = (localMatch[7] ?? '').toLowerCase().replace(/\./g, '');
+
+    if (meridiem === 'pm' && hour < 12) hour += 12;
+    if (meridiem === 'am' && hour === 12) hour = 0;
+
+    const local = new Date(year, month - 1, day, hour, minute, second, 0);
+    const isExactLocalDate =
+      local.getFullYear() === year &&
+      local.getMonth() === month - 1 &&
+      local.getDate() === day &&
+      local.getHours() === hour &&
+      local.getMinutes() === minute &&
+      local.getSeconds() === second;
+
+    if (isExactLocalDate) {
+      return local.toISOString();
+    }
+  }
+
+  const parsed = new Date(trimmed);
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.toISOString();
+  }
+
+  return fallbackIso;
+}
+
+export abstract class CaptureRemoteAdapter {
   abstract recordStandaloneCapture(
     payload: StandaloneCaptureCreateRequest,
     idempotencyKey: string
