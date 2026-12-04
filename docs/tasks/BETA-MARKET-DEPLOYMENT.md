@@ -19,7 +19,7 @@ Historical beta-bootstrap observations:
 
 Current repository release behavior:
 
-- The sole Alembic head is `0019_review_extraction_binding`; the container upgrades to head before
+- The sole Alembic head is `0023_external_pos_fk_indexes`; the container upgrades to head before
   starting API or outbox processing.
 - The Render image runs as a non-root UID and does not install or execute Tesseract. Historical
   extraction rows remain readable; online OCR is external to Render.
