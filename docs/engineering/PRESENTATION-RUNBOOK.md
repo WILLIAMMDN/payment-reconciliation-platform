@@ -1,12 +1,15 @@
-# Qadra presentation runbook
+# Presentación de Qadra para Grabados en Metal H&G
 
-Use a local development business for the interactive financial walkthrough. The
-public beta uses real authentication and infrastructure, so verify it separately
-before choosing it as the presentation environment.
+El negocio de demostración local es **Grabados en Metal H&G**, nombre confirmado
+en el proyecto `HYG.Grabados`. Qadra muestra su flujo de ventas, cobros,
+comprobantes, conciliación y caja. Las cotizaciones, pedidos, grabado e
+inventario pertenecen a la aplicación HYG separada; no forman parte de este
+recorrido de Qadra. La beta pública usa autenticación e infraestructura reales;
+verificarla por separado antes de elegirla para la presentación.
 
-## Start the local application
+## Iniciar la aplicación local
 
-From the repository root in PowerShell:
+Desde la raíz del repositorio, en PowerShell:
 
 ```powershell
 docker compose up -d postgres redis minio
@@ -16,33 +19,41 @@ powershell -ExecutionPolicy Bypass -File tools/dev/qadra-dev.ps1 start-web
 powershell -ExecutionPolicy Bypass -File tools/dev/qadra-dev.ps1 status
 ```
 
-Open `http://localhost:4200/dashboard`. The development build uses its configured
-local identity; a clean database starts at business onboarding. Check
-`http://127.0.0.1:8000/ready` for `"database":"available"` before presenting.
-The dev console keeps process logs in the ignored `.qadra-dev/` directory.
+Abrir `http://localhost:4200/dashboard`. El entorno de desarrollo usa su
+identidad local configurada. Con una base limpia, completar el alta del negocio
+si aparece; usar **Grabados en Metal H&G**. Confirmar que la barra lateral
+muestra ese nombre y que `http://127.0.0.1:8000/ready` devuelve
+`"database":"available"`. Los registros de procesos quedan en `.qadra-dev/`
+(ignorado por Git). El seed no cambia el nombre de un negocio ya existente;
+si se reutiliza una base antigua, cambiar únicamente el negocio de demostración
+desde **Configuración > Negocio**.
 
-## Walkthrough
+## Recorrido sugerido (12–15 minutos)
 
-1. **Inicio:** explain the separate sales, physical cash, and recorded digital
-   payment totals. An empty dashboard is valid before the first transaction.
-2. **Caja:** open a shift with an opening amount actually declared for the demo.
-   This enables the sale and cash controls.
-3. **Nueva venta:** record a sample sale in the local demo business, then show
-   the sale in **Ventas** and its payment in **Pagos**.
-4. **Comprobante digital:** use **Escanear cobro digital** to demonstrate evidence
-   capture and human review if the local storage/OCR setup is available. Explain
-   that OCR analysis does not confirm bank funds.
-5. **Caja y cierre:** show the expected physical cash and the close flow. Use
-   an actual count for the demo; the API computes any difference.
-6. **Ventas POS:** show the external POS connection/import flow. **Reportes**
-   currently links to operational views and clearly labels historical reports
-   as upcoming.
+1. **Inicio:** presentar a H&G y explicar por separado ventas, efectivo físico
+   y pagos digitales registrados. Un panel vacío antes de la primera venta es
+   válido.
+2. **Caja:** abrir un turno con el importe inicial efectivamente declarado para
+   la demostración. Esto habilita ventas y cobros.
+3. **Nueva venta:** registrar una venta de ejemplo de un trabajo de grabado;
+   en **Nota o Descripción** usar «Placa grabada personalizada» o «Medalla de
+   bronce». El catálogo HYG contiene categorías como medallas, pines y placas.
+   Elegir un importe de demostración explícito, sin presentarlo como precio real
+   de H&G. Mostrar la venta en **Ventas** y el cobro en **Pagos**.
+4. **Comprobante digital:** si se usa un cobro digital y el almacenamiento/OCR
+   local está disponible, mostrar captura y revisión del comprobante. El
+   análisis del comprobante no confirma la recepción de fondos bancarios.
+5. **Caja y cierre:** mostrar el efectivo esperado y el flujo de cierre. Usar
+   el recuento físico real de la demo; la API calcula cualquier diferencia.
+6. **Ventas POS y Reportes:** mostrar la conexión/importación POS. Reportes
+   enlaza las vistas operativas disponibles e identifica los reportes históricos
+   pendientes.
 
-Use only a dedicated local demo business for sample financial records. The
-product keeps those records and their audits; it does not silently erase them
-after the presentation.
+Usar únicamente el negocio local de demostración para registros financieros
+simulados. El producto conserva los registros y su auditoría; no los borra
+silenciosamente después de la presentación.
 
-## Preflight checks
+## Verificaciones previas
 
 ```powershell
 pnpm check
@@ -53,8 +64,7 @@ Remove-Item Env:RUN_DATABASE_INTEGRATION_TESTS
 powershell -ExecutionPolicy Bypass -File tools/dev/qadra-dev.ps1 smoke-live
 ```
 
-The public smoke checks web hosting, API health/readiness, route protection,
-and the Supabase gateway without creating financial records. Its requests have
-timeouts so an unavailable provider produces a result instead of hanging.
-Do not rely on the public beta for the presentation unless all checks pass and
-a real test account can complete the intended authenticated flow.
+El smoke público comprueba web, API, protección de rutas y gateway Supabase sin
+crear registros financieros. Tiene tiempos de espera para detectar proveedores
+no disponibles. Usar la beta pública solo si pasan las comprobaciones y una
+cuenta de prueba real completa el flujo autenticado previsto.

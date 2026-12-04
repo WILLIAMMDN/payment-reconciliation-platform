@@ -16,7 +16,7 @@ from recon_api.modules.registers.infrastructure.models import RegisterRecord
 
 DEFAULT_DEV_BUSINESS_ID = UUID("00000000-0000-0000-0000-000000000001")
 DEFAULT_DEV_USER_ID = UUID("00000000-0000-0000-0000-000000000002")
-DEFAULT_DEV_BUSINESS_NAME = "Bodega San José"
+DEFAULT_DEV_BUSINESS_NAME = "Grabados en Metal H&G"
 DEFAULT_DEV_BRANCH_ID = UUID("00000000-0000-0000-0000-000000000010")
 DEFAULT_DEV_BRANCH_NAME = "Sucursal Principal"
 DEFAULT_DEV_REGISTER_ID = UUID("00000000-0000-0000-0000-000000000020")
@@ -84,7 +84,7 @@ async def seed_development_operational_context(
             id=branch_id,
             business_id=business_id,
             name=branch_name,
-            address_text="Av. Principal 123, Lima",
+            address_text=None,
             status="ACTIVE",
         )
         session.add(branch)
