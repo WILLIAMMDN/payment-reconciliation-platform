@@ -25,11 +25,16 @@ sales, payments, reconciliation, and cash workflow for Grabados en Metal H&G.
   `apps/api/src/recon_api/modules/businesses/infrastructure/seed.py` and its
   focused verification. Update only the identified local demo tenant's
   non-financial identity and remove its fictitious address.
-- Read-only validation of the live beta and local API, web, and dependencies.
+- The API and worker GitHub Actions workflows under `.github/workflows` to
+  isolate CI service ports and Compose resources from the local demo runtime.
+- Read-only validation of the live beta and local API, web, and dependencies;
+  release the reviewed branch to the existing Render/Firebase beta services once
+  the original Supabase project and release checks are healthy.
 
 ## Stop condition
 
-Stop after the H&G identity is visible in the local Qadra demo, relevant checks
-and smoke tests pass, or an external dependency blocks them. Report exact
-results and limitations. Do not modify financial semantics or seed financial
-records into the live beta. Do not merge or deploy without a reviewable PR.
+Stop after the H&G identity is visible in the local Qadra demo, the recovered
+public beta passes its smoke checks, relevant CI and local checks pass, or an
+external dependency blocks them. Report exact results and limitations. Do not
+modify financial semantics or seed financial records into the live beta. Do not
+merge or deploy without a reviewable PR.

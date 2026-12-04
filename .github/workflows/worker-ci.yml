@@ -24,7 +24,7 @@ jobs:
           POSTGRES_USER: recon_user
           POSTGRES_PASSWORD: recon_dev_password_change_me
         ports:
-          - 5432:5432
+          - 25432:5432
         options: >-
           --health-cmd "pg_isready -U recon_user -d recon_db"
           --health-interval 5s
@@ -33,17 +33,20 @@ jobs:
       redis:
         image: redis:7.4-alpine
         ports:
-          - 6379:6379
+          - 26379:6379
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql+asyncpg://recon_user:recon_dev_password_change_me@localhost:5432/recon_db
-      REDIS_URL: redis://localhost:6379/0
+      COMPOSE_PROJECT_NAME: qadra-ci-worker-${{ github.run_id }}
+      DATABASE_URL: postgresql+asyncpg://recon_user:recon_dev_password_change_me@localhost:25432/recon_db
+      REDIS_URL: redis://localhost:26379/0
       RUN_WORKER_INTEGRATION_TESTS: 1
-      S3_ENDPOINT_URL: http://localhost:9000
+      S3_ENDPOINT_URL: http://localhost:29000
+      S3_PORT: 29000
+      S3_CONSOLE_PORT: 29001
       S3_REGION: us-east-1
       S3_BUCKET: payment-evidence
       S3_ACCESS_KEY: minio_admin
@@ -62,7 +65,7 @@ jobs:
       - name: Start MinIO service
         run: |
           docker compose up -d minio
-          until curl -s -f http://localhost:9000/minio/health/live; do echo "Waiting for MinIO..."; sleep 1; done
+          until curl -s -f http://localhost:29000/minio/health/live; do echo "Waiting for MinIO..."; sleep 1; done
 
       - name: Set up Python
         uses: actions/setup-python@v5
