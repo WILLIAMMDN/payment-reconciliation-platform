@@ -1,40 +1,40 @@
 <div class="reports-page-container q-page">
   <div class="page-header">
     <div class="header-titles">
-      <h2 class="page-title">Reportes & Auditoría</h2>
-      <p class="page-subtitle">Analítica avanzada y conciliación histórica de la plataforma</p>
+      <h2 class="page-title">Reportes y auditoría</h2>
+      <p class="page-subtitle">Consulta la actividad disponible y conoce los reportes previstos.</p>
     </div>
-    <span class="status-badge">En Hoja de Ruta</span>
+    <span class="status-badge">Reportes históricos en preparación</span>
   </div>
 
   <div class="info-card">
     <div class="info-header">
       <span nz-icon nzType="info-circle" class="info-icon" aria-hidden="true"></span>
       <div>
-        <h3 class="info-title">Operaciones de Turno Activas</h3>
+        <h3 class="info-title">Consultas operativas disponibles</h3>
         <p class="info-desc">
-          En PRODUCT-001, las consultas operativas en tiempo real se gestionan directamente a través de:
+          Revisa las ventas, los cobros y la caja del turno desde estas secciones:
         </p>
       </div>
     </div>
     <div class="quick-links-grid">
       <a routerLink="/dashboard" class="quick-link-box">
-        <span class="link-name">Dashboard Principal</span>
-        <span class="link-detail">KPIs consolidados de ventas, efectivo y digital</span>
+        <span class="link-name">Inicio</span>
+        <span class="link-detail">Resumen de ventas, efectivo y cobros digitales registrados</span>
       </a>
       <a routerLink="/sales" class="quick-link-box">
-        <span class="link-name">Ventas del Turno</span>
+        <span class="link-name">Ventas del turno</span>
         <span class="link-detail">Detalle de operaciones registradas</span>
       </a>
       <a routerLink="/cash" class="quick-link-box">
-        <span class="link-name">Posición de Caja & Cierre</span>
+        <span class="link-name">Caja y cierre</span>
         <span class="link-detail">Arqueo físico, cálculo de diferencias y resumen</span>
       </a>
     </div>
   </div>
 
   <div class="roadmap-card">
-    <h3 class="roadmap-heading">Módulos de Reportes Programados</h3>
+    <h3 class="roadmap-heading">Reportes previstos</h3>
     <div class="roadmap-grid">
       @for (item of upcomingReports; track item.title) {
         <div class="roadmap-item">
@@ -44,7 +44,7 @@
           <div class="item-content">
             <span class="item-title">{{ item.title }}</span>
             <p class="item-desc">{{ item.description }}</p>
-            <span class="item-badge">{{ item.phase }}</span>
+            <span class="item-badge">Próximamente</span>
           </div>
         </div>
       }

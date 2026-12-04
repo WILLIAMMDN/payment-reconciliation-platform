@@ -60,7 +60,7 @@ export class InviteAcceptanceComponent implements OnInit {
     if (prev.status === 'EXPIRED') {
       return true;
     }
-    if (prev.expiresAt) {
+    if (prev.status === 'PENDING' && prev.expiresAt) {
       return new Date(prev.expiresAt).getTime() < Date.now();
     }
     return false;
@@ -110,9 +110,7 @@ export class InviteAcceptanceComponent implements OnInit {
         this.isLoading.set(false);
         if (err instanceof HttpErrorResponse) {
           if (err.status === 404) {
-            this.previewError.set(
-              'Esta invitación no existe o el enlace es incorrecto.'
-            );
+            this.previewError.set('Esta invitación no existe o el enlace es incorrecto.');
             return;
           }
           if (err.status === 410) {
@@ -120,10 +118,7 @@ export class InviteAcceptanceComponent implements OnInit {
             return;
           }
         }
-        const msg = getApiErrorMessage(
-          err,
-          'No se pudo cargar la información de la invitación.'
-        );
+        const msg = getApiErrorMessage(err, 'No se pudo cargar la información de la invitación.');
         this.previewError.set(msg);
       },
     });
@@ -175,14 +170,14 @@ export class InviteAcceptanceComponent implements OnInit {
           }
           if (err.status === 403) {
             this.acceptErrorMessage.set(
-              'No tienes permiso para aceptar esta invitación con la cuenta actual. Verifica que hayas iniciado sesión con el correo al que fue enviada la invitación.'
+              'No tienes permiso para aceptar esta invitación con la cuenta actual. Verifica que hayas iniciado sesión con el correo al que fue enviada la invitación.',
             );
             return;
           }
         }
         const msg = getApiErrorMessage(
           err,
-          'Ocurrió un error al intentar aceptar la invitación. Intenta nuevamente.'
+          'Ocurrió un error al intentar aceptar la invitación. Intenta nuevamente.',
         );
         this.acceptErrorMessage.set(msg);
       },
