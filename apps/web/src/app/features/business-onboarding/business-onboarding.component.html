@@ -1,6 +1,5 @@
 <div class="onboarding-viewport">
   <div class="onboarding-card">
-
     <!-- Step Navigation Top Bar -->
     <div class="step-nav-bar">
       @if (currentStep() > 1 && currentStep() < 5) {
@@ -78,7 +77,8 @@
             <span class="callout-title">Lo que configuraremos</span>
           </div>
           <p class="callout-text">
-            Cómo trabajas · cómo usarás Qadra · datos básicos. Equipo e identidad pueden completarse después.
+            Cómo trabajas · cómo usarás Qadra · datos básicos. Equipo e identidad pueden completarse
+            después.
           </p>
         </div>
 
@@ -121,11 +121,7 @@
           </p>
         </header>
 
-        <div
-          class="mode-options-grid"
-          role="radiogroup"
-          aria-label="¿Cómo trabajas hoy?"
-        >
+        <div class="mode-options-grid" role="radiogroup" aria-label="¿Cómo trabajas hoy?">
           <!-- SOLO Option -->
           <div
             class="mode-card"
@@ -202,16 +198,10 @@
             <span class="brand-badge-text">Qadra</span>
           </div>
           <h1 class="onboarding-title">¿Qué quieres que haga Qadra?</h1>
-          <p class="onboarding-subtitle">
-            El scanner de Yape/Plin será el mismo en ambos modos.
-          </p>
+          <p class="onboarding-subtitle">El scanner de Yape/Plin será el mismo en ambos modos.</p>
         </header>
 
-        <div
-          class="mode-options-grid"
-          role="radiogroup"
-          aria-label="¿Qué quieres que haga Qadra?"
-        >
+        <div class="mode-options-grid" role="radiogroup" aria-label="¿Qué quieres que haga Qadra?">
           <!-- FULL Option -->
           <div
             class="mode-card"
@@ -288,9 +278,7 @@
             <span class="brand-badge-text">Qadra</span>
           </div>
           <h1 class="onboarding-title">Datos del negocio</h1>
-          <p class="onboarding-subtitle">
-            Solo pedimos lo necesario para empezar.
-          </p>
+          <p class="onboarding-subtitle">Solo pedimos lo necesario para empezar.</p>
         </header>
 
         <form class="onboarding-form" (ngSubmit)="submitOnboarding()" novalidate>
@@ -327,9 +315,10 @@
           </div>
 
           <div class="context-helper-card">
-            <span nz-icon nzType="branches" class="helper-icon" aria-hidden="true"></span>
+            <span nz-icon nzType="shop" class="helper-icon" aria-hidden="true"></span>
             <p class="helper-text">
-              Qadra puede crear un contexto “Principal” para empezar y permitir que sucursales/cajas se afinen después.
+              Qadra puede crear un contexto “Principal” para empezar y permitir que sucursales/cajas
+              se afinen después.
             </p>
           </div>
 
@@ -374,11 +363,15 @@
           <ul class="summary-list">
             <li class="summary-item">
               <span class="item-label">Modo:</span>
-              <span class="item-value">{{ operatingMode() === 'SOLO' ? 'Trabajo solo' : 'Tengo equipo' }}</span>
+              <span class="item-value">{{
+                operatingMode() === 'SOLO' ? 'Trabajo solo' : 'Tengo equipo'
+              }}</span>
             </li>
             <li class="summary-item">
               <span class="item-label">Experiencia:</span>
-              <span class="item-value">{{ workflowMode() === 'FULL' ? 'Ventas + cobros' : 'Solo cobros digitales' }}</span>
+              <span class="item-value">{{
+                workflowMode() === 'FULL' ? 'Ventas + cobros' : 'Solo cobros digitales'
+              }}</span>
             </li>
             <li class="summary-item">
               <span class="item-label">Negocio:</span>
@@ -416,6 +409,5 @@
         </div>
       </div>
     }
-
   </div>
 </div>

@@ -65,6 +65,17 @@ import {
   StopOutline,
   UsergroupDeleteOutline,
   ScanOutline,
+  AppstoreOutline,
+  BulbOutline,
+  EditOutline,
+  FullscreenOutline,
+  InboxOutline,
+  LeftOutline,
+  LoadingOutline,
+  PictureOutline,
+  SafetyOutline,
+  SettingOutline,
+  ShopOutline,
 } from '@ant-design/icons-angular/icons';
 
 import { routes } from './app.routes';
@@ -77,7 +88,10 @@ import { PaymentsRepository } from './features/payments/data-access/payments.rep
 import { HttpPaymentsRepository } from './features/payments/data-access/http-payments.repository';
 import { CaptureQueueRepository } from './features/payments/data-access/capture-queue.repository';
 import { IndexedDbCaptureQueueRepository } from './features/payments/data-access/indexeddb-capture-queue.repository';
-import { CaptureRemoteAdapter, HttpCaptureRemoteAdapter } from './features/payments/data-access/capture-remote-adapter';
+import {
+  CaptureRemoteAdapter,
+  HttpCaptureRemoteAdapter,
+} from './features/payments/data-access/capture-remote-adapter';
 import { CashRepository } from './features/cash/data-access/cash.repository';
 import { HttpCashRepository } from './features/cash/data-access/http-cash.repository';
 
@@ -140,6 +154,17 @@ const icons = [
   StopOutline,
   UsergroupDeleteOutline,
   ScanOutline,
+  AppstoreOutline,
+  BulbOutline,
+  EditOutline,
+  FullscreenOutline,
+  InboxOutline,
+  LeftOutline,
+  LoadingOutline,
+  PictureOutline,
+  SafetyOutline,
+  SettingOutline,
+  ShopOutline,
 ];
 
 export const appConfig: ApplicationConfig = {
@@ -150,7 +175,7 @@ export const appConfig: ApplicationConfig = {
       withComponentInputBinding(),
       // Fetch the chunks an operator almost always opens next (Dashboard,
       // Ventas/Nueva venta, Pagos, Caja) once the app is stable and idle.
-      withPreloading(PrimaryRoutesPreloadStrategy)
+      withPreloading(PrimaryRoutesPreloadStrategy),
     ),
     provideAnimationsAsync(),
     provideHttpClient(withInterceptors([authInterceptor, businessContextInterceptor])),

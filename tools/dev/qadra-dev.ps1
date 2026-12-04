@@ -34,7 +34,7 @@ function Start-TrackedProcess([string]$name, [string]$workingDir, [string]$comma
   Remove-Item $log -Force -ErrorAction SilentlyContinue
   $quotedLog = $log.Replace("'", "''")
   $wrapped = "& { $command } *>> '$quotedLog'"
-  $proc = Start-Process -FilePath 'powershell.exe' -WorkingDirectory $workingDir `
+  $proc = Start-Process -FilePath 'powershell.exe' -WorkingDirectory $workingDir -WindowStyle Hidden `
     -ArgumentList @('-NoProfile','-Command', $wrapped) -PassThru
   Set-Content -Path (Get-PidFile $name) -Value $proc.Id
   Write-Host "$name started (PID $($proc.Id))"
@@ -92,8 +92,8 @@ function Invoke-SmokeLive {
 
   # 1. API Liveness
   try {
-    $code = & curl.exe -s -o NUL -w "%{http_code}" "$apiBase/health"
-    $body = & curl.exe -s "$apiBase/health"
+    $code = & curl.exe --connect-timeout 10 --max-time 30 -s -o NUL -w "%{http_code}" "$apiBase/health"
+    $body = & curl.exe --connect-timeout 10 --max-time 30 -s "$apiBase/health"
     $ok = ($code -eq '200') -and ($body -match '"status"\s*:\s*"alive"')
     Record-Check "API Liveness (/health)" $ok "HTTP $code, body: $body"
   } catch {
@@ -102,8 +102,8 @@ function Invoke-SmokeLive {
 
   # 2. API Readiness
   try {
-    $code = & curl.exe -s -o NUL -w "%{http_code}" "$apiBase/ready"
-    $body = & curl.exe -s "$apiBase/ready"
+    $code = & curl.exe --connect-timeout 10 --max-time 30 -s -o NUL -w "%{http_code}" "$apiBase/ready"
+    $body = & curl.exe --connect-timeout 10 --max-time 30 -s "$apiBase/ready"
     $ok = ($code -eq '200') -and ($body -match '"ready"') -and ($body -match '"database"\s*:\s*"available"')
     Record-Check "API Readiness (/ready)" $ok "HTTP $code, database: available"
   } catch {
@@ -112,8 +112,8 @@ function Invoke-SmokeLive {
 
   # 3. API Route Protection (Unauthenticated challenge)
   try {
-    $code = & curl.exe -s -o NUL -w "%{http_code}" "$apiBase/api/v1/shifts/current"
-    $body = & curl.exe -s "$apiBase/api/v1/shifts/current"
+    $code = & curl.exe --connect-timeout 10 --max-time 30 -s -o NUL -w "%{http_code}" "$apiBase/api/v1/shifts/current"
+    $body = & curl.exe --connect-timeout 10 --max-time 30 -s "$apiBase/api/v1/shifts/current"
     $ok = ($code -eq '401') -and ($body -match 'authentication_required')
     Record-Check "API Route Protection (/api/v1/shifts/current)" $ok "HTTP 401 Unauthorized (JWT challenge active)"
   } catch {
@@ -128,7 +128,7 @@ function Invoke-SmokeLive {
     $code = $null
     $body = ''
     try {
-      $response = Invoke-WebRequest -UseBasicParsing -Method Post -Uri $resolveUrl `
+      $response = Invoke-WebRequest -UseBasicParsing -Method Post -Uri $resolveUrl -TimeoutSec 30 `
         -Headers $resolveHeaders -ContentType 'application/json' -Body $resolvePayload -ErrorAction Stop
       $code = [int]$response.StatusCode
       $body = $response.Content
@@ -149,8 +149,8 @@ function Invoke-SmokeLive {
 
   # 5. Web App Shell Root
   try {
-    $code = & curl.exe -s -o NUL -w "%{http_code}" "$webBase/"
-    $body = & curl.exe -s "$webBase/"
+    $code = & curl.exe --connect-timeout 10 --max-time 30 -s -o NUL -w "%{http_code}" "$webBase/"
+    $body = & curl.exe --connect-timeout 10 --max-time 30 -s "$webBase/"
     $ok = ($code -eq '200') -and ($body -match '<app-root>')
     Record-Check "Web App Shell Root (/)" $ok "HTTP 200, contains <app-root>"
   } catch {
@@ -159,7 +159,7 @@ function Invoke-SmokeLive {
 
   # 6. Web App Shell Cache Header
   try {
-    $headers = (& curl.exe -s -I "$webBase/") -join "`n"
+    $headers = (& curl.exe --connect-timeout 10 --max-time 30 -s -I "$webBase/") -join "`n"
     $ok = ($headers -match '(?i)cache-control:.*(no-cache|no-store)')
     $cacheLine = ($headers -split "`r?`n" | Where-Object { $_ -match '(?i)^cache-control:' }) -join '; '
     Record-Check "Web App Shell Cache Header" $ok $cacheLine
@@ -169,8 +169,8 @@ function Invoke-SmokeLive {
 
   # 7. Web SPA Deep Route Rewrite
   try {
-    $code = & curl.exe -s -o NUL -w "%{http_code}" "$webBase/auth/login"
-    $body = & curl.exe -s "$webBase/auth/login"
+    $code = & curl.exe --connect-timeout 10 --max-time 30 -s -o NUL -w "%{http_code}" "$webBase/auth/login"
+    $body = & curl.exe --connect-timeout 10 --max-time 30 -s "$webBase/auth/login"
     $ok = ($code -eq '200') -and ($body -match '<app-root>')
     Record-Check "Web SPA Deep Route (/auth/login)" $ok "HTTP 200, rewrites to app shell"
   } catch {
@@ -179,8 +179,8 @@ function Invoke-SmokeLive {
 
   # 8. Web Manifest
   try {
-    $code = & curl.exe -s -o NUL -w "%{http_code}" "$webBase/manifest.webmanifest"
-    $headers = (& curl.exe -s -I "$webBase/manifest.webmanifest") -join "`n"
+    $code = & curl.exe --connect-timeout 10 --max-time 30 -s -o NUL -w "%{http_code}" "$webBase/manifest.webmanifest"
+    $headers = (& curl.exe --connect-timeout 10 --max-time 30 -s -I "$webBase/manifest.webmanifest") -join "`n"
     $cacheLine = ($headers -split "`r?`n" | Where-Object { $_ -match '(?i)^cache-control:' }) -join '; '
     $ok = ($code -eq '200') -and ($cacheLine -match '(?i)(public|max-age=3600)')
     Record-Check "PWA Manifest (/manifest.webmanifest)" $ok "HTTP $code, $cacheLine"
@@ -190,12 +190,12 @@ function Invoke-SmokeLive {
 
   # 9. Web Immutable Asset Cache
   try {
-    $shell = & curl.exe -s "$webBase/"
+    $shell = & curl.exe --connect-timeout 10 --max-time 30 -s "$webBase/"
     $match = [regex]::Match($shell, 'src="([^"]*main-[^"]*\.js)"')
     if ($match.Success) {
       $assetRel = $match.Groups[1].Value.TrimStart('/')
       $assetUrl = "$webBase/$assetRel"
-      $headers = (& curl.exe -s -I $assetUrl) -join "`n"
+      $headers = (& curl.exe --connect-timeout 10 --max-time 30 -s -I $assetUrl) -join "`n"
       $cacheLine = ($headers -split "`r?`n" | Where-Object { $_ -match '(?i)^cache-control:' }) -join '; '
       $ok = ($headers -match '(?i)(immutable|31536000)')
       Record-Check "Static Asset Immutable Cache ($assetRel)" $ok $cacheLine
@@ -208,8 +208,8 @@ function Invoke-SmokeLive {
 
   # 10. Supabase Edge Gateway
   try {
-    $code = & curl.exe -s -o NUL -w "%{http_code}" "$supabaseUrl/rest/v1/"
-    $body = & curl.exe -s "$supabaseUrl/rest/v1/"
+    $code = & curl.exe --connect-timeout 10 --max-time 30 -s -o NUL -w "%{http_code}" "$supabaseUrl/rest/v1/"
+    $body = & curl.exe --connect-timeout 10 --max-time 30 -s "$supabaseUrl/rest/v1/"
     $ok = ($code -eq '401') -and (($body -match 'UNAUTHORIZED_MISSING_API_KEY') -or ($body -match 'No API key'))
     Record-Check "Supabase Edge Gateway (/rest/v1/)" $ok "HTTP 401 Unauthorized (Edge API key enforcement active)"
   } catch {

@@ -36,7 +36,7 @@ describe('InviteAcceptanceComponent', () => {
     role: 'ADMIN',
     maskedEmail: 'j***@correo.com',
     status: 'PENDING',
-    expiresAt: '2026-09-30T12:00:00Z',
+    expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
   };
 
   let mockTeamApi: {
@@ -141,13 +141,13 @@ describe('InviteAcceptanceComponent', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('[data-testid="invite-business-name"]')?.textContent).toContain(
-      'Distribuidora Los Andes'
+      'Distribuidora Los Andes',
     );
     expect(compiled.querySelector('[data-testid="invite-role"]')?.textContent).toContain(
-      'Administrador'
+      'Administrador',
     );
     expect(compiled.querySelector('[data-testid="invite-masked-email"]')?.textContent).toContain(
-      'j***@correo.com'
+      'j***@correo.com',
     );
   });
 
@@ -158,12 +158,16 @@ describe('InviteAcceptanceComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('[data-testid="unauth-box"]')).toBeTruthy();
 
-    const loginLink = compiled.querySelector('[data-testid="btn-login-with-return"]') as HTMLAnchorElement;
+    const loginLink = compiled.querySelector(
+      '[data-testid="btn-login-with-return"]',
+    ) as HTMLAnchorElement;
     expect(loginLink).toBeTruthy();
     expect(loginLink.getAttribute('href')).toContain('/login');
     expect(loginLink.getAttribute('href')).toContain('returnUrl=%2Finvite%2Ftoken-abc-123');
 
-    const registerLink = compiled.querySelector('[data-testid="btn-register-with-return"]') as HTMLAnchorElement;
+    const registerLink = compiled.querySelector(
+      '[data-testid="btn-register-with-return"]',
+    ) as HTMLAnchorElement;
     expect(registerLink).toBeTruthy();
     expect(registerLink.getAttribute('href')).toContain('/login');
     expect(registerLink.getAttribute('href')).toContain('mode=signup');
@@ -178,16 +182,20 @@ describe('InviteAcceptanceComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('[data-testid="auth-accept-box"]')).toBeTruthy();
     expect(compiled.querySelector('[data-testid="current-user-email"]')?.textContent).toContain(
-      'juan@correo.com'
+      'juan@correo.com',
     );
 
-    const acceptBtn = compiled.querySelector('[data-testid="btn-accept-invite"]') as HTMLButtonElement;
+    const acceptBtn = compiled.querySelector(
+      '[data-testid="btn-accept-invite"]',
+    ) as HTMLButtonElement;
     expect(acceptBtn).toBeTruthy();
 
     component.acceptInvitation();
 
     expect(mockTeamApi.acceptInvitation).toHaveBeenCalledWith('token-abc-123');
-    expect(mockMessage.success).toHaveBeenCalledWith(expect.stringContaining('¡Invitación aceptada con éxito!'));
+    expect(mockMessage.success).toHaveBeenCalledWith(
+      expect.stringContaining('¡Invitación aceptada con éxito!'),
+    );
     expect(mockBusinessContext.bootstrap).toHaveBeenCalled();
     expect(mockBusinessContext.selectBusiness).toHaveBeenCalledWith('biz-joined-1');
     expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
@@ -198,7 +206,7 @@ describe('InviteAcceptanceComponent', () => {
       of({
         ...validPreview,
         status: 'EXPIRED',
-      })
+      }),
     );
     fixture.detectChanges();
 
@@ -212,7 +220,7 @@ describe('InviteAcceptanceComponent', () => {
       of({
         ...validPreview,
         status: 'REVOKED',
-      })
+      }),
     );
     fixture.detectChanges();
 
@@ -226,7 +234,8 @@ describe('InviteAcceptanceComponent', () => {
       of({
         ...validPreview,
         status: 'ACCEPTED',
-      })
+        expiresAt: '2026-09-01T12:00:00Z',
+      }),
     );
     fixture.detectChanges();
 
@@ -237,7 +246,7 @@ describe('InviteAcceptanceComponent', () => {
 
   it('handles 404 error when preview token is not found', () => {
     mockTeamApi.getInvitationPreview.mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 404, statusText: 'Not Found' }))
+      throwError(() => new HttpErrorResponse({ status: 404, statusText: 'Not Found' })),
     );
     fixture.detectChanges();
 
@@ -252,13 +261,15 @@ describe('InviteAcceptanceComponent', () => {
     fixture.detectChanges();
 
     mockTeamApi.acceptInvitation.mockReturnValue(
-      throwError(() => new HttpErrorResponse({ status: 403, statusText: 'Forbidden' }))
+      throwError(() => new HttpErrorResponse({ status: 403, statusText: 'Forbidden' })),
     );
 
     component.acceptInvitation();
     fixture.detectChanges();
 
-    expect(component.acceptErrorMessage()).toContain('No tienes permiso para aceptar esta invitación con la cuenta actual');
+    expect(component.acceptErrorMessage()).toContain(
+      'No tienes permiso para aceptar esta invitación con la cuenta actual',
+    );
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('[data-testid="invite-accept-error"]')).toBeTruthy();

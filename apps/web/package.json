@@ -10,7 +10,7 @@
     "test": "ng test",
     "typecheck": "tsc --noEmit",
     "lint": "ng lint",
-    "check:visual": "node scripts/check-visual-compliance.mjs"
+    "check:visual": "node scripts/check-visual-compliance.mjs && node scripts/check-icon-registry.mjs"
   },
   "dependencies": {
     "@angular/animations": "^22.1.5",
